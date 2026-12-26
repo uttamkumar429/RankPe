@@ -35,6 +35,8 @@ const examAttemptSchema = new mongoose.Schema(
     negativeMarksDeducted: { type: Number, default: 0, min: 0 },
     percentage: { type: Number, default: 0 },
     timeTaken: { type: Number, default: 0 },
+    remainingSeconds: { type: Number, default: null, min: 0 },
+    pausedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

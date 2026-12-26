@@ -5,6 +5,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Gauge,
+  PauseCircle,
 } from "lucide-react";
 import CountdownTimer from "./CountdownTimer";
 
@@ -21,6 +22,8 @@ const ExamHeader = ({
   isFullscreen = false,
   onToggleFullscreen,
   paceInfo = null,
+  onPauseExam,
+  pausing = false,
 }) => {
   return (
     <header className="sticky top-0 z-30 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur sm:p-4 lg:p-5">
@@ -101,6 +104,21 @@ const ExamHeader = ({
             remainingTime={remainingTime}
             onTimeUp={onTimeUp}
           />
+
+          {onPauseExam && (
+            <button
+              type="button"
+              onClick={onPauseExam}
+              disabled={pausing}
+              title="Pause exam and resume later from this exact question & time"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60 sm:px-3"
+            >
+              <PauseCircle size={16} />
+              <span className="hidden sm:inline">
+                {pausing ? "Saving..." : "Pause"}
+              </span>
+            </button>
+          )}
 
           {onToggleFullscreen && (
             <button

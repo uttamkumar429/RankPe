@@ -65,6 +65,14 @@ const selectedLanguage =
     useState(false);
 
   const submittingRef = useRef(false);
+  const [pausing, setPausing] = useState(false);
+  const pausingRef = useRef(false);
+  const liveRemainingRef = useRef(0);
+  const latestProgressRef = useRef({
+    currentQuestionIndex: 0,
+    visitedQuestions: [],
+    reviewQuestions: [],
+  });
   const [warningCount, setWarningCount] = useState(0);
   const [isWarningModalOpen, setIsWarningModalOpen] = useState(false);
   const [isAutoSubmittingCheat, setIsAutoSubmittingCheat] = useState(false);
@@ -166,8 +174,30 @@ const selectedLanguage =
   useEffect(() => {
     if (remainingTime > 0 && initialTotalTimeRef.current === 0) {
       initialTotalTimeRef.current = remainingTime;
+      liveRemainingRef.current = remainingTime;
     }
   }, [remainingTime]);
+
+  useEffect(() => {
+    if (initialTotalTimeRef.current > 0) {
+      liveRemainingRef.current = Math.max(
+        0,
+        initialTotalTimeRef.current - elapsedExamSeconds
+      );
+    }
+  }, [elapsedExamSeconds]);
+
+  useEffect(() => {
+    latestProgressRef.current = {
+      currentQuestionIndex,
+      visitedQuestions: Array.isArray(visitedQuestions)
+        ? visitedQuestions
+        : Object.keys(visitedQuestions || {}),
+      reviewQuestions: Array.isArray(reviewQuestions)
+        ? reviewQuestions
+        : Object.keys(reviewQuestions || {}),
+    };
+  }, [currentQuestionIndex, visitedQuestions, reviewQuestions]);
 
   useEffect(() => {
     if (!examQuestions.length) return;
@@ -176,6 +206,43 @@ const selectedLanguage =
     }, 1000);
     return () => clearInterval(intervalId);
   }, [examQuestions.length]);
+
+  // Periodic 15-second checkpoint + unmount auto-pause so time & progress are always preserved
+  useEffect(() => {
+    if (!activeAttemptId || !examQuestions.length) return;
+
+    const saveCheckpoint = (isPaused = false) => {
+      if (submittingRef.current || liveRemainingRef.current <= 0) return;
+      const snap = latestProgressRef.current;
+      studentExamService
+        .updateExamProgress(activeAttemptId, {
+          currentQuestionIndex: snap.currentQuestionIndex,
+          visitedQuestions: snap.visitedQuestions,
+          reviewQuestions: snap.reviewQuestions,
+          remainingSeconds: liveRemainingRef.current,
+          isPaused,
+        })
+        .catch(() => {});
+    };
+
+    const checkpointTimer = setInterval(() => {
+      saveCheckpoint(false);
+    }, 15000);
+
+    const handlePageHide = () => {
+      saveCheckpoint(true);
+    };
+
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      clearInterval(checkpointTimer);
+      window.removeEventListener("pagehide", handlePageHide);
+      if (!submittingRef.current && !pausingRef.current) {
+        saveCheckpoint(true);
+      }
+    };
+  }, [activeAttemptId, examQuestions.length]);
 
   // ======================================
   // SAFE ANSWERS MAP
@@ -522,6 +589,9 @@ useEffect(() => {
       Array.isArray(reviewQuestions)
         ? reviewQuestions
         : Object.keys(reviewQuestions || {}),
+    ...(liveRemainingRef.current > 0
+      ? { remainingSeconds: liveRemainingRef.current }
+      : {}),
   };
 
   const timer = setTimeout(() => {
@@ -897,6 +967,42 @@ const handleQuestionClick =
   // ======================================
   // SUBMIT EXAM
   // ======================================
+
+  // ======================================
+  // PAUSE & EXIT EXAM (PRESERVE TIME + ANSWERS)
+  // ======================================
+
+  const handlePauseExam = useCallback(async () => {
+    if (!activeAttemptId || submittingRef.current || pausingRef.current) {
+      return;
+    }
+
+    pausingRef.current = true;
+    setPausing(true);
+
+    try {
+      const snap = latestProgressRef.current;
+      await studentExamService.updateExamProgress(activeAttemptId, {
+        currentQuestionIndex: snap.currentQuestionIndex,
+        visitedQuestions: snap.visitedQuestions,
+        reviewQuestions: snap.reviewQuestions,
+        remainingSeconds: liveRemainingRef.current,
+        isPaused: true,
+      });
+
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+
+      toast.success("Test paused! You can resume anytime from where you left off.");
+      navigate("/student/mock-tests", { replace: true });
+    } catch (err) {
+      console.error("Pause failed:", err);
+      toast.error("Could not pause right now. Please try again.");
+      pausingRef.current = false;
+      setPausing(false);
+    }
+  }, [activeAttemptId, navigate]);
 
   const handleSubmitExam =
     useCallback(async () => {
@@ -1419,6 +1525,8 @@ const handleQuestionClick =
           supportsFullscreen ? handleToggleFullscreen : undefined
         }
         paceInfo={paceInfo}
+        onPauseExam={handlePauseExam}
+        pausing={pausing}
       />
 
       {/* ====================================

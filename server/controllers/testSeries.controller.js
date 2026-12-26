@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const TestSeries = require("../models/TestSeries");
 const TestSnapshot = require("../models/TestSnapshot");
 const ExamAttempt = require("../models/ExamAttempt");
+const StudentAnswer = require("../models/StudentAnswer");
 const TestPurchase = require("../models/TestPurchase");
 const Profile = require("../models/Profile");
 const {
@@ -246,7 +247,7 @@ exports.getSeriesDetail = async (req, res, next) => {
       ? "BOARD"
       : "GOVT";
 
-    const [myAttempts, myPurchases, activePass, seriesBought, trial] =
+    const [myAttempts, myInProgressAttempts, myPurchases, activePass, seriesBought, trial] =
       await Promise.all([
         snapshotIds.length
           ? ExamAttempt.find({
@@ -258,6 +259,15 @@ exports.getSeriesDetail = async (req, res, next) => {
                 "testSnapshot obtainedMarks totalMarks percentage submittedAt"
               )
               .sort({ submittedAt: -1 })
+              .lean()
+          : [],
+        snapshotIds.length
+          ? ExamAttempt.find({
+              student: req.user._id,
+              testSnapshot: { $in: snapshotIds },
+              status: "IN-PROGRESS",
+            })
+              .select("_id testSnapshot remainingSeconds currentQuestionIndex startedAt")
               .lean()
           : [],
         snapshotIds.length
@@ -281,6 +291,30 @@ exports.getSeriesDetail = async (req, res, next) => {
         attemptMap.set(key, att);
       }
     }
+    const inProgressMap = new Map();
+    const inProgressIds = [];
+    for (const att of myInProgressAttempts) {
+      const key = String(att.testSnapshot);
+      if (!inProgressMap.has(key)) {
+        inProgressMap.set(key, att);
+        inProgressIds.push(att._id);
+      }
+    }
+    const inProgressAnsweredMap = new Map();
+    if (inProgressIds.length > 0) {
+      const rows = await StudentAnswer.aggregate([
+        {
+          $match: {
+            attempt: { $in: inProgressIds },
+            selectedAnswer: { $ne: null },
+          },
+        },
+        { $group: { _id: "$attempt", count: { $sum: 1 } } },
+      ]);
+      for (const r of rows) {
+        inProgressAnsweredMap.set(String(r._id), r.count);
+      }
+    }
     const purchasedSet = new Set(myPurchases.map((p) => String(p.testSnapshot)));
     const hasPassOrSeriesAccess =
       Boolean(activePass) || Boolean(seriesBought) || Boolean(trial?.active);
@@ -290,6 +324,7 @@ exports.getSeriesDetail = async (req, res, next) => {
       const snap = item.snapshotId;
       const key = String(snap._id);
       const attempt = attemptMap.get(key) || null;
+      const inProgress = !attempt ? inProgressMap.get(key) || null : null;
       const status = computeExamStatus(snap, now);
 
       // Rule: Paid Test Series => Test #1 is FREE DEMO, Test #2+ is Pass Locked
@@ -322,6 +357,14 @@ exports.getSeriesDetail = async (req, res, next) => {
         },
         isAttempted: Boolean(attempt),
         attemptId: attempt?._id || null,
+        isInProgress: Boolean(inProgress),
+        inProgressAttemptId: inProgress?._id || null,
+        inProgressRemainingSeconds:
+          inProgress?.remainingSeconds ??
+          (inProgress ? Math.max(0, Number(snap.duration || 0) * 60) : null),
+        inProgressAnsweredCount: inProgress
+          ? inProgressAnsweredMap.get(String(inProgress._id)) || 0
+          : 0,
         obtainedMarks: attempt?.obtainedMarks ?? null,
         percentage: attempt?.percentage ?? null,
       };

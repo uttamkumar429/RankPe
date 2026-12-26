@@ -14,8 +14,19 @@ import {
   CalendarClock,
   Crown,
   Sparkles,
+  RotateCcw,
 } from "lucide-react";
 import testSeriesService from "../../services/testSeriesService";
+
+const formatRemainingBadge = (seconds) => {
+  if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) {
+    return "";
+  }
+  const total = Math.max(0, Math.floor(Number(seconds)));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return mins > 0 ? `${mins}m ${secs}s left` : `${secs}s left`;
+};
 
 const TYPE_FILTERS = [
   "All",
@@ -74,11 +85,21 @@ function TestSeriesDetailPage() {
       ? "RankPe Board Pass"
       : "RankPe Govt Exam Pass";
 
+  const activePausedItem = useMemo(
+    () => (series?.tests || []).find((t) => t.isInProgress && t.inProgressAttemptId) || null,
+    [series]
+  );
+
   const handleAction = (item) => {
-    const { exam, isAttempted, attemptId } = item;
+    const { exam, isAttempted, attemptId, isInProgress, inProgressAttemptId } = item;
 
     if (isAttempted && attemptId) {
       navigate(`/student/result/${attemptId}`);
+      return;
+    }
+
+    if (isInProgress && inProgressAttemptId) {
+      navigate(`/student/exam/${inProgressAttemptId}`);
       return;
     }
 
@@ -326,6 +347,21 @@ function TestSeriesDetailPage() {
                     <span className="inline-flex items-center rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-500">
                       Ended
                     </span>
+                  ) : item.isInProgress && item.inProgressAttemptId ? (
+                    <div className="flex flex-col items-stretch gap-1 sm:items-end">
+                      <span className="text-center text-[11px] font-semibold text-amber-700 sm:text-right">
+                        Paused • {item.inProgressAnsweredCount || 0}/{exam.totalQuestions} done •{" "}
+                        {formatRemainingBadge(item.inProgressRemainingSeconds)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleAction(item)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-amber-600 sm:w-auto"
+                      >
+                        <RotateCcw size={16} />
+                        <span>Resume Test</span>
+                      </button>
+                    </div>
                   ) : isLocked ? (
                     <button
                       type="button"
@@ -349,6 +385,35 @@ function TestSeriesDetailPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Sticky Bottom Resume Bar */}
+      {activePausedItem && (
+        <div className="sticky bottom-3 z-30 mt-6 rounded-2xl border border-amber-300 bg-slate-900/95 p-3.5 text-white shadow-xl backdrop-blur">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                Paused In Series • {formatRemainingBadge(activePausedItem.inProgressRemainingSeconds)}
+              </p>
+              <p className="truncate text-sm font-bold text-white">
+                {activePausedItem.label
+                  ? `${activePausedItem.label} — ${activePausedItem.exam.title}`
+                  : activePausedItem.exam.title}
+              </p>
+              <p className="text-xs text-slate-300">
+                {activePausedItem.inProgressAnsweredCount || 0}/{activePausedItem.exam.totalQuestions} questions answered
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleAction(activePausedItem)}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300"
+            >
+              <RotateCcw size={16} />
+              <span>Resume Test</span>
+            </button>
+          </div>
         </div>
       )}
     </div>

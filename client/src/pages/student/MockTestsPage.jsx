@@ -10,6 +10,7 @@ import {
   Award,
   Lock,
   PlayCircle,
+  RotateCcw,
   Sparkles,
   CalendarClock,
   CheckCircle2,
@@ -103,6 +104,18 @@ const normalizeSubjectName = (raw = "") => {
   return s;
 };
 
+
+const formatRemainingBadge = (seconds) => {
+  if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) {
+    return "";
+  }
+  const total = Math.max(0, Math.floor(Number(seconds)));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  if (mins > 0) return `${mins}m ${secs}s left`;
+  return `${secs}s left`;
+};
+
 const isMixedExam = (exam = {}) => {
   const mt = String(exam.mockType || "FULL_LENGTH").toUpperCase();
   if (!ALLOWED_MOCK_TYPES.has(mt)) return true;
@@ -160,6 +173,11 @@ function MockTestsPage() {
     [exams, showStreamFilter, selectedStream]
   );
 
+  const activePausedMock = useMemo(
+    () => freeMocks.find((exam) => Boolean(exam.inProgressAttemptId)) || null,
+    [freeMocks]
+  );
+
   const subjectOptions = useMemo(() => {
     const uniq = new Set();
     freeMocks.forEach((e) => {
@@ -212,6 +230,11 @@ function MockTestsPage() {
 
   const handleStartOrUnlock = async (exam) => {
     if (!exam?._id) return;
+
+    if (exam.inProgressAttemptId) {
+      navigate(`/student/exam/${exam.inProgressAttemptId}`);
+      return;
+    }
 
     if (!exam.isPaid || exam.isPurchased) {
       if (exam.status !== "ACTIVE") {
@@ -591,6 +614,21 @@ function MockTestsPage() {
                         {isBusy ? "Processing..." : `Unlock Mock (₹${exam.price})`}
                       </span>
                     </button>
+                  ) : exam.inProgressAttemptId ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                        <span>Paused • {exam.inProgressAnsweredCount || 0}/{exam.totalQuestions} done</span>
+                        <span>{formatRemainingBadge(exam.inProgressRemainingSeconds)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleStartOrUnlock(exam)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-amber-600"
+                      >
+                        <RotateCcw size={16} />
+                        <span>Resume Mock Test</span>
+                      </button>
+                    </div>
                   ) : (
                     <button
                       type="button"
@@ -605,6 +643,35 @@ function MockTestsPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Sticky Bottom Resume Bar */}
+      {activePausedMock && (
+        <div className="sticky bottom-3 z-30 mt-6 rounded-2xl border border-amber-300 bg-slate-900/95 p-3.5 text-white shadow-xl backdrop-blur">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                Test In Progress • {formatRemainingBadge(activePausedMock.inProgressRemainingSeconds)}
+              </p>
+              <p className="truncate text-sm font-bold text-white">
+                {activePausedMock.title}
+              </p>
+              <p className="text-xs text-slate-300">
+                {activePausedMock.inProgressAnsweredCount || 0}/{activePausedMock.totalQuestions} questions answered — resume right where you left off
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                navigate(`/student/exam/${activePausedMock.inProgressAttemptId}`)
+              }
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300"
+            >
+              <RotateCcw size={16} />
+              <span>Resume Test</span>
+            </button>
+          </div>
         </div>
       )}
     </div>

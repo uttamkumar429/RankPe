@@ -312,13 +312,20 @@ const getAvailableExams = async (studentId) => {
   // 2. Find Already Submitted Exams
   // ----------------------------------------
 
-  const submittedAttempts =
-    await ExamAttempt.find({
+  const [submittedAttempts, inProgressAttempts] = await Promise.all([
+    ExamAttempt.find({
       student: studentId,
       status: "SUBMITTED",
     })
       .select("testSnapshot")
-      .lean();
+      .lean(),
+    ExamAttempt.find({
+      student: studentId,
+      status: "IN-PROGRESS",
+    })
+      .select("_id testSnapshot remainingSeconds currentQuestionIndex startedAt updatedAt")
+      .lean(),
+  ]);
 
   const submittedSnapshotIds =
     submittedAttempts
@@ -326,6 +333,36 @@ const getAvailableExams = async (studentId) => {
         (attempt) => attempt.testSnapshot
       )
       .filter(Boolean);
+
+  const inProgressBySnapshot = new Map();
+  const inProgressAttemptIds = [];
+  for (const att of inProgressAttempts) {
+    if (att.testSnapshot) {
+      inProgressBySnapshot.set(String(att.testSnapshot), att);
+      inProgressAttemptIds.push(att._id);
+    }
+  }
+
+  const inProgressAnsweredMap = new Map();
+  if (inProgressAttemptIds.length > 0) {
+    const ansCounts = await StudentAnswer.aggregate([
+      {
+        $match: {
+          attempt: { $in: inProgressAttemptIds },
+          selectedAnswer: { $ne: null },
+        },
+      },
+      {
+        $group: {
+          _id: "$attempt",
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+    for (const row of ansCounts) {
+      inProgressAnsweredMap.set(String(row._id), row.count);
+    }
+  }
 
   // ----------------------------------------
   // 3. Build Available Exam Query
@@ -385,6 +422,13 @@ for (const s of publishedSeries || []) {
 
 const examsWithAccess = exams.map((exam) => {
   const inTestSeries = seriesSnapshotSet.has(String(exam._id));
+  const inProgress = inProgressBySnapshot.get(String(exam._id)) || null;
+  const inProgressRemainingSeconds = inProgress
+    ? getEffectiveRemainingSeconds(inProgress, exam, now)
+    : null;
+  const inProgressAnsweredCount = inProgress
+    ? inProgressAnsweredMap.get(String(inProgress._id)) || 0
+    : 0;
   const isFree = !exam.isPaid;
 
   const isPurchased =
@@ -395,6 +439,16 @@ const examsWithAccess = exams.map((exam) => {
     ...exam,
 
     inTestSeries,
+
+    inProgressAttemptId: inProgress ? inProgress._id : null,
+
+    inProgressRemainingSeconds,
+
+    inProgressAnsweredCount,
+
+    inProgressCurrentQuestionIndex: inProgress
+      ? inProgress.currentQuestionIndex || 0
+      : 0,
 
     status:
       exam.startTime <= now
@@ -565,34 +619,14 @@ if (snapshot.isPaid) {
       existingAttempt.status ===
       "IN-PROGRESS"
     ) {
-      // ----------------------------------
-      // Calculate Server-Side Deadline
-      // ----------------------------------
-
-      const deadline =
-        getExamDeadline({
-          startedAt:
-            existingAttempt.startedAt,
-          endTime:
-            snapshot.endTime,
-          durationMinutes:
-            snapshot.duration,
-        });
-
-      if (!deadline) {
-        throw new ApiError(
-          500,
-          "Unable to determine exam deadline."
-        );
-      }
-
-      // ----------------------------------
-      // Check Expiry
-      // ----------------------------------
-
       const now = new Date();
+      const remainingTime = getEffectiveRemainingSeconds(
+        existingAttempt,
+        snapshot,
+        now
+      );
 
-      if (now >= deadline) {
+      if (remainingTime <= 0) {
         await submitExam(
           studentId,
           existingAttempt._id
@@ -603,16 +637,6 @@ if (snapshot.isPaid) {
           "Exam time is over. Your exam has been submitted automatically."
         );
       }
-
-      // ----------------------------------
-      // Calculate Remaining Time
-      // ----------------------------------
-
-      const remainingTime =
-        getRemainingTimeSeconds(
-          deadline,
-          now
-        );
 
       // ----------------------------------
       // Resume Existing Attempt
@@ -767,6 +791,8 @@ if (snapshot.isPaid) {
 
         totalMarks:
           snapshot.totalMarks ?? 0,
+
+        remainingSeconds: remainingTime,
       });
   } catch (error) {
     // ------------------------------------
@@ -822,6 +848,48 @@ if (snapshot.isPaid) {
 // CHECK EXAM EXPIRY
 // ======================================
 
+// ======================================
+// EFFECTIVE REMAINING SECONDS (PAUSE-SAFE)
+// ======================================
+
+const getEffectiveRemainingSeconds = (attempt, snapshot, now = new Date()) => {
+  const maxDurationSec = Math.max(0, Number(snapshot?.duration || 0) * 60);
+
+  if (snapshot?.endTime && now >= new Date(snapshot.endTime)) {
+    return 0;
+  }
+
+  if (
+    attempt &&
+    attempt.remainingSeconds !== null &&
+    attempt.remainingSeconds !== undefined &&
+    Number.isFinite(Number(attempt.remainingSeconds))
+  ) {
+    const saved = Math.max(0, Math.floor(Number(attempt.remainingSeconds)));
+    const bounded = maxDurationSec > 0 ? Math.min(maxDurationSec, saved) : saved;
+    if (snapshot?.endTime) {
+      const untilWindowEnd = Math.max(
+        0,
+        Math.floor((new Date(snapshot.endTime).getTime() - now.getTime()) / 1000)
+      );
+      return Math.min(bounded, untilWindowEnd);
+    }
+    return bounded;
+  }
+
+  const deadline = getExamDeadline({
+    startedAt: attempt?.startedAt,
+    endTime: snapshot?.endTime,
+    durationMinutes: snapshot?.duration,
+  });
+
+  if (!deadline) {
+    return maxDurationSec;
+  }
+
+  return getRemainingTimeSeconds(deadline, now);
+};
+
 const checkExamExpiry = async (
   studentId,
   attempt,
@@ -876,28 +944,14 @@ const checkExamExpiry = async (
   }
 
   // --------------------------------------
-  // 5. Calculate Server-Side Deadline
+  // 5. Calculate Pause-Safe Remaining Time
   // --------------------------------------
 
-  const deadline = getExamDeadline({
-    startedAt: attempt.startedAt,
-    endTime: snapshot.endTime,
-    durationMinutes: snapshot.duration,
-  });
+  const now = new Date();
+  const remainingSec = getEffectiveRemainingSeconds(attempt, snapshot, now);
 
-  if (!deadline) {
-    throw new ApiError(
-      500,
-      "Unable to determine exam deadline."
-    );
-  }
-
-  // --------------------------------------
-  // 6. Check Server Time
-  // --------------------------------------
-
-  if (new Date() < deadline) {
-    return deadline;
+  if (remainingSec > 0) {
+    return new Date(now.getTime() + remainingSec * 1000);
   }
 
   // --------------------------------------
@@ -937,7 +991,7 @@ const getExamQuestions = async (
   const attempt = await ExamAttempt.findById(
     attemptId
   ).select(
-    "student status testSnapshot startedAt currentQuestionIndex visitedQuestions reviewQuestions"
+    "student status testSnapshot startedAt remainingSeconds pausedAt currentQuestionIndex visitedQuestions reviewQuestions"
   );
 
   if (!attempt) {
@@ -1432,7 +1486,7 @@ const resumeExam = async (studentId) => {
     student: studentId,
     status: "IN-PROGRESS",
   }).select(
-    "student _id totalQuestions totalMarks status testSnapshot startedAt currentQuestionIndex visitedQuestions reviewQuestions"
+    "student _id totalQuestions totalMarks status testSnapshot startedAt remainingSeconds pausedAt currentQuestionIndex visitedQuestions reviewQuestions"
   );
 
   if (!attempt) {
@@ -1561,6 +1615,8 @@ const updateExamProgress = async (
     currentQuestionIndex,
     visitedQuestions = [],
     reviewQuestions = [],
+    remainingSeconds,
+    isPaused = false,
   }
 ) => {
 
@@ -1673,7 +1729,7 @@ const updateExamProgress = async (
       attempt.testSnapshot
     )
       .select(
-        "questions totalQuestions"
+        "questions totalQuestions duration"
       )
       .lean();
 
@@ -1786,6 +1842,30 @@ const updateExamProgress = async (
 
   attempt.reviewQuestions =
     normalizedReviewQuestions;
+
+  if (
+    remainingSeconds !== undefined &&
+    remainingSeconds !== null &&
+    Number.isFinite(Number(remainingSeconds))
+  ) {
+    const maxSec = Math.max(0, Number(snapshot.duration || 0) * 60);
+    let nextSec = Math.max(0, Math.floor(Number(remainingSeconds)));
+    if (maxSec > 0) {
+      nextSec = Math.min(maxSec, nextSec);
+    }
+    if (
+      attempt.remainingSeconds !== null &&
+      attempt.remainingSeconds !== undefined &&
+      Number.isFinite(Number(attempt.remainingSeconds))
+    ) {
+      nextSec = Math.min(nextSec, Math.floor(Number(attempt.remainingSeconds)));
+    }
+    attempt.remainingSeconds = nextSec;
+  }
+
+  if (isPaused) {
+    attempt.pausedAt = new Date();
+  }
 
   await attempt.save();
 

@@ -158,6 +158,8 @@ export const updateExamProgress =
         currentQuestionIndex,
         visitedQuestions,
         reviewQuestions,
+        remainingSeconds,
+        isPaused,
       },
       { rejectWithValue }
     ) => {
@@ -184,6 +186,8 @@ export const updateExamProgress =
             currentQuestionIndex,
             visitedQuestions,
             reviewQuestions,
+            ...(remainingSeconds !== undefined ? { remainingSeconds } : {}),
+            ...(isPaused !== undefined ? { isPaused } : {}),
           }
         );
       } catch (error) {
