@@ -690,26 +690,6 @@ useEffect(() => {
         selectedOption
       );
 
-await enqueueServerWrite(() =>
-  dispatch(
-    saveAnswer({
-      attemptId: activeAttemptId,
-
-      payload: {
-        questionId: currentQuestionId,
-
-        selectedAnswer: selectedOption,
-
-        currentQuestionIndex,
-
-        timeSpent,
-
-        confidence: confidenceMap[currentQuestionId] || "SURE",
-      },
-    })
-  ).unwrap()
-);
-
 const totalQuestionTime =
   questionStoredTimeRef.current +
   timeSpent;
@@ -728,6 +708,30 @@ setCurrentQuestionTime(
 
 questionStartTimeRef.current =
   Date.now();
+
+const qIdSnapshot = currentQuestionId;
+const qIdxSnapshot = currentQuestionIndex;
+const confSnapshot = confidenceMap[qIdSnapshot] || "SURE";
+
+await enqueueServerWrite(() =>
+  dispatch(
+    saveAnswer({
+      attemptId: activeAttemptId,
+
+      payload: {
+        questionId: qIdSnapshot,
+
+        selectedAnswer: selectedOption,
+
+        currentQuestionIndex: qIdxSnapshot,
+
+        timeSpent: totalQuestionTime,
+
+        confidence: confSnapshot,
+      },
+    })
+  ).unwrap()
+);
 
 console.log(
   "ANSWER SAVED SUCCESSFULLY:",
@@ -763,12 +767,13 @@ console.log(
 // ======================================
 
 const saveCurrentQuestionTime =
-  useCallback(async () => {
+  useCallback((options = {}) => {
+    const { force = false } = options;
     const currentQuestion =
       examQuestions[currentQuestionIndex];
 
     if (!currentQuestion || !activeAttemptId) {
-      return;
+      return Promise.resolve();
     }
 
     const questionId =
@@ -776,7 +781,7 @@ const saveCurrentQuestionTime =
       currentQuestion._id;
 
     if (!questionId) {
-      return;
+      return Promise.resolve();
     }
 
     const storageKey =
@@ -787,44 +792,51 @@ const saveCurrentQuestionTime =
       getCurrentQuestionTimeSpent()
     );
 
+    // Skip redundant network write when 0s elapsed since last sync unless forced (e.g. pause/submit)
+    if (!force && elapsed < 1) {
+      return Promise.resolve();
+    }
+
     const timeSpent =
       questionStoredTimeRef.current +
       elapsed;
 
-    try {
-      await enqueueServerWrite(() =>
-        studentExamService.saveAnswer(
-          activeAttemptId,
-          {
-            questionId,
-            selectedAnswer:
-              answers[questionId] ?? null,
-            currentQuestionIndex,
-            timeSpent,
-          }
-        )
-      );
+    // Update local time state immediately so instant navigation never double-counts time
+    questionStoredTimeRef.current =
+      timeSpent;
 
-      questionStoredTimeRef.current =
-        timeSpent;
+    window.localStorage.setItem(
+      storageKey,
+      String(timeSpent)
+    );
 
-      window.localStorage.setItem(
-        storageKey,
-        String(timeSpent)
-      );
+    setCurrentQuestionTime(
+      timeSpent
+    );
 
-      setCurrentQuestionTime(
-        timeSpent
-      );
+    questionStartTimeRef.current =
+      Date.now();
 
-      questionStartTimeRef.current =
-        Date.now();
-    } catch (error) {
+    const answerSnapshot = answers[questionId] ?? null;
+    const indexSnapshot = currentQuestionIndex;
+
+    // Queue server persistence in the background (non-blocking for Next/Prev/Palette clicks)
+    return enqueueServerWrite(() =>
+      studentExamService.saveAnswer(
+        activeAttemptId,
+        {
+          questionId,
+          selectedAnswer: answerSnapshot,
+          currentQuestionIndex: indexSnapshot,
+          timeSpent,
+        }
+      )
+    ).catch((error) => {
       console.error(
         "Failed to save question time:",
         error
       );
-    }
+    });
   }, [
     activeAttemptId,
     examQuestions,
@@ -839,14 +851,15 @@ const saveCurrentQuestionTime =
   // ======================================
 
 const handlePrevious =
-  useCallback(async () => {
+  useCallback(() => {
     if (
       currentQuestionIndex <= 0
     ) {
       return;
     }
 
-    await saveCurrentQuestionTime();
+    // Fire background time sync without blocking UI transition
+    saveCurrentQuestionTime();
 
     dispatch(
       setCurrentQuestion(
@@ -864,7 +877,7 @@ const handlePrevious =
   // ======================================
 
 const handleNext =
-  useCallback(async () => {
+  useCallback(() => {
     if (
       currentQuestionIndex >=
       examQuestions.length - 1
@@ -872,7 +885,8 @@ const handleNext =
       return;
     }
 
-    await saveCurrentQuestionTime();
+    // Fire background time sync without blocking UI transition
+    saveCurrentQuestionTime();
 
     dispatch(
       setCurrentQuestion(
@@ -892,7 +906,7 @@ const handleNext =
 
 const handleQuestionClick =
   useCallback(
-    async (index) => {
+    (index) => {
       if (
         index < 0 ||
         index >= examQuestions.length ||
@@ -901,7 +915,8 @@ const handleQuestionClick =
         return;
       }
 
-      await saveCurrentQuestionTime();
+      // Fire background time sync without blocking UI transition
+      saveCurrentQuestionTime();
 
       dispatch(
         setCurrentQuestion(index)
@@ -981,6 +996,10 @@ const handleQuestionClick =
     setPausing(true);
 
     try {
+      // Flush any in-flight answer/time writes before pausing
+      await saveCurrentQuestionTime({ force: true });
+      await serverWriteQueueRef.current;
+
       const snap = latestProgressRef.current;
       await studentExamService.updateExamProgress(activeAttemptId, {
         currentQuestionIndex: snap.currentQuestionIndex,
@@ -1021,6 +1040,10 @@ const handleQuestionClick =
       setSubmitting(true);
 
       try {
+        // Flush any pending background answer/time writes before final scoring
+        await saveCurrentQuestionTime({ force: true });
+        await serverWriteQueueRef.current;
+
         await dispatch(
           submitExam(
             activeAttemptId
@@ -1092,7 +1115,8 @@ const handleQuestionClick =
         // SAVE CURRENT QUESTION TIME
         // --------------------------------
 
-        await saveCurrentQuestionTime();
+        await saveCurrentQuestionTime({ force: true });
+        await serverWriteQueueRef.current;
 
         // --------------------------------
         // SUBMIT EXAM
