@@ -31,6 +31,34 @@ const getStudentPreferredExam = async (studentId) => {
   return String(profile?.preferredExam || "").trim();
 };
 
+const CHAPTER_TEST_SET_SIZE = 25;
+
+// Deterministic partitioning of a chapter's questions into Test 1, Test 2, Test 3...
+// - <= 34 Qs -> 1 test (Test 1 with all Qs)
+// - >= 35 Qs -> chunks of 25 Qs; if final remainder < 10 Qs, merge into last set
+const buildChapterTestRanges = (totalQuestions = 0, setSize = CHAPTER_TEST_SET_SIZE) => {
+  const total = Math.max(0, Number(totalQuestions) || 0);
+  if (total === 0) return [];
+  if (total < setSize + 10) {
+    return [{ testNumber: 1, skip: 0, count: total }];
+  }
+
+  const ranges = [];
+  let offset = 0;
+  let num = 1;
+  while (offset < total) {
+    const remaining = total - offset;
+    if (remaining < setSize + 10) {
+      ranges.push({ testNumber: num, skip: offset, count: remaining });
+      break;
+    }
+    ranges.push({ testNumber: num, skip: offset, count: setSize });
+    offset += setSize;
+    num += 1;
+  }
+  return ranges;
+};
+
 exports.getChapters = asyncHandler(async (req, res) => {
   const preferredExam = await getStudentPreferredExam(req.user._id);
 
@@ -49,6 +77,8 @@ exports.getChapters = asyncHandler(async (req, res) => {
     {
       $match: {
         targetExam: examFilter,
+        subject: { $exists: true, $ne: "" },
+        chapter: { $exists: true, $ne: "" },
       },
     },
     {
@@ -93,32 +123,73 @@ exports.getChapters = asyncHandler(async (req, res) => {
 
   const progressMap = new Map();
   for (const doc of progressDocs) {
-    const key = `${String(doc.subject || "").trim().toLowerCase()}__${String(
+    const testNum = Number(doc.testNumber) || 1;
+    const key = `${String(doc.subject || "").trim().toLowerCase()}|||${String(
       doc.chapter || ""
     )
       .trim()
-      .toLowerCase()}`;
+      .toLowerCase()}|||${testNum}`;
+    const totQ = doc.totalQuestions || 0;
+    const cPct =
+      typeof doc.correctPercent === "number" && (doc.correctPercent > 0 || (doc.correct || 0) === 0)
+        ? doc.correctPercent
+        : totQ > 0
+        ? Math.round(((doc.correct || 0) / totQ) * 100)
+        : 0;
+    const wPct =
+      typeof doc.wrongPercent === "number" && (doc.wrongPercent > 0 || (doc.wrong || 0) === 0)
+        ? doc.wrongPercent
+        : totQ > 0
+        ? Math.round(((doc.wrong || 0) / totQ) * 100)
+        : 0;
+
     progressMap.set(key, {
       completed: true,
-      totalQuestions: doc.totalQuestions || 0,
+      testNumber: testNum,
+      totalQuestions: totQ,
       correct: doc.correct || 0,
       wrong: doc.wrong || 0,
       skipped: doc.skipped || 0,
-      accuracy: doc.accuracy || 0,
+      accuracy: doc.accuracy || cPct,
+      correctPercent: cPct,
+      wrongPercent: wPct,
+      netScore: typeof doc.netScore === "number" ? Number(doc.netScore.toFixed(2)) : doc.correct || 0,
+      maxMarks: doc.maxMarks || totQ,
+      negativeDeduction: typeof doc.negativeDeduction === "number" ? Number(doc.negativeDeduction.toFixed(2)) : 0,
       attemptsCount: doc.attemptsCount || 1,
       lastAttemptedAt: doc.lastAttemptedAt || doc.updatedAt,
     });
   }
 
   const enrichedChapters = chapters.map((ch) => {
-    const key = `${String(ch.subject || "").trim().toLowerCase()}__${String(
+    const baseKey = `${String(ch.subject || "").trim().toLowerCase()}|||${String(
       ch.chapter || ""
     )
       .trim()
       .toLowerCase()}`;
+
+    const ranges = buildChapterTestRanges(ch.totalQuestions);
+    const tests = ranges.map((r) => {
+      const prog = progressMap.get(`${baseKey}|||${r.testNumber}`) || null;
+      return {
+        testNumber: r.testNumber,
+        label: `Test ${r.testNumber}`,
+        questionCount: r.count,
+        progress: prog,
+      };
+    });
+
+    const completedTestCount = tests.filter((t) => t.progress?.completed).length;
+    const testCount = tests.length;
+    const firstProgress = tests[0]?.progress || null;
+
     return {
       ...ch,
-      progress: progressMap.get(key) || null,
+      testCount,
+      completedTestCount,
+      allCompleted: testCount > 0 && completedTestCount >= testCount,
+      tests,
+      progress: firstProgress,
     };
   });
 
@@ -134,7 +205,7 @@ exports.getChapters = asyncHandler(async (req, res) => {
 });
 
 exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
-  const { subject, chapter, limit = 10 } = req.query;
+  const { subject, chapter, testNumber = 1, limit } = req.query;
 
   if (!subject || !chapter) {
     throw new ApiError(400, "Subject and chapter are required.");
@@ -146,79 +217,73 @@ exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
   }
 
   const examFilter = buildTargetExamFilter(preferredExam);
-  const safeLimit = Math.min(50, Math.max(1, Number(limit) || 10));
+  const matchQuery = {
+    targetExam: examFilter,
+    subject: String(subject).trim(),
+    chapter: String(chapter).trim(),
+  };
 
-  const questions = await Question.aggregate([
-    {
-      $match: {
-        targetExam: examFilter,
-        subject: String(subject).trim(),
-        chapter: String(chapter).trim(),
-      },
-    },
-    { $sample: { size: safeLimit } },
-    {
-      $project: {
-        _id: 1,
-        subject: 1,
-        chapter: 1,
-        difficulty: 1,
-        question: 1,
-        optionA: 1,
-        optionB: 1,
-        optionC: 1,
-        optionD: 1,
-        correctAnswer: 1,
-        explanation: 1,
-        questionHindi: 1,
-        optionAHindi: 1,
-        optionBHindi: 1,
-        optionCHindi: 1,
-        optionDHindi: 1,
-        explanationHindi: 1,
-        marks: 1,
-        negativeMarks: 1,
-      },
-    },
-  ]);
+  const totalCount = await Question.countDocuments(matchQuery);
+  const ranges = buildChapterTestRanges(totalCount);
+  const requestedTestNum = Math.max(1, Number(testNumber) || 1);
+  const activeRange =
+    ranges.find((r) => r.testNumber === requestedTestNum) ||
+    ranges[0] || { testNumber: 1, skip: 0, count: Math.min(Math.max(Number(limit) || 25, 5), 50) };
 
-  // Also include user's bookmarked question IDs so UI shows bookmark state immediately
-  const bookmarks = await BookmarkedQuestion.find({
-    student: req.user._id,
-  })
-    .select("questionId")
+  const questions = await Question.find(matchQuery)
+    .sort({ createdAt: 1, _id: 1 })
+    .skip(activeRange.skip)
+    .limit(activeRange.count)
+    .select(
+      "subject chapter difficulty question optionA optionB optionC optionD correctAnswer explanation questionHindi optionAHindi optionBHindi optionCHindi optionDHindi explanationHindi marks negativeMarks"
+    )
     .lean();
 
-  const bookmarkedIds = bookmarks.map((b) => b.questionId.toString());
+  const questionIds = questions.map((q) => q._id);
+  const bookmarks = await BookmarkedQuestion.find({
+    student: req.user._id,
+    question: { $in: questionIds },
+  })
+    .select("question")
+    .lean();
 
-  return successResponse(res, 200, "Practice questions fetched successfully.", {
+  const bookmarkedIds = new Set(bookmarks.map((b) => String(b.question)));
+
+  return successResponse(res, 200, "Chapter practice questions loaded.", {
     subject,
     chapter,
+    testNumber: activeRange.testNumber,
+    totalTests: ranges.length || 1,
     total: questions.length,
     questions,
-    bookmarkedIds,
+    bookmarkedIds: [...bookmarkedIds],
   });
 });
-
-
 
 exports.completeChapterPractice = asyncHandler(async (req, res) => {
   const {
     subject,
     chapter,
+    testNumber = 1,
     totalQuestions = 0,
     correct = 0,
     wrong = 0,
     skipped = 0,
+    netScore,
+    maxMarks,
+    negativeDeduction = 0,
     wrongQuestions = [],
   } = req.body || {};
 
   const cleanSubject = String(subject || "").trim();
   const cleanChapter = String(chapter || "").trim();
+  const cleanTestNumber = Math.max(1, Number(testNumber) || 1);
 
   if (!cleanSubject || !cleanChapter) {
     throw new ApiError(400, "Subject and chapter are required.");
   }
+
+  await ChapterProgress.ensureMultiTestIndex();
 
   const preferredExam = await getStudentPreferredExam(req.user._id);
   const targetExam = normalizeTargetExam(preferredExam) || "General";
@@ -227,10 +292,17 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
   const safeCorrect = Math.max(0, Number(correct) || 0);
   const safeWrong = Math.max(0, Number(wrong) || 0);
   const safeSkipped = Math.max(0, Number(skipped) || 0);
-  const accuracy =
+  const correctPercent =
     safeTotal > 0 ? Math.round((safeCorrect / safeTotal) * 100) : 0;
-
-  const now = new Date();
+  const wrongPercent =
+    safeTotal > 0 ? Math.round((safeWrong / safeTotal) * 100) : 0;
+  const safeMaxMarks = Math.max(0, Number(maxMarks) || safeTotal);
+  const safeNegDeduction = Math.max(0, Number(Number(negativeDeduction || 0).toFixed(2)));
+  const safeNetScore =
+    netScore !== undefined && Number.isFinite(Number(netScore))
+      ? Number(Number(netScore).toFixed(2))
+      : Number((safeCorrect - safeNegDeduction).toFixed(2));
+  const accuracy = correctPercent;
 
   const progressDoc = await ChapterProgress.findOneAndUpdate(
     {
@@ -238,6 +310,7 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
       targetExam,
       subject: cleanSubject,
       chapter: cleanChapter,
+      testNumber: cleanTestNumber,
     },
     {
       $set: {
@@ -246,7 +319,12 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
         wrong: safeWrong,
         skipped: safeSkipped,
         accuracy,
-        lastAttemptedAt: now,
+        correctPercent,
+        wrongPercent,
+        netScore: safeNetScore,
+        maxMarks: safeMaxMarks,
+        negativeDeduction: safeNegDeduction,
+        lastAttemptedAt: new Date(),
       },
       $inc: { attemptsCount: 1 },
     },
@@ -256,50 +334,39 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
   // Save ONLY wrong questions to Revision Hub (MistakeRecord) under their subject & chapter
   let mistakesSavedCount = 0;
   if (Array.isArray(wrongQuestions) && wrongQuestions.length > 0) {
-    const validWrong = [];
-    const seenIds = new Set();
-
+    const uniqueItems = new Map();
     for (const item of wrongQuestions) {
-      const qid = item?.questionId ? String(item.questionId) : "";
-      const sel = ["A", "B", "C", "D"].includes(item?.selectedAnswer)
-        ? item.selectedAnswer
-        : null;
-      if (mongoose.Types.ObjectId.isValid(qid) && sel && !seenIds.has(qid)) {
-        seenIds.add(qid);
-        validWrong.push({ questionId: qid, selectedAnswer: sel });
-      }
+      const qId = String(item?.questionId || "").trim();
+      if (!qId || !mongoose.Types.ObjectId.isValid(qId)) continue;
+      uniqueItems.set(qId, item?.selectedAnswer || null);
     }
 
-    if (validWrong.length > 0) {
-      const qDocs = await Question.find({
-        _id: { $in: validWrong.map((w) => w.questionId) },
-      })
+    const qIds = [...uniqueItems.keys()];
+    if (qIds.length > 0) {
+      const questionDocs = await Question.find({ _id: { $in: qIds } })
         .select("_id subject chapter difficulty")
         .lean();
 
-      const qMap = new Map(qDocs.map((q) => [String(q._id), q]));
+      const qMetaMap = new Map(questionDocs.map((q) => [String(q._id), q]));
+      const now = new Date();
       const bulkOps = [];
 
-      for (const item of validWrong) {
-        const q = qMap.get(item.questionId);
+      for (const [qId, selectedAnswer] of uniqueItems.entries()) {
+        const q = qMetaMap.get(qId);
         if (!q) continue;
         bulkOps.push({
           updateOne: {
-            filter: {
-              student: req.user._id,
-              questionId: q._id,
-            },
+            filter: { student: req.user._id, question: q._id },
             update: {
               $set: {
                 subject: q.subject || cleanSubject,
                 chapter: q.chapter || cleanChapter,
                 difficulty: q.difficulty || "Medium",
                 sourceType: "CHAPTER_TEST",
+                lastSelectedAnswer: selectedAnswer,
                 status: "ACTIVE",
-                lastSelectedAnswer: item.selectedAnswer,
-                lastPracticedAt: now,
                 correctStreak: 0,
-                masteredAt: null,
+                lastWrongAt: now,
               },
               $inc: { wrongCount: 1 },
             },
@@ -318,11 +385,17 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
   return successResponse(res, 200, "Chapter progress saved successfully.", {
     progress: {
       completed: true,
+      testNumber: cleanTestNumber,
       totalQuestions: progressDoc.totalQuestions,
       correct: progressDoc.correct,
       wrong: progressDoc.wrong,
       skipped: progressDoc.skipped,
       accuracy: progressDoc.accuracy,
+      correctPercent: progressDoc.correctPercent,
+      wrongPercent: progressDoc.wrongPercent,
+      netScore: progressDoc.netScore,
+      maxMarks: progressDoc.maxMarks,
+      negativeDeduction: progressDoc.negativeDeduction,
       attemptsCount: progressDoc.attemptsCount,
       lastAttemptedAt: progressDoc.lastAttemptedAt,
     },
@@ -330,8 +403,6 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
   });
 });
 
-// =====================================
-// 2. CURRENT AFFAIRS (Bilingual: English & Hindi)
 // =====================================
 
 exports.getCurrentAffairs = asyncHandler(async (req, res) => {

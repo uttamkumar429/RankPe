@@ -26,22 +26,21 @@ const ExamHeader = ({
   pausing = false,
 }) => {
   return (
-    <header className="sticky top-0 z-30 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur sm:p-4 lg:p-5">
-      <div className="flex items-center justify-between gap-3">
-        {/* Left: Exam Title & Subject */}
+    <header className="sticky top-0 z-30 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 shadow-sm backdrop-blur sm:px-4 sm:py-2">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        {/* Left: Compact Exam Title & Subject */}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate text-base font-bold text-slate-800 sm:text-xl lg:text-2xl">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <h1 className="truncate text-sm font-bold text-slate-800 sm:text-base lg:text-lg">
               {title}
             </h1>
 
-            {/* Proctoring / Warning Badge */}
             {warningCount > 0 ? (
               <span
                 title={`Tab-switch warnings: ${warningCount} of ${maxWarnings}`}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 ring-1 ring-red-200 sm:text-xs"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700 ring-1 ring-red-200 sm:text-xs"
               >
-                <ShieldAlert size={13} />
+                <ShieldAlert size={12} />
                 <span>
                   {warningCount}/{maxWarnings}
                 </span>
@@ -49,57 +48,52 @@ const ExamHeader = ({
             ) : (
               <span
                 title="Anti-cheat protection active"
-                className="hidden shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 sm:inline-flex"
+                className="hidden shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 sm:inline-flex"
               >
-                <ShieldCheck size={13} />
+                <ShieldCheck size={12} />
                 <span>Protected</span>
               </span>
             )}
           </div>
 
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 sm:text-sm">
-            <span className="truncate">Subject: {subject}</span>
-            <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 lg:hidden">
-              {answeredQuestions}/{totalQuestions} Answered
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500 sm:text-xs">
+            <span className="truncate">{subject}</span>
+            <span className="inline-flex items-center rounded-full bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-700 lg:hidden">
+              {answeredQuestions}/{totalQuestions}
             </span>
             {paceInfo && (
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold lg:hidden ${paceInfo.badgeClass}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold lg:hidden ${paceInfo.badgeClass}`}
               >
-                <Gauge size={11} />
+                <Gauge size={10} />
                 {paceInfo.label}
               </span>
             )}
           </div>
         </div>
 
-        {/* Center: Desktop Progress + Live Pace Coach */}
-        <div className="hidden items-center gap-4 lg:flex">
-          <div className="text-center">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Progress
-            </p>
-            <h2 className="text-xl font-bold text-blue-600">
+        {/* Center: Compact Desktop Progress + Live Pace Coach */}
+        <div className="hidden items-center gap-3 lg:flex">
+          <div className="flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
+            <span className="font-medium text-slate-500">Answered:</span>
+            <span>
               {answeredQuestions}/{totalQuestions}
-            </h2>
+            </span>
           </div>
 
           {paceInfo && (
             <div
               title={paceInfo.tooltip}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${paceInfo.badgeClass}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${paceInfo.badgeClass}`}
             >
-              <Gauge size={15} />
-              <div className="text-left leading-tight">
-                <p>{paceInfo.label}</p>
-                <p className="text-[10px] opacity-80">{paceInfo.sublabel}</p>
-              </div>
+              <Gauge size={13} />
+              <span>{paceInfo.label}</span>
             </div>
           )}
         </div>
 
-        {/* Right: Timer + Fullscreen + Mobile Palette Toggle */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        {/* Right: Compact Timer + Pause + Fullscreen + Mobile Palette */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <CountdownTimer
             remainingTime={remainingTime}
             onTimeUp={onTimeUp}
@@ -111,9 +105,9 @@ const ExamHeader = ({
               onClick={onPauseExam}
               disabled={pausing}
               title="Pause exam and resume later from this exact question & time"
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60 sm:px-3"
+              className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60 sm:h-9 sm:px-2.5"
             >
-              <PauseCircle size={16} />
+              <PauseCircle size={15} />
               <span className="hidden sm:inline">
                 {pausing ? "Saving..." : "Pause"}
               </span>
@@ -126,9 +120,9 @@ const ExamHeader = ({
               onClick={onToggleFullscreen}
               title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-              className="hidden h-10 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-slate-700 transition hover:bg-slate-100 sm:inline-flex"
+              className="hidden h-8 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 px-2 text-slate-700 transition hover:bg-slate-100 sm:inline-flex sm:h-9"
             >
-              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
           )}
 
@@ -137,9 +131,9 @@ const ExamHeader = ({
               type="button"
               onClick={onOpenPalette}
               aria-label="Open question palette"
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 lg:hidden"
+              className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:h-9 lg:hidden"
             >
-              <LayoutGrid size={16} />
+              <LayoutGrid size={15} />
               <span className="hidden sm:inline">Palette</span>
             </button>
           )}

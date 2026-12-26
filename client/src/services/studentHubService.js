@@ -7,9 +7,9 @@ const studentHubService = {
     return data?.data || { subjects: [], chapters: [] };
   },
 
-  getChapterQuestions: async ({ subject, chapter, limit = 10 }) => {
+  getChapterQuestions: async ({ subject, chapter, testNumber = 1, limit }) => {
     const { data } = await api.get("/student/hub/chapters/questions", {
-      params: { subject, chapter, limit },
+      params: { subject, chapter, testNumber, ...(limit ? { limit } : {}) },
     });
     return data?.data || { questions: [], bookmarkedIds: [] };
   },

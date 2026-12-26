@@ -25,6 +25,11 @@ const chapterProgressSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    testNumber: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
     totalQuestions: {
       type: Number,
       default: 0,
@@ -51,6 +56,32 @@ const chapterProgressSchema = new mongoose.Schema(
       min: 0,
       max: 100,
     },
+    correctPercent: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
+    },
+    wrongPercent: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
+    },
+    netScore: {
+      type: Number,
+      default: 0,
+    },
+    maxMarks: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    negativeDeduction: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     attemptsCount: {
       type: Number,
       default: 1,
@@ -65,8 +96,39 @@ const chapterProgressSchema = new mongoose.Schema(
 );
 
 chapterProgressSchema.index(
-  { student: 1, targetExam: 1, subject: 1, chapter: 1 },
+  { student: 1, targetExam: 1, subject: 1, chapter: 1, testNumber: 1 },
   { unique: true }
 );
+
+let indexMigrated = false;
+
+chapterProgressSchema.statics.ensureMultiTestIndex = async function () {
+  if (indexMigrated) return;
+  try {
+    const indexes = await this.collection.indexes();
+    const legacy = indexes.find(
+      (idx) =>
+        idx.unique &&
+        idx.key &&
+        idx.key.student === 1 &&
+        idx.key.targetExam === 1 &&
+        idx.key.subject === 1 &&
+        idx.key.chapter === 1 &&
+        !idx.key.testNumber
+    );
+    if (legacy && legacy.name) {
+      await this.collection.dropIndex(legacy.name);
+    }
+    await this.collection.createIndex(
+      { student: 1, targetExam: 1, subject: 1, chapter: 1, testNumber: 1 },
+      { unique: true }
+    );
+    indexMigrated = true;
+  } catch (err) {
+    if (err?.codeName !== "NamespaceNotFound") {
+      console.error("ChapterProgress index migration note:", err?.message || err);
+    }
+  }
+};
 
 module.exports = mongoose.model("ChapterProgress", chapterProgressSchema);

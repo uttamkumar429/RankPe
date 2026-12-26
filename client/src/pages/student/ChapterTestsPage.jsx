@@ -5,12 +5,18 @@ import {
   ArrowRight,
   Bookmark,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Eraser,
+  Flag,
   Globe,
   Layers,
+  LayoutGrid,
   Play,
   RotateCcw,
   Search,
+  Send,
   Sparkles,
   Trophy,
   XCircle,
@@ -30,6 +36,11 @@ const formatDuration = (sec = 0) => {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 };
 
+const formatScore = (val = 0) => {
+  const num = Number(val) || 0;
+  return Number.isInteger(num) ? String(num) : num.toFixed(2);
+};
+
 function ChapterTestsPage() {
   const [subjects, setSubjects] = useState([]);
   const [chapters, setChapters] = useState([]);
@@ -38,18 +49,25 @@ function ChapterTestsPage() {
   const [selectedSubject, setSelectedSubject] = useState("All");
   const [selectedStream, setSelectedStream] = useState(() => getSavedBsebStream());
   const [search, setSearch] = useState("");
-  const [questionLimit, setQuestionLimit] = useState(25);
   const [language, setLanguage] = useState("english");
 
-  // Practice Arena state
-  const [mode, setMode] = useState("browse"); // browse | practice | result
+  // Practice Arena (Real CBT Mock Test Mode) state
+  const [mode, setMode] = useState("browse"); // browse | chapter-tests | practice | result
   const [activeChapter, setActiveChapter] = useState(null);
+  const [activeTestNumber, setActiveTestNumber] = useState(1);
   const [questions, setQuestions] = useState([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState({});
+  const [reviewMarked, setReviewMarked] = useState(new Set());
   const [bookmarkedSet, setBookmarkedSet] = useState(new Set());
   const [elapsedSec, setElapsedSec] = useState(0);
   const [starting, setStarting] = useState(false);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+
+  // Result Analysis & Review Palette state
+  const [reviewFilter, setReviewFilter] = useState("all"); // all | wrong | skipped | correct
+  const [reviewIdx, setReviewIdx] = useState(0);
+  const [mobileReviewPaletteOpen, setMobileReviewPaletteOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -74,6 +92,21 @@ function ChapterTestsPage() {
     };
   }, []);
 
+  // Auto-hide left sidebar & topbar while actively solving a Chapter Test
+  useEffect(() => {
+    const isPracticing = mode === "practice";
+    window.dispatchEvent(
+      new CustomEvent("rankpe:focus-mode", { detail: isPracticing })
+    );
+    return () => {
+      if (isPracticing) {
+        window.dispatchEvent(
+          new CustomEvent("rankpe:focus-mode", { detail: false })
+        );
+      }
+    };
+  }, [mode]);
+
   // Stopwatch while practicing
   useEffect(() => {
     if (mode !== "practice") return undefined;
@@ -96,7 +129,10 @@ function ChapterTestsPage() {
 
   const filteredChapters = useMemo(() => {
     return chapters.filter((item) => {
-      if (showStreamFilter && !matchesBsebStream(selectedStream, item.subject, item.chapter)) {
+      if (
+        showStreamFilter &&
+        !matchesBsebStream(selectedStream, item.subject, item.chapter)
+      ) {
         return false;
       }
       const matchSubject =
@@ -110,37 +146,64 @@ function ChapterTestsPage() {
     });
   }, [chapters, selectedSubject, search, showStreamFilter, selectedStream]);
 
-  const handleStartPractice = async (chapterItem) => {
+  const handleOpenChapterTests = (chapterItem) => {
+    setActiveChapter(chapterItem);
+    setMode("chapter-tests");
+  };
+
+  const handleStartPractice = async (chapterItem, testNum = 1) => {
     try {
       setStarting(true);
       const data = await studentHubService.getChapterQuestions({
         subject: chapterItem.subject,
         chapter: chapterItem.chapter,
-        limit: questionLimit,
+        testNumber: testNum,
       });
 
       if (!data.questions?.length) {
-        toast.info("No questions available for this chapter yet.");
+        toast.info("No questions available for this test yet.");
         return;
       }
 
       setActiveChapter(chapterItem);
+      setActiveTestNumber(data.testNumber || testNum);
       setQuestions(data.questions);
       setBookmarkedSet(new Set(data.bookmarkedIds || []));
       setAnswers({});
+      setReviewMarked(new Set());
       setCurrentIdx(0);
       setElapsedSec(0);
+      setMobilePaletteOpen(false);
+      setReviewFilter("all");
+      setReviewIdx(0);
       setMode("practice");
     } catch {
-      toast.error("Could not load chapter practice questions.");
+      toast.error("Could not load chapter test questions.");
     } finally {
       setStarting(false);
     }
   };
 
+  // Real CBT Mock behavior: can select & change answer before submitting
   const handleSelectOption = (questionId, optKey) => {
-    if (answers[questionId]) return; // lock once answered for instant feedback
     setAnswers((prev) => ({ ...prev, [questionId]: optKey }));
+  };
+
+  const handleClearOption = (questionId) => {
+    setAnswers((prev) => {
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
+  };
+
+  const handleToggleMarkReview = (questionId) => {
+    setReviewMarked((prev) => {
+      const next = new Set(prev);
+      if (next.has(questionId)) next.delete(questionId);
+      else next.add(questionId);
+      return next;
+    });
   };
 
   const handleToggleBookmark = async (questionId) => {
@@ -154,58 +217,149 @@ function ChapterTestsPage() {
       });
       toast.success(
         res?.bookmarked
-          ? "Question saved for revision."
-          : "Removed from saved questions."
+          ? "Saved to your Bookmarked Questions!"
+          : "Removed from Saved Questions."
       );
     } catch {
       toast.error("Could not update bookmark.");
     }
   };
 
-  const handleFinishPractice = async () => {
+  // Compute real exam evaluation with negative marking
+  const evaluation = useMemo(() => {
     let correct = 0;
     let wrong = 0;
+    let positiveMarks = 0;
+    let negativeDeduction = 0;
+    let maxMarks = 0;
     const wrongQuestions = [];
 
-    questions.forEach((q) => {
-      const chosen = answers[q._id];
-      if (!chosen) return;
-      if (chosen === q.correctAnswer) {
-        correct += 1;
-      } else {
-        wrong += 1;
-        wrongQuestions.push({
-          questionId: q._id,
-          selectedAnswer: chosen,
-        });
+    const evaluatedList = questions.map((q, index) => {
+      const qMarks = Number(q.marks) > 0 ? Number(q.marks) : 1;
+      const qNeg = Number(q.negativeMarks) > 0 ? Number(q.negativeMarks) : 0;
+      maxMarks += qMarks;
+
+      const chosen = answers[q._id] || null;
+      let status = "skipped";
+      if (chosen) {
+        if (chosen === q.correctAnswer) {
+          status = "correct";
+          correct += 1;
+          positiveMarks += qMarks;
+        } else {
+          status = "wrong";
+          wrong += 1;
+          negativeDeduction += qNeg;
+          wrongQuestions.push({
+            questionId: q._id,
+            selectedAnswer: chosen,
+          });
+        }
       }
+      return {
+        ...q,
+        index,
+        chosen,
+        status,
+        qMarks,
+        qNeg,
+      };
     });
 
-    const skipped = Math.max(0, questions.length - correct - wrong);
+    const total = questions.length;
+    const skipped = total - correct - wrong;
+    const netScore = Number((positiveMarks - negativeDeduction).toFixed(2));
+    const safeNeg = Number(negativeDeduction.toFixed(2));
+    const safeMax = Number(maxMarks.toFixed(2));
+    const correctPercent = total > 0 ? Math.round((correct / total) * 100) : 0;
+    const wrongPercent = total > 0 ? Math.round((wrong / total) * 100) : 0;
+    const skippedPercent = total > 0 ? Math.max(0, 100 - correctPercent - wrongPercent) : 0;
 
+    return {
+      total,
+      correct,
+      wrong,
+      skipped,
+      positiveMarks: Number(positiveMarks.toFixed(2)),
+      negativeDeduction: safeNeg,
+      maxMarks: safeMax,
+      netScore,
+      correctPercent,
+      wrongPercent,
+      skippedPercent,
+      wrongQuestions,
+      evaluatedList,
+    };
+  }, [questions, answers]);
+
+  const handleFinishPractice = async () => {
+    setReviewFilter(evaluation.wrong > 0 ? "wrong" : "all");
+    setReviewIdx(0);
+    setMobileReviewPaletteOpen(false);
     setMode("result");
 
-    if (!activeChapter?.subject || !activeChapter?.chapter) return;
+    if (!activeChapter || questions.length === 0) return;
 
     try {
       const saved = await studentHubService.completeChapterTest({
         subject: activeChapter.subject,
         chapter: activeChapter.chapter,
-        totalQuestions: questions.length,
-        correct,
-        wrong,
-        skipped,
-        wrongQuestions,
+        testNumber: activeTestNumber,
+        totalQuestions: evaluation.total,
+        correct: evaluation.correct,
+        wrong: evaluation.wrong,
+        skipped: evaluation.skipped,
+        netScore: evaluation.netScore,
+        maxMarks: evaluation.maxMarks,
+        negativeDeduction: evaluation.negativeDeduction,
+        wrongQuestions: evaluation.wrongQuestions,
       });
 
       if (saved?.progress) {
+        const updateChapterObj = (ch) => {
+          const updatedTests = (
+            ch.tests || [
+              {
+                testNumber: 1,
+                label: "Test 1",
+                questionCount: ch.totalQuestions,
+                progress: ch.progress,
+              },
+            ]
+          ).map((t) =>
+            t.testNumber === activeTestNumber
+              ? { ...t, progress: saved.progress }
+              : t
+          );
+          const completedTestCount = updatedTests.filter(
+            (t) => t.progress?.completed
+          ).length;
+          return {
+            ...ch,
+            tests: updatedTests,
+            testCount: updatedTests.length,
+            completedTestCount,
+            allCompleted:
+              updatedTests.length > 0 &&
+              completedTestCount >= updatedTests.length,
+            progress: updatedTests[0]?.progress || ch.progress,
+          };
+        };
+
         setChapters((prev) =>
           prev.map((ch) =>
             ch.subject === activeChapter.subject &&
             ch.chapter === activeChapter.chapter
-              ? { ...ch, progress: saved.progress }
+              ? updateChapterObj(ch)
               : ch
           )
+        );
+        setActiveChapter((prev) =>
+          prev &&
+          prev.subject === activeChapter.subject &&
+          prev.chapter === activeChapter.chapter
+            ? updateChapterObj(prev)
+            : prev
         );
       }
 
@@ -217,85 +371,517 @@ function ChapterTestsPage() {
         );
       }
     } catch {
-      // Non-blocking: result view is already visible
+      // Non-blocking: result analysis view is already visible
     }
   };
 
+  // Filtered list for Result Analysis Review
+  const filteredReviewItems = useMemo(() => {
+    if (reviewFilter === "all") return evaluation.evaluatedList;
+    return evaluation.evaluatedList.filter((item) => item.status === reviewFilter);
+  }, [evaluation.evaluatedList, reviewFilter]);
+
+  const activeReviewItem =
+    filteredReviewItems[reviewIdx] || filteredReviewItems[0] || null;
+
   // =====================================
-  // RESULT VIEW
+  // RESULT & CBT ANALYSIS REVIEW VIEW (With Negative Marking + Interactive Question Palette)
   // =====================================
   if (mode === "result") {
-    let correct = 0;
-    let wrong = 0;
-    questions.forEach((q) => {
-      const chosen = answers[q._id];
-      if (!chosen) return;
-      if (chosen === q.correctAnswer) correct++;
-      else wrong++;
-    });
-    const skipped = questions.length - correct - wrong;
-    const accuracy =
-      questions.length > 0 ? Math.round((correct / questions.length) * 100) : 0;
+    const isHi = language === "hindi";
+    const reviewQText = activeReviewItem
+      ? isHi && activeReviewItem.questionHindi
+        ? activeReviewItem.questionHindi
+        : activeReviewItem.question
+      : "";
+    const reviewExp = activeReviewItem
+      ? isHi && activeReviewItem.explanationHindi
+        ? activeReviewItem.explanationHindi
+        : activeReviewItem.explanation
+      : "";
+
+    const reviewOptions = activeReviewItem
+      ? [
+          {
+            key: "A",
+            text:
+              isHi && activeReviewItem.optionAHindi
+                ? activeReviewItem.optionAHindi
+                : activeReviewItem.optionA,
+          },
+          {
+            key: "B",
+            text:
+              isHi && activeReviewItem.optionBHindi
+                ? activeReviewItem.optionBHindi
+                : activeReviewItem.optionB,
+          },
+          {
+            key: "C",
+            text:
+              isHi && activeReviewItem.optionCHindi
+                ? activeReviewItem.optionCHindi
+                : activeReviewItem.optionC,
+          },
+          {
+            key: "D",
+            text:
+              isHi && activeReviewItem.optionDHindi
+                ? activeReviewItem.optionDHindi
+                : activeReviewItem.optionD,
+          },
+        ]
+      : [];
+
+    const handleJumpFromPalette = (originalIndex) => {
+      // Switch to All if the clicked question isn't in current filter, or jump directly
+      const idxInCurrent = filteredReviewItems.findIndex(
+        (item) => item.index === originalIndex
+      );
+      if (idxInCurrent !== -1) {
+        setReviewIdx(idxInCurrent);
+      } else {
+        setReviewFilter("all");
+        setReviewIdx(originalIndex);
+      }
+      setMobileReviewPaletteOpen(false);
+    };
 
     return (
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-5">
+        {/* Top Result Summary Card with Negative Marking & Progress Level */}
         <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-center text-white sm:p-8">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15">
-              <Trophy size={30} />
+          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-5 text-white sm:px-7">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+                  <Trophy size={24} />
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold sm:text-2xl">
+                    Test {activeTestNumber} Analysis &amp; Review
+                  </h1>
+                  <p className="text-xs text-blue-100 sm:text-sm">
+                    {activeChapter?.subject} • {activeChapter?.chapter} • Time:{" "}
+                    {formatDuration(elapsedSec)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLanguage((prev) =>
+                      prev === "english" ? "hindi" : "english"
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25"
+                >
+                  <Globe size={14} />
+                  {isHi ? "English" : "हिंदी"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleStartPractice(activeChapter, activeTestNumber)
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-blue-700 shadow-xs transition hover:bg-blue-50"
+                >
+                  <RotateCcw size={14} />
+                  Re-Attempt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("chapter-tests")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+                >
+                  <ArrowLeft size={14} />
+                  Back to Tests
+                </button>
+              </div>
             </div>
-            <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
-              Chapter Practice Completed!
-            </h1>
-            <p className="mt-1 text-sm text-blue-100">
-              {activeChapter?.subject} • {activeChapter?.chapter}
-            </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 p-6 sm:grid-cols-4">
-            <div className="rounded-xl bg-emerald-50 p-4 text-center">
-              <p className="text-xs font-medium text-emerald-700">Correct</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-900">{correct}</p>
+          {/* Score + % Correct + % Wrong + Negative Marks */}
+          <div className="p-5 sm:p-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-3.5 text-center">
+                <p className="text-xs font-semibold text-indigo-700">
+                  Net Score (with -ve)
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-indigo-950">
+                  {formatScore(evaluation.netScore)}
+                  <span className="text-sm font-semibold text-indigo-600">
+                    /{formatScore(evaluation.maxMarks)}
+                  </span>
+                </p>
+                {evaluation.negativeDeduction > 0 && (
+                  <p className="mt-0.5 text-[11px] font-semibold text-red-600">
+                    -{formatScore(evaluation.negativeDeduction)} negative
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3.5 text-center">
+                <p className="text-xs font-semibold text-emerald-700">
+                  Correct %
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-emerald-900">
+                  {evaluation.correctPercent}%
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-emerald-700">
+                  {evaluation.correct} / {evaluation.total} Qs
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-red-100 bg-red-50/70 p-3.5 text-center">
+                <p className="text-xs font-semibold text-red-700">Wrong %</p>
+                <p className="mt-1 text-2xl font-extrabold text-red-900">
+                  {evaluation.wrongPercent}%
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-red-700">
+                  {evaluation.wrong} / {evaluation.total} Qs
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-center">
+                <p className="text-xs font-semibold text-slate-600">Skipped</p>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900">
+                  {evaluation.skippedPercent}%
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                  {evaluation.skipped} / {evaluation.total} Qs
+                </p>
+              </div>
             </div>
-            <div className="rounded-xl bg-red-50 p-4 text-center">
-              <p className="text-xs font-medium text-red-700">Wrong</p>
-              <p className="mt-1 text-2xl font-bold text-red-900">{wrong}</p>
+
+            {/* Visual Progress Level Bar */}
+            <div className="mt-4">
+              <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-600">
+                <span>Performance Progress Bar</span>
+                <span>
+                  <span className="text-emerald-700">
+                    {evaluation.correctPercent}% Correct
+                  </span>{" "}
+                  •{" "}
+                  <span className="text-red-600">
+                    {evaluation.wrongPercent}% Wrong
+                  </span>
+                </span>
+              </div>
+              <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-200">
+                <div
+                  style={{ width: `${evaluation.correctPercent}%` }}
+                  className="bg-emerald-500 transition-all duration-300"
+                />
+                <div
+                  style={{ width: `${evaluation.wrongPercent}%` }}
+                  className="bg-red-500 transition-all duration-300"
+                />
+              </div>
             </div>
-            <div className="rounded-xl bg-blue-50 p-4 text-center">
-              <p className="text-xs font-medium text-blue-700">Accuracy</p>
-              <p className="mt-1 text-2xl font-bold text-blue-900">{accuracy}%</p>
+          </div>
+        </div>
+
+        {/* CBT Review Workspace: Left Question + Solution | Right Question Palette */}
+        <div className="space-y-4">
+          {/* Filter Bar + Mobile Question Map Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white p-3 shadow-xs ring-1 ring-slate-200">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: "all", label: `All (${evaluation.total})` },
+                { id: "wrong", label: `Wrong (${evaluation.wrong})` },
+                { id: "skipped", label: `Skipped (${evaluation.skipped})` },
+                { id: "correct", label: `Correct (${evaluation.correct})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setReviewFilter(tab.id);
+                    setReviewIdx(0);
+                  }}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    reviewFilter === tab.id
+                      ? tab.id === "wrong"
+                        ? "bg-red-600 text-white"
+                        : tab.id === "correct"
+                        ? "bg-emerald-600 text-white"
+                        : "bg-blue-600 text-white"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-            <div className="rounded-xl bg-slate-100 p-4 text-center">
-              <p className="text-xs font-medium text-slate-600">Time</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">
-                {formatDuration(elapsedSec)}
+
+            <button
+              type="button"
+              onClick={() => setMobileReviewPaletteOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 lg:hidden"
+            >
+              <LayoutGrid size={14} />
+              Question Palette
+              {mobileReviewPaletteOpen ? (
+                <ChevronUp size={14} />
+              ) : (
+                <ChevronDown size={14} />
+              )}
+            </button>
+          </div>
+
+          {/* Mobile Collapsible Review Palette */}
+          {mobileReviewPaletteOpen && (
+            <div className="rounded-2xl bg-white p-4 shadow-xs ring-1 ring-slate-200 lg:hidden">
+              <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-slate-500">
+                Tap any question to view answer &amp; solution
               </p>
+              <div className="grid grid-cols-7 gap-2 sm:grid-cols-10">
+                {evaluation.evaluatedList.map((item) => {
+                  const isCurrent = activeReviewItem?.index === item.index;
+                  const tileClass =
+                    item.status === "correct"
+                      ? "bg-emerald-500 text-white"
+                      : item.status === "wrong"
+                      ? "bg-red-500 text-white"
+                      : "bg-slate-200 text-slate-700";
+                  return (
+                    <button
+                      key={item._id}
+                      type="button"
+                      onClick={() => handleJumpFromPalette(item.index)}
+                      className={`flex h-9 w-full items-center justify-center rounded-lg text-xs font-bold transition ${tileClass} ${
+                        isCurrent ? "ring-2 ring-blue-600 ring-offset-2" : ""
+                      }`}
+                    >
+                      {item.index + 1}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-
-          {skipped > 0 && (
-            <p className="px-6 pb-2 text-center text-xs text-slate-500">
-              Skipped Questions: {skipped}
-            </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-center gap-3 border-t border-slate-100 bg-slate-50 p-5">
-            <button
-              type="button"
-              onClick={() => handleStartPractice(activeChapter)}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
-            >
-              <RotateCcw size={16} />
-              Practice Again
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("browse")}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-            >
-              <ArrowLeft size={16} />
-              Back to Chapters
-            </button>
+          {/* Side-by-Side CBT Review Grid */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Left: Active Question + Answer + Solution */}
+            <div className="lg:col-span-8">
+              {activeReviewItem ? (
+                <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+                        Q{activeReviewItem.index + 1}
+                      </span>
+                      {activeReviewItem.status === "correct" && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+                          <CheckCircle2 size={13} />
+                          Correct (+{formatScore(activeReviewItem.qMarks)})
+                        </span>
+                      )}
+                      {activeReviewItem.status === "wrong" && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 ring-1 ring-red-200">
+                          <XCircle size={13} />
+                          Wrong (
+                          {activeReviewItem.qNeg > 0
+                            ? `-${formatScore(activeReviewItem.qNeg)}`
+                            : "0"}
+                          )
+                        </span>
+                      )}
+                      {activeReviewItem.status === "skipped" && (
+                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">
+                          Skipped (0)
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBookmark(activeReviewItem._id)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                        bookmarkedSet.has(activeReviewItem._id)
+                          ? "bg-amber-50 text-amber-700 ring-1 ring-amber-300"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      <Bookmark
+                        size={14}
+                        fill={
+                          bookmarkedSet.has(activeReviewItem._id)
+                            ? "currentColor"
+                            : "none"
+                        }
+                      />
+                      {bookmarkedSet.has(activeReviewItem._id) ? "Saved" : "Save"}
+                    </button>
+                  </div>
+
+                  <p className="mt-4 whitespace-pre-line text-base font-semibold leading-relaxed text-slate-900 sm:text-lg">
+                    {reviewQText}
+                  </p>
+
+                  <div className="mt-4 space-y-2.5">
+                    {reviewOptions.map((opt) => {
+                      const isCorrectOpt =
+                        opt.key === activeReviewItem.correctAnswer;
+                      const isUserWrongOpt =
+                        activeReviewItem.chosen === opt.key && !isCorrectOpt;
+
+                      let optClass =
+                        "border-slate-200 bg-slate-50/70 text-slate-700";
+                      if (isCorrectOpt) {
+                        optClass =
+                          "border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold";
+                      } else if (isUserWrongOpt) {
+                        optClass =
+                          "border-red-500 bg-red-50 text-red-950 font-semibold";
+                      }
+
+                      return (
+                        <div
+                          key={opt.key}
+                          className={`flex items-start gap-3 rounded-xl border-2 px-4 py-3 text-sm sm:text-base ${optClass}`}
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-bold text-slate-700 shadow-xs ring-1 ring-slate-200">
+                            {opt.key}
+                          </span>
+                          <span className="flex-1 pt-0.5">{opt.text}</span>
+                          {isCorrectOpt && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                              <CheckCircle2 size={12} />
+                              Correct
+                            </span>
+                          )}
+                          {isUserWrongOpt && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                              <XCircle size={12} />
+                              Your Answer
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Detailed Solution Box */}
+                  <div className="mt-5 rounded-xl border border-blue-200 bg-blue-50/80 p-4 text-sm text-slate-800">
+                    <p className="font-bold text-blue-900">
+                      Correct Answer: Option {activeReviewItem.correctAnswer}
+                    </p>
+                    <p className="mt-1.5 whitespace-pre-line leading-relaxed text-slate-700">
+                      {reviewExp || "Detailed solution not available for this question."}
+                    </p>
+                  </div>
+
+                  {/* Review Footer Navigation (Previous Left, Next Right) */}
+                  <div className="mt-5 flex flex-row flex-nowrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                    <button
+                      type="button"
+                      disabled={reviewIdx === 0}
+                      onClick={() => setReviewIdx((i) => Math.max(0, i - 1))}
+                      className="mr-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      <ArrowLeft size={15} />
+                      <span>Previous</span>
+                    </button>
+
+                    <span className="text-xs font-semibold text-slate-500">
+                      {reviewIdx + 1} / {filteredReviewItems.length}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={reviewIdx >= filteredReviewItems.length - 1}
+                      onClick={() =>
+                        setReviewIdx((i) =>
+                          Math.min(filteredReviewItems.length - 1, i + 1)
+                        )
+                      }
+                      className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-40"
+                    >
+                      <span>Next</span>
+                      <ArrowRight size={15} />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-white p-10 text-center shadow-xs ring-1 ring-slate-200">
+                  <CheckCircle2
+                    size={36}
+                    className="mx-auto text-emerald-500"
+                  />
+                  <p className="mt-2 text-base font-bold text-slate-800">
+                    No questions in this filter!
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReviewFilter("all");
+                      setReviewIdx(0);
+                    }}
+                    className="mt-3 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white"
+                  >
+                    Show All Questions
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Right: Desktop Sticky Question Palette for Direct Jump */}
+            <div className="hidden lg:col-span-4 lg:block">
+              <div className="sticky top-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Question Palette
+                  </h3>
+                  <span className="text-xs font-semibold text-slate-500">
+                    Click to view solution
+                  </span>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-3 text-[11px] font-semibold text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded bg-emerald-500" />
+                    Correct ({evaluation.correct})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded bg-red-500" />
+                    Wrong ({evaluation.wrong})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded bg-slate-300" />
+                    Skipped ({evaluation.skipped})
+                  </span>
+                </div>
+
+                <div className="mt-4 grid grid-cols-5 gap-2">
+                  {evaluation.evaluatedList.map((item) => {
+                    const isCurrent = activeReviewItem?.index === item.index;
+                    const tileClass =
+                      item.status === "correct"
+                        ? "bg-emerald-500 text-white hover:bg-emerald-600"
+                        : item.status === "wrong"
+                        ? "bg-red-500 text-white hover:bg-red-600"
+                        : "bg-slate-200 text-slate-700 hover:bg-slate-300";
+                    return (
+                      <button
+                        key={item._id}
+                        type="button"
+                        onClick={() => handleJumpFromPalette(item.index)}
+                        className={`flex h-10 items-center justify-center rounded-xl text-xs font-bold transition ${tileClass} ${
+                          isCurrent ? "ring-2 ring-blue-600 ring-offset-2" : ""
+                        }`}
+                      >
+                        {item.index + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -303,195 +889,486 @@ function ChapterTestsPage() {
   }
 
   // =====================================
-  // PRACTICE ARENA VIEW
+  // CHAPTER TESTS LIST VIEW (Test 1, Test 2, Test 3...)
   // =====================================
-  if (mode === "practice" && questions[currentIdx]) {
-    const q = questions[currentIdx];
-    const chosen = answers[q._id];
-    const isBookmarked = bookmarkedSet.has(q._id);
-    const isHindi = language === "hindi";
-
-    const questionText = isHindi && q.questionHindi ? q.questionHindi : q.question;
-    const explanationText =
-      isHindi && q.explanationHindi ? q.explanationHindi : q.explanation;
-
-    const options = [
-      { key: "A", text: isHindi && q.optionAHindi ? q.optionAHindi : q.optionA },
-      { key: "B", text: isHindi && q.optionBHindi ? q.optionBHindi : q.optionB },
-      { key: "C", text: isHindi && q.optionCHindi ? q.optionCHindi : q.optionC },
-      { key: "D", text: isHindi && q.optionDHindi ? q.optionDHindi : q.optionD },
-    ];
-
-    const progressPct = Math.round(((currentIdx + 1) / questions.length) * 100);
+  if (mode === "chapter-tests" && activeChapter) {
+    const testList =
+      activeChapter.tests && activeChapter.tests.length > 0
+        ? activeChapter.tests
+        : [
+            {
+              testNumber: 1,
+              label: "Test 1",
+              questionCount: activeChapter.totalQuestions || 0,
+              progress: activeChapter.progress || null,
+            },
+          ];
 
     return (
-      <div className="mx-auto max-w-4xl space-y-5">
-        {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-          <div className="flex items-center gap-3">
+      <div className="space-y-5">
+        <div className="rounded-2xl bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 p-5 text-white shadow-sm sm:p-6">
+          <button
+            type="button"
+            onClick={() => setMode("browse")}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
+          >
+            <ArrowLeft size={14} />
+            All Chapters
+          </button>
+
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <span className="inline-flex items-center rounded-lg bg-white/15 px-2.5 py-0.5 text-xs font-semibold">
+                {activeChapter.subject}
+              </span>
+              <h1 className="mt-2 text-xl font-bold sm:text-2xl">
+                {activeChapter.chapter}
+              </h1>
+              <p className="mt-1 text-xs text-blue-100 sm:text-sm">
+                {testList.length} Test{testList.length > 1 ? "s" : ""} •{" "}
+                {activeChapter.totalQuestions} Total Questions •{" "}
+                {activeChapter.completedTestCount || 0}/{testList.length}{" "}
+                Completed
+              </p>
+            </div>
+
             <button
               type="button"
-              onClick={() => setMode("browse")}
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100"
+              onClick={() =>
+                setLanguage((prev) =>
+                  prev === "english" ? "hindi" : "english"
+                )
+              }
+              className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-blue-700 shadow-xs transition hover:bg-blue-50 sm:text-sm"
+            >
+              <Globe size={15} />
+              {language === "hindi" ? "हिंदी Mode" : "English Mode"}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {testList.map((testItem) => {
+            const done = Boolean(testItem.progress?.completed);
+            const cPct = testItem.progress?.correctPercent ?? testItem.progress?.accuracy ?? 0;
+            const wPct = testItem.progress?.wrongPercent ?? 0;
+            const netSc = testItem.progress?.netScore;
+            const maxMk = testItem.progress?.maxMarks || testItem.questionCount;
+
+            return (
+              <div
+                key={testItem.testNumber}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-blue-300 hover:shadow-md"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">
+                      {testItem.label || `Test ${testItem.testNumber}`}
+                    </span>
+                    {done ? (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                        <CheckCircle2 size={12} />
+                        Completed
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold text-slate-500">
+                        Not Attempted
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="mt-3 text-base font-bold text-slate-900">
+                    {activeChapter.chapter} —{" "}
+                    {testItem.label || `Test ${testItem.testNumber}`}
+                  </h3>
+                  <p className="mt-1 text-xs font-medium text-slate-500">
+                    {testItem.questionCount} Questions • Real CBT Mode with Negative Marking
+                  </p>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {/* Progress Level Bar (Score with Negative Marking + % Correct + % Wrong) */}
+                  {done && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-slate-700">
+                          Score:{" "}
+                          <span className="text-indigo-700">
+                            {formatScore(netSc)}/{formatScore(maxMk)}
+                          </span>
+                        </span>
+                        <span className="text-emerald-700">{cPct}% Correct</span>
+                      </div>
+
+                      <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          style={{ width: `${cPct}%` }}
+                          className="bg-emerald-500"
+                        />
+                        <div
+                          style={{ width: `${wPct}%` }}
+                          className="bg-red-500"
+                        />
+                      </div>
+
+                      <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                        <span className="text-red-600">{wPct}% Wrong</span>
+                        {testItem.progress?.negativeDeduction > 0 && (
+                          <span>
+                            -{formatScore(testItem.progress.negativeDeduction)} -ve marks
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={() =>
+                      handleStartPractice(activeChapter, testItem.testNumber)
+                    }
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
+                      done
+                        ? "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-blue-600 hover:bg-blue-700"
+                    }`}
+                  >
+                    {done ? (
+                      <>
+                        <RotateCcw size={15} />
+                        Re-Attempt
+                      </>
+                    ) : (
+                      <>
+                        <Play size={15} />
+                        Start {testItem.label || `Test ${testItem.testNumber}`}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // =====================================
+  // ACTIVE CHAPTER MOCK TEST VIEW (Real CBT Mode + Full Width + Question Palette)
+  // =====================================
+  if (mode === "practice" && questions.length > 0) {
+    const q = questions[currentIdx];
+    const chosen = answers[q._id];
+    const isHi = language === "hindi";
+    const questionText = isHi && q.questionHindi ? q.questionHindi : q.question;
+    const isBookmarked = bookmarkedSet.has(q._id);
+    const isMarkedReview = reviewMarked.has(q._id);
+    const qMarks = Number(q.marks) > 0 ? Number(q.marks) : 1;
+    const qNeg = Number(q.negativeMarks) > 0 ? Number(q.negativeMarks) : 0;
+    const answeredCount = Object.keys(answers).length;
+
+    const options = [
+      { key: "A", text: isHi && q.optionAHindi ? q.optionAHindi : q.optionA },
+      { key: "B", text: isHi && q.optionBHindi ? q.optionBHindi : q.optionB },
+      { key: "C", text: isHi && q.optionCHindi ? q.optionCHindi : q.optionC },
+      { key: "D", text: isHi && q.optionDHindi ? q.optionDHindi : q.optionD },
+    ];
+
+    return (
+      <div className="mx-auto max-w-6xl space-y-3">
+        {/* Compact Top Exam Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 shadow-sm ring-1 ring-slate-200 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMode("chapter-tests")}
+              className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100"
+              aria-label="Back to chapter tests"
             >
               <ArrowLeft size={18} />
             </button>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 sm:text-lg">
-                {activeChapter?.chapter}
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+                {activeChapter?.chapter} • Test {activeTestNumber}
               </h2>
-              <p className="text-xs text-slate-500">
-                {activeChapter?.subject} • Question {currentIdx + 1} of{" "}
-                {questions.length}
+              <p className="text-[11px] font-medium text-slate-500 sm:text-xs">
+                Q{currentIdx + 1}/{questions.length} • Answered:{" "}
+                {answeredCount}/{questions.length} • +{formatScore(qMarks)} / -
+                {formatScore(qNeg)}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
-              <Clock size={14} />
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-700">
+              <Clock size={13} />
               {formatDuration(elapsedSec)}
             </span>
 
             <button
               type="button"
               onClick={() =>
-                setLanguage((prev) => (prev === "english" ? "hindi" : "english"))
+                setLanguage((prev) =>
+                  prev === "english" ? "hindi" : "english"
+                )
               }
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
             >
-              <Globe size={14} />
-              {isHindi ? "हिंदी" : "English"}
+              <Globe size={13} />
+              {isHi ? "EN" : "हिंदी"}
             </button>
 
             <button
               type="button"
-              onClick={() => handleToggleBookmark(q._id)}
-              title={isBookmarked ? "Remove bookmark" : "Save question"}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                isBookmarked
-                  ? "bg-amber-100 text-amber-800"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
+              onClick={() => setMobilePaletteOpen((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 lg:hidden"
             >
-              <Bookmark size={14} fill={isBookmarked ? "currentColor" : "none"} />
-              <span className="hidden sm:inline">
-                {isBookmarked ? "Saved" : "Save"}
-              </span>
+              <LayoutGrid size={13} />
+              Map
+            </button>
+
+            <button
+              type="button"
+              onClick={handleFinishPractice}
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700"
+            >
+              <Send size={13} />
+              Submit
             </button>
           </div>
         </div>
 
-        {/* Progress Bar */}
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
-          <div
-            className="h-full rounded-full bg-blue-600 transition-all duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        {/* Question Card */}
-        <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-7">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-              Q{currentIdx + 1}
-            </span>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-              {q.difficulty}
-            </span>
+        {/* Mobile Collapsible Question Palette */}
+        {mobilePaletteOpen && (
+          <div className="rounded-xl bg-white p-3.5 shadow-sm ring-1 ring-slate-200 lg:hidden">
+            <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-10">
+              {questions.map((item, idx) => {
+                const isAns = Boolean(answers[item._id]);
+                const isRev = reviewMarked.has(item._id);
+                const cls = isRev
+                  ? "bg-purple-600 text-white"
+                  : isAns
+                  ? "bg-emerald-500 text-white"
+                  : "bg-slate-100 text-slate-700";
+                return (
+                  <button
+                    key={item._id}
+                    type="button"
+                    onClick={() => {
+                      setCurrentIdx(idx);
+                      setMobilePaletteOpen(false);
+                    }}
+                    className={`flex h-8 items-center justify-center rounded-lg text-xs font-bold ${cls} ${
+                      idx === currentIdx ? "ring-2 ring-blue-600 ring-offset-1" : ""
+                    }`}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+        )}
 
-          <h3 className="text-base font-semibold leading-7 text-slate-900 sm:text-lg">
-            {questionText}
-          </h3>
+        {/* Main CBT Grid: Question Area + Right Palette */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6 lg:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
+                  Question {currentIdx + 1}
+                </span>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                  {q.difficulty || "Medium"}
+                </span>
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                  +{formatScore(qMarks)}
+                </span>
+                {qNeg > 0 && (
+                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">
+                    -{formatScore(qNeg)}
+                  </span>
+                )}
+              </div>
 
-          <div className="mt-6 space-y-3">
-            {options.map((opt) => {
-              const isSelected = chosen === opt.key;
-              const isCorrectOpt = opt.key === q.correctAnswer;
-
-              let cardClass =
-                "border-slate-200 bg-white hover:border-blue-400 hover:bg-blue-50/40";
-              if (chosen) {
-                if (isCorrectOpt) {
-                  cardClass =
-                    "border-emerald-500 bg-emerald-50 text-emerald-950";
-                } else if (isSelected && !isCorrectOpt) {
-                  cardClass = "border-red-500 bg-red-50 text-red-950";
-                } else {
-                  cardClass = "border-slate-200 bg-slate-50/60 opacity-75";
-                }
-              }
-
-              return (
+              <div className="flex items-center gap-1.5">
                 <button
-                  key={opt.key}
                   type="button"
-                  disabled={Boolean(chosen)}
-                  onClick={() => handleSelectOption(q._id, opt.key)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-xl border-2 p-4 text-left transition ${cardClass}`}
+                  onClick={() => handleToggleMarkReview(q._id)}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                    isMarkedReview
+                      ? "bg-purple-100 text-purple-800 ring-1 ring-purple-300"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-700">
+                  <Flag size={13} />
+                  {isMarkedReview ? "Marked" : "Review"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleBookmark(q._id)}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                    isBookmarked
+                      ? "bg-amber-50 text-amber-700 ring-1 ring-amber-300"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  <Bookmark
+                    size={13}
+                    fill={isBookmarked ? "currentColor" : "none"}
+                  />
+                  {isBookmarked ? "Saved" : "Save"}
+                </button>
+              </div>
+            </div>
+
+            <p className="mt-4 whitespace-pre-line text-base font-semibold leading-relaxed text-slate-900 sm:text-lg">
+              {questionText}
+            </p>
+
+            {/* Options (Selectable & Changeable like a real CBT Mock Test) */}
+            <div className="mt-5 space-y-2.5">
+              {options.map((opt) => {
+                const isSelected = chosen === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => handleSelectOption(q._id, opt.key)}
+                    className={`flex w-full items-start gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm transition sm:text-base ${
+                      isSelected
+                        ? "border-blue-600 bg-blue-50 font-semibold text-blue-950"
+                        : "border-slate-200 bg-white text-slate-800 hover:border-blue-400 hover:bg-blue-50/40"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold shadow-xs ring-1 ${
+                        isSelected
+                          ? "bg-blue-600 text-white ring-blue-600"
+                          : "bg-white text-slate-700 ring-slate-200"
+                      }`}
+                    >
                       {opt.key}
                     </span>
-                    <span className="text-sm font-medium sm:text-base">
-                      {opt.text}
-                    </span>
-                  </div>
-
-                  {chosen && isCorrectOpt && (
-                    <CheckCircle2 size={20} className="shrink-0 text-emerald-600" />
-                  )}
-                  {chosen && isSelected && !isCorrectOpt && (
-                    <XCircle size={20} className="shrink-0 text-red-600" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Instant Explanation */}
-          {chosen && explanationText && (
-            <div className="mt-5 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-sm text-slate-800">
-              <p className="font-semibold text-blue-800">Explanation:</p>
-              <p className="mt-1 leading-6">{explanationText}</p>
+                    <span className="flex-1 pt-0.5">{opt.text}</span>
+                  </button>
+                );
+              })}
             </div>
-          )}
 
-          {/* Footer Navigation */}
-          <div className="mt-6 flex flex-row flex-nowrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
-            <button
-              type="button"
-              disabled={currentIdx === 0}
-              onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-              className="mr-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 sm:px-4"
-            >
-              <ArrowLeft size={16} />
-              <span>Previous</span>
-            </button>
+            {chosen && (
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => handleClearOption(q._id)}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <Eraser size={13} />
+                  Clear Response
+                </button>
+              </div>
+            )}
 
-            {currentIdx < questions.length - 1 ? (
+            {/* Footer Navigation (Previous locked left, Next / Submit locked right on mobile & desktop) */}
+            <div className="mt-6 flex flex-row flex-nowrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
               <button
                 type="button"
-                onClick={() => setCurrentIdx((i) => i + 1)}
-                className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 sm:px-5"
+                disabled={currentIdx === 0}
+                onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                className="mr-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 sm:px-4"
               >
-                <span>
-                  Next<span className="hidden sm:inline"> Question</span>
-                </span>
-                <ArrowRight size={16} />
+                <ArrowLeft size={16} />
+                <span>Previous</span>
               </button>
-            ) : (
+
+              {currentIdx < questions.length - 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setCurrentIdx((i) => i + 1)}
+                  className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 sm:px-5"
+                >
+                  <span>
+                    Save &amp; Next
+                  </span>
+                  <ArrowRight size={16} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleFinishPractice}
+                  className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 sm:px-5"
+                >
+                  <span>Submit Test</span>
+                  <Trophy size={16} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Desktop Right Question Palette */}
+          <div className="hidden lg:col-span-4 lg:block">
+            <div className="sticky top-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Question Palette
+                </h3>
+                <span className="text-xs font-semibold text-blue-700">
+                  {answeredCount}/{questions.length} Answered
+                </span>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-3 text-[11px] font-semibold text-slate-600">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded bg-emerald-500" />
+                  Answered
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded bg-purple-600" />
+                  Review
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded bg-slate-200" />
+                  Unanswered
+                </span>
+              </div>
+
+              <div className="mt-4 grid grid-cols-5 gap-2">
+                {questions.map((item, idx) => {
+                  const isAns = Boolean(answers[item._id]);
+                  const isRev = reviewMarked.has(item._id);
+                  const cls = isRev
+                    ? "bg-purple-600 text-white hover:bg-purple-700"
+                    : isAns
+                    ? "bg-emerald-500 text-white hover:bg-emerald-600"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200";
+                  return (
+                    <button
+                      key={item._id}
+                      type="button"
+                      onClick={() => setCurrentIdx(idx)}
+                      className={`flex h-10 items-center justify-center rounded-xl text-xs font-bold transition ${cls} ${
+                        idx === currentIdx
+                          ? "ring-2 ring-blue-600 ring-offset-2"
+                          : ""
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+
               <button
                 type="button"
                 onClick={handleFinishPractice}
-                className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 sm:px-5"
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700"
               >
-                <span>Finish Practice</span>
-                <Trophy size={16} />
+                <Send size={15} />
+                Submit &amp; View Analysis
               </button>
-            )}
+            </div>
           </div>
         </div>
       </div>
@@ -509,14 +1386,14 @@ function ChapterTestsPage() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
               <Sparkles size={13} />
-              Instant Topic-Wise Practice
+              Chapter-Wise CBT Mock Tests
             </span>
             <h1 className="mt-2.5 text-2xl font-bold sm:text-3xl">
               Chapter Tests
             </h1>
             <p className="mt-1 text-sm text-blue-100">
-              Pick any chapter for quick bilingual practice with instant
-              answers &amp; explanations.
+              Attempt real exam-style chapter tests with negative marking,
+              progress tracking, and question-by-question solution review.
             </p>
             {preferredExam && (
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -541,27 +1418,13 @@ function ChapterTestsPage() {
             )}
           </div>
 
-          {/* Quick Config Controls */}
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={questionLimit}
-              onChange={(e) => setQuestionLimit(Number(e.target.value))}
-              className="rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white ring-1 ring-white/25 focus:outline-none sm:text-sm"
-            >
-              <option value={5} className="text-slate-900">5 Questions</option>
-              <option value={10} className="text-slate-900">10 Questions</option>
-              <option value={15} className="text-slate-900">15 Questions</option>
-              <option value={20} className="text-slate-900">20 Questions</option>
-              <option value={25} className="text-slate-900">25 Questions</option>
-              <option value={30} className="text-slate-900">30 Questions</option>
-              <option value={40} className="text-slate-900">40 Questions</option>
-              <option value={50} className="text-slate-900">50 Questions</option>
-            </select>
-
             <button
               type="button"
               onClick={() =>
-                setLanguage((prev) => (prev === "english" ? "hindi" : "english"))
+                setLanguage((prev) =>
+                  prev === "english" ? "hindi" : "english"
+                )
               }
               className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-blue-700 shadow-xs transition hover:bg-blue-50 sm:text-sm"
             >
@@ -623,97 +1486,102 @@ function ChapterTestsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredChapters.map((item) => (
-            <div
-              key={`${item.subject}-${item.chapter}`}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-blue-300 hover:shadow-md"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                      {item.subject}
+          {filteredChapters.map((item) => {
+            const totalTests = item.testCount || 1;
+            const doneTests = item.completedTestCount || 0;
+            const completionPct = Math.round((doneTests / totalTests) * 100);
+
+            return (
+              <div
+                key={`${item.subject}-${item.chapter}`}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-blue-300 hover:shadow-md"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+                        {item.subject}
+                      </span>
+                      <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700">
+                        {totalTests} {totalTests > 1 ? "Tests" : "Test"}
+                      </span>
+                      {item.allCompleted ? (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                          <CheckCircle2 size={12} />
+                          Completed
+                        </span>
+                      ) : doneTests > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200">
+                          {doneTests}/{totalTests} Done
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold text-slate-500">
+                      {item.totalQuestions} Qs
                     </span>
-                    {item.progress?.completed && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
-                        <CheckCircle2 size={12} />
-                        Completed
+                  </div>
+
+                  <h3 className="mt-3 text-lg font-bold text-slate-900">
+                    {item.chapter}
+                  </h3>
+
+                  <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-medium">
+                    {item.easyCount > 0 && (
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700">
+                        Easy: {item.easyCount}
+                      </span>
+                    )}
+                    {item.mediumCount > 0 && (
+                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-700">
+                        Medium: {item.mediumCount}
+                      </span>
+                    )}
+                    {item.hardCount > 0 && (
+                      <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-red-700">
+                        Hard: {item.hardCount}
                       </span>
                     )}
                   </div>
-                  <span className="shrink-0 text-xs font-semibold text-slate-500">
-                    {item.totalQuestions} Qs
-                  </span>
                 </div>
 
-                <h3 className="mt-3 text-lg font-bold text-slate-900">
-                  {item.chapter}
-                </h3>
-
-                <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-medium">
-                  {item.easyCount > 0 && (
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700">
-                      Easy: {item.easyCount}
-                    </span>
-                  )}
-                  {item.mediumCount > 0 && (
-                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-700">
-                      Medium: {item.mediumCount}
-                    </span>
-                  )}
-                  {item.hardCount > 0 && (
-                    <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-red-700">
-                      Hard: {item.hardCount}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-2.5">
-                {item.progress?.completed && (
-                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-1 font-semibold">
-                      <span className="text-emerald-700">
-                        {item.progress.correct} सही
-                      </span>
-                      <span className="text-red-600">
-                        {item.progress.wrong} गलत
-                      </span>
-                      <span className="text-slate-600">
-                        {item.progress.skipped} छोड़े
-                      </span>
-                      <span className="rounded-md bg-white px-1.5 py-0.5 text-[11px] font-bold text-slate-800">
-                        {item.progress.accuracy}%
-                      </span>
+                <div className="mt-4 space-y-2.5">
+                  {/* Chapter Completion Progress Bar */}
+                  {doneTests > 0 && (
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                        <span>Chapter Progress</span>
+                        <span>{completionPct}%</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          style={{ width: `${completionPct}%` }}
+                          className="h-full rounded-full bg-emerald-500"
+                        />
+                      </div>
                     </div>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  disabled={starting}
-                  onClick={() => handleStartPractice(item)}
-                  className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
-                    item.progress?.completed
-                      ? "bg-emerald-600 hover:bg-emerald-700"
-                      : "bg-blue-600 hover:bg-blue-700"
-                  }`}
-                >
-                  {item.progress?.completed ? (
-                    <>
-                      <RotateCcw size={15} />
-                      Re-Attempt
-                    </>
-                  ) : (
-                    <>
-                      <Play size={15} />
-                      Start Practice
-                    </>
                   )}
-                </button>
+
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={() => handleOpenChapterTests(item)}
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
+                      item.allCompleted
+                        ? "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-blue-600 hover:bg-blue-700"
+                    }`}
+                  >
+                    <Layers size={15} />
+                    {totalTests > 1
+                      ? `View ${totalTests} Tests`
+                      : item.allCompleted
+                      ? "View Test / Re-Attempt"
+                      : "Open Chapter Test"}
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

@@ -21,6 +21,7 @@ const MOBILE_BOTTOM_NAV = [
 
 function StudentLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const location = useLocation();
 
   // Hide navigation chrome during an active CBT exam attempt for a distraction-free experience
@@ -28,15 +29,29 @@ function StudentLayout() {
     /^\/student\/exam\/[^/]+$/.test(location.pathname) &&
     location.pathname !== "/student/exam/instructions";
 
-  // Close mobile drawer whenever route changes
+  // Listen for focus-mode toggle from Chapter Tests / interactive quizzes so sidebar auto-hides during active test solving
+  useEffect(() => {
+    const handleFocusMode = (event) => {
+      setFocusMode(Boolean(event?.detail));
+    };
+    window.addEventListener("rankpe:focus-mode", handleFocusMode);
+    return () => {
+      window.removeEventListener("rankpe:focus-mode", handleFocusMode);
+    };
+  }, []);
+
+  // Close mobile drawer and reset focus mode whenever route changes
   useEffect(() => {
     setSidebarOpen(false);
+    setFocusMode(false);
   }, [location.pathname]);
 
-  if (isActiveExamRoute) {
+  if (isActiveExamRoute || focusMode) {
     return (
       <div className="min-h-screen bg-slate-100 transition-colors duration-200 dark:bg-slate-950">
-        <Outlet />
+        <div className={focusMode && !isActiveExamRoute ? "mx-auto w-full max-w-5xl px-3 py-3 sm:px-5 sm:py-5" : ""}>
+          <Outlet />
+        </div>
       </div>
     );
   }
@@ -59,7 +74,7 @@ function StudentLayout() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <StudentTopbar onMenuClick={() => setSidebarOpen(true)} />
 
-        <main className="flex-1 overflow-y-auto p-4 pb-24 transition-colors duration-200 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 dark:bg-slate-950">
+        <main className="flex-1 overflow-y-auto p-3 pb-24 transition-colors duration-200 sm:p-5 sm:pb-24 lg:p-6 lg:pb-8 dark:bg-slate-950">
           <Outlet />
         </main>
 
