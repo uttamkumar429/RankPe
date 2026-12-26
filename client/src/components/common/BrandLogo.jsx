@@ -1,10 +1,26 @@
 import { useId } from "react";
 
 const SIZE_MAP = {
-  sm: { icon: "h-9 w-9", text: "text-xl", sub: "text-[11px]" },
-  sidebar: { icon: "h-11 w-11", text: "text-2xl", sub: "text-xs" },
-  md: { icon: "h-11 w-11", text: "text-2xl", sub: "text-xs" },
-  lg: { icon: "h-13 w-13", text: "text-3xl", sub: "text-sm" },
+  sm: {
+    icon: "h-10 w-10 sm:h-11 sm:w-11",
+    text: "text-2xl sm:text-[28px]",
+    sub: "text-xs sm:text-[13px]",
+  },
+  sidebar: {
+    icon: "h-12 w-12",
+    text: "text-[26px] sm:text-3xl",
+    sub: "text-xs sm:text-[13px]",
+  },
+  md: {
+    icon: "h-12 w-12 sm:h-13 sm:w-13",
+    text: "text-3xl sm:text-[32px]",
+    sub: "text-xs sm:text-sm",
+  },
+  lg: {
+    icon: "h-14 w-14 sm:h-16 sm:w-16",
+    text: "text-4xl sm:text-[42px]",
+    sub: "text-sm sm:text-base",
+  },
 };
 
 function BrandLogo({
@@ -20,17 +36,17 @@ function BrandLogo({
   const isDark = theme === "dark";
   const firstWordClass = isDark
     ? "text-white"
-    : "text-slate-900 dark:text-white";
+    : "text-slate-950 dark:text-white";
   const secondWordClass = isDark
     ? "bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-400 bg-clip-text text-transparent"
     : "bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 bg-clip-text text-transparent dark:from-amber-300 dark:via-yellow-300 dark:to-orange-400";
   const subtitleClass = isDark
-    ? "text-slate-300"
-    : "text-slate-500 dark:text-slate-400";
+    ? "text-slate-200"
+    : "text-slate-600 dark:text-slate-300";
 
   return (
     <div
-      className={`group inline-flex items-center gap-2.5 select-none cursor-pointer ${className}`}
+      className={`group inline-flex items-center gap-3 select-none cursor-pointer ${className}`}
     >
       {/* Interactive RankPe emblem: upward rank arrow + gold checkmark + topper crown */}
       <span
@@ -131,19 +147,19 @@ function BrandLogo({
       <div className="leading-tight">
         <div className="flex items-center gap-2">
           <span
-            className={`font-extrabold tracking-tight transition-transform duration-200 group-hover:translate-x-0.5 ${s.text}`}
+            className={`font-black tracking-tight transition-transform duration-200 group-hover:translate-x-0.5 ${s.text}`}
           >
             <span className={firstWordClass}>Rank</span>
             <span className={secondWordClass}>Pe</span>
           </span>
           {badge && (
-            <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">
+            <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700">
               {badge}
             </span>
           )}
         </div>
         {subtitle && (
-          <p className={`mt-0.5 font-medium ${s.sub} ${subtitleClass}`}>
+          <p className={`mt-0.5 font-semibold ${s.sub} ${subtitleClass}`}>
             {subtitle}
           </p>
         )}

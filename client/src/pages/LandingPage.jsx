@@ -102,14 +102,14 @@ function LandingPage() {
     <div className="min-h-screen bg-gradient-to-br from-[#e9eef6] via-[#f1f5fb] to-[#e7ecf8] text-slate-900">
       {/* Compact Sticky Navbar */}
       <header className="sticky top-0 z-40 border-b border-slate-300/60 bg-[#0f172a]/95 text-white backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center">
-            <div className="rounded-xl bg-white/95 px-2.5 py-1 shadow-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+          <Link to="/" className="flex shrink-0 items-center">
+            <div className="rounded-xl bg-white/95 px-3 py-1.5 shadow-sm">
               <BrandLogo size="sm" />
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-6 text-sm font-medium text-slate-200 md:flex">
+          <nav className="hidden items-center gap-6 text-base font-bold text-slate-100 md:flex">
             <a href="#special" className="transition hover:text-white">
               What&apos;s Special
             </a>
@@ -123,21 +123,21 @@ function LandingPage() {
 
           <div className="flex items-center gap-2">
             {isAuthenticated && user ? (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-100">
-                <CheckCircle2 size={14} className="text-emerald-400" />
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-slate-100 sm:text-sm">
+                <CheckCircle2 size={15} className="text-emerald-400" />
                 {user.fullName || user.role || "Signed in"}
               </span>
             ) : (
               <>
                 <Link
                   to="/login"
-                  className="rounded-xl border border-white/20 px-3.5 py-1.5 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+                  className="rounded-xl border border-white/20 px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-white/10 sm:text-base"
                 >
                   Login
                 </Link>
                 <Link
                   to="/register"
-                  className="rounded-xl bg-blue-600 px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500"
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-blue-500 sm:text-base"
                 >
                   Register
                 </Link>
@@ -147,24 +147,24 @@ function LandingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
         {/* Hero Card — Clear, Simple, Single Primary Action */}
         <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-[#0f172a] via-[#13203d] to-[#1e1b4b] p-6 text-white shadow-xl shadow-slate-900/15 sm:p-9 lg:p-10">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-200">
-                <ShieldCheck size={13} />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/15 px-3.5 py-1.5 text-xs font-bold text-blue-100 sm:text-sm">
+                <ShieldCheck size={15} />
                 RankPe • Online Exam Practice Platform
               </span>
 
-              <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
+              <h1 className="mt-4 text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
                 Simple, Focused Online{" "}
                 <span className="bg-gradient-to-r from-blue-300 to-cyan-200 bg-clip-text text-transparent">
                   Mock Tests &amp; PYQs
                 </span>
               </h1>
 
-              <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-slate-200 sm:text-base">
+              <p className="mt-4 max-w-xl text-base font-medium leading-relaxed text-slate-100 sm:text-lg">
                 RankPe is an online practice portal built for Board and
                 Competitive exam students. Attempt timed bilingual tests, solve
                 Previous Year Questions, read study notes, and track your real
@@ -176,26 +176,26 @@ function LandingPage() {
                 {isAuthenticated && user ? (
                   <Link
                     to={dashboardPath}
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-blue-900/40 transition hover:bg-blue-500"
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-base font-extrabold text-white shadow-lg shadow-blue-900/40 transition hover:bg-blue-500"
                   >
                     Go to Dashboard
-                    <ArrowRight size={17} />
+                    <ArrowRight size={18} />
                   </Link>
                 ) : (
                   <Link
                     to="/register"
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-blue-900/40 transition hover:bg-blue-500"
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-base font-extrabold text-white shadow-lg shadow-blue-900/40 transition hover:bg-blue-500"
                   >
                     Start Practicing Free
-                    <ArrowRight size={17} />
+                    <ArrowRight size={18} />
                   </Link>
                 )}
 
                 <a
                   href="#special"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-base font-bold text-white transition hover:bg-white/20"
                 >
-                  <Sparkles size={16} />
+                  <Sparkles size={17} />
                   What&apos;s Special
                 </a>
               </div>
@@ -205,7 +205,7 @@ function LandingPage() {
                 {EXAM_TAGS.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-medium text-slate-100"
+                    className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white sm:text-sm"
                   >
                     {tag}
                   </span>
@@ -215,35 +215,35 @@ function LandingPage() {
 
             {/* Right Clean Platform Summary */}
             <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-5 backdrop-blur-sm">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-blue-200">
+              <div className="rounded-2xl border border-white/15 bg-white/[0.07] p-5 backdrop-blur-sm sm:p-6">
+                <div className="flex items-center justify-between border-b border-white/15 pb-3">
+                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-blue-200 sm:text-base">
                     What RankPe Provides
                   </h2>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
-                    <Globe size={12} /> Hindi + EN
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-200">
+                    <Globe size={13} /> Hindi + EN
                   </span>
                 </div>
 
-                <ul className="mt-4 space-y-3 text-sm text-slate-100">
-                  <li className="flex items-start gap-2.5">
-                    <BarChart3 size={17} className="mt-0.5 shrink-0 text-blue-300" />
+                <ul className="mt-4 space-y-3.5 text-sm font-medium leading-relaxed text-white sm:text-base">
+                  <li className="flex items-start gap-3">
+                    <BarChart3 size={19} className="mt-0.5 shrink-0 text-blue-300" />
                     <span>
-                      <strong>Timed CBT Tests</strong> with auto-scoring,
+                      <strong className="font-extrabold">Timed CBT Tests</strong> with auto-scoring,
                       accuracy, and leaderboard rank.
                     </span>
                   </li>
-                  <li className="flex items-start gap-2.5">
-                    <FileText size={17} className="mt-0.5 shrink-0 text-amber-300" />
+                  <li className="flex items-start gap-3">
+                    <FileText size={19} className="mt-0.5 shrink-0 text-amber-300" />
                     <span>
-                      <strong>Interactive PYQs &amp; Notes</strong> organized
+                      <strong className="font-extrabold">Interactive PYQs &amp; Notes</strong> organized
                       by your selected exam.
                     </span>
                   </li>
-                  <li className="flex items-start gap-2.5">
-                    <NotebookPen size={17} className="mt-0.5 shrink-0 text-rose-300" />
+                  <li className="flex items-start gap-3">
+                    <NotebookPen size={19} className="mt-0.5 shrink-0 text-rose-300" />
                     <span>
-                      <strong>Mistake Notebook &amp; Bookmarks</strong> for
+                      <strong className="font-extrabold">Mistake Notebook &amp; Bookmarks</strong> for
                       smart last-minute revision.
                     </span>
                   </li>
@@ -255,40 +255,40 @@ function LandingPage() {
 
         {/* What Makes RankPe Special + Official Telegram Channels */}
         <section id="special" className="mt-6">
-          <div className="rounded-3xl border border-slate-200 bg-white/90 p-6 shadow-sm sm:p-7">
+          <div className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-sm sm:p-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div className="max-w-2xl">
-                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-blue-600">
-                  <Sparkles size={13} />
+                <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-blue-700 sm:text-sm">
+                  <Sparkles size={15} />
                   Extra Inside RankPe
                 </p>
-                <h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+                <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
                   What Makes RankPe Special for Students
                 </h2>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1.5 text-base font-semibold leading-relaxed text-slate-700 sm:text-lg">
                   Beyond regular mock tests, built-in tools help you fix weak
                   topics and stay exam-ready every day.
                 </p>
               </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {SPECIAL_FEATURES.map((item) => {
                 const Icon = item.icon;
                 return (
                   <div
                     key={item.title}
-                    className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-5 transition hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-md"
+                    className="rounded-2xl border border-slate-200/90 bg-slate-50/90 p-5 transition hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-md sm:p-6"
                   >
                     <div
-                      className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${item.tone}`}
+                      className={`inline-flex h-12 w-12 items-center justify-center rounded-xl border ${item.tone}`}
                     >
-                      <Icon size={20} />
+                      <Icon size={24} />
                     </div>
-                    <h3 className="mt-3.5 text-sm font-bold text-slate-900">
+                    <h3 className="mt-4 text-lg font-extrabold tracking-tight text-slate-950 sm:text-[19px]">
                       {item.title}
                     </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-2 text-[15px] font-semibold leading-relaxed text-slate-700 sm:text-base">
                       {item.description}
                     </p>
                   </div>
@@ -299,24 +299,26 @@ function LandingPage() {
             {/* Clean Official Telegram Channels Strip */}
             <div
               id="telegram"
-              className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-200/80 pt-5 sm:grid-cols-2"
+              className="mt-6 grid grid-cols-1 gap-3.5 border-t border-slate-200/80 pt-6 sm:grid-cols-2"
             >
               <a
                 href={LEGAL_CONFIG.telegramBoard}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3.5 text-sm font-semibold text-sky-900 transition hover:bg-sky-100"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-4 text-sky-950 transition hover:bg-sky-100 sm:px-5"
               >
-                <span className="flex items-center gap-2.5">
-                  <MessageCircle size={18} className="text-sky-600" />
+                <span className="flex items-center gap-3">
+                  <MessageCircle size={22} className="shrink-0 text-sky-600" />
                   <span>
-                    <span className="block font-bold">Bihar Board Telegram</span>
-                    <span className="block text-xs font-normal text-sky-700">
+                    <span className="block text-base font-extrabold sm:text-lg">
+                      Bihar Board Telegram
+                    </span>
+                    <span className="mt-0.5 block text-sm font-semibold text-sky-800">
                       Daily Class 10th &amp; 12th tests &amp; updates
                     </span>
                   </span>
                 </span>
-                <span className="rounded-lg bg-white/80 px-2.5 py-1 text-xs font-bold text-sky-700">
+                <span className="shrink-0 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-extrabold text-sky-800 shadow-xs sm:text-sm">
                   @RankPeBoard
                 </span>
               </a>
@@ -325,18 +327,20 @@ function LandingPage() {
                 href={LEGAL_CONFIG.telegramGovt}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3.5 text-sm font-semibold text-indigo-900 transition hover:bg-indigo-100"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-indigo-950 transition hover:bg-indigo-100 sm:px-5"
               >
-                <span className="flex items-center gap-2.5">
-                  <MessageCircle size={18} className="text-indigo-600" />
+                <span className="flex items-center gap-3">
+                  <MessageCircle size={22} className="shrink-0 text-indigo-600" />
                   <span>
-                    <span className="block font-bold">Govt Exams Telegram</span>
-                    <span className="block text-xs font-normal text-indigo-700">
+                    <span className="block text-base font-extrabold sm:text-lg">
+                      Govt Exams Telegram
+                    </span>
+                    <span className="mt-0.5 block text-sm font-semibold text-indigo-800">
                       Daily SSC, Railway &amp; Bihar Daroga practice
                     </span>
                   </span>
                 </span>
-                <span className="rounded-lg bg-white/80 px-2.5 py-1 text-xs font-bold text-indigo-700">
+                <span className="shrink-0 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-extrabold text-indigo-800 shadow-xs sm:text-sm">
                   @RankPeIn
                 </span>
               </a>
@@ -346,15 +350,15 @@ function LandingPage() {
 
         {/* Systematic 4-Card Section — Core Exam Features */}
         <section id="about" className="mt-6">
-          <div className="rounded-3xl border border-slate-200 bg-white/85 p-6 shadow-sm sm:p-7">
+          <div className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-sm sm:p-8">
             <div className="max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
+              <p className="text-xs font-extrabold uppercase tracking-widest text-blue-700 sm:text-sm">
                 Core Platform Features
               </p>
-              <h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
                 Built Strictly for Exam Practice — Nothing Extra
               </h2>
-              <p className="mt-1.5 text-sm text-slate-600">
+              <p className="mt-1.5 text-base font-semibold leading-relaxed text-slate-700 sm:text-lg">
                 Every section inside RankPe is organized around one goal: help
                 students practice consistently and track improvement clearly.
               </p>
@@ -366,17 +370,17 @@ function LandingPage() {
                 return (
                   <div
                     key={item.title}
-                    className="rounded-2xl border border-slate-200/90 bg-slate-50/80 p-5 transition hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-md"
+                    className="rounded-2xl border border-slate-200/90 bg-slate-50/90 p-5 transition hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-md sm:p-6"
                   >
                     <div
-                      className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${item.tone}`}
+                      className={`inline-flex h-12 w-12 items-center justify-center rounded-xl border ${item.tone}`}
                     >
-                      <Icon size={20} />
+                      <Icon size={24} />
                     </div>
-                    <h3 className="mt-3.5 text-sm font-bold text-slate-900">
+                    <h3 className="mt-4 text-lg font-extrabold tracking-tight text-slate-950 sm:text-[19px]">
                       {item.title}
                     </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-2 text-[15px] font-semibold leading-relaxed text-slate-700 sm:text-base">
                       {item.description}
                     </p>
                   </div>
@@ -388,12 +392,12 @@ function LandingPage() {
       </main>
 
       {/* Minimal Consistent Footer with Legal & Support Links */}
-      <footer className="mt-4 border-t border-slate-300/70 bg-[#0f172a] py-4 text-slate-300">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs sm:flex-row sm:px-6">
-          <p className="font-medium text-slate-200">
+      <footer className="mt-4 border-t border-slate-300/70 bg-[#0f172a] py-5 text-slate-200">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-sm sm:flex-row sm:px-6">
+          <p className="font-semibold text-slate-100">
             © {new Date().getFullYear()} {LEGAL_CONFIG.brandName} • {LEGAL_CONFIG.address}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4 font-semibold">
             <Link to="/privacy-policy" className="hover:text-white">
               Privacy Policy
             </Link>
