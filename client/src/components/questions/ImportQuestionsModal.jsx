@@ -10,11 +10,13 @@ import {
 import { toast } from "sonner";
 
 import adminQuestionService from "../../services/adminQuestionService";
+import { EXAM_PREFERENCE_GROUPS } from "../../constants/examPreferences";
 
 function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
   const fileInputRef = useRef(null);
 
   const [selectedFile, setSelectedFile] = useState(null);
+  const [targetExam, setTargetExam] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState(null);
@@ -24,6 +26,7 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
   const handleClose = () => {
     if (uploading) return;
     setSelectedFile(null);
+    setTargetExam("");
     setResult(null);
     onClose?.();
   };
@@ -35,7 +38,7 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
       const url = window.URL.createObjectURL(response.data);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "RankPe-questions-template.xlsx";
+      link.download = "rankpe-questions-template.xlsx";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -74,7 +77,8 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
       setResult(null);
 
       const response = await adminQuestionService.bulkImportQuestions(
-        selectedFile
+        selectedFile,
+        targetExam
       );
       const data = response?.data || {};
       setResult(data);
@@ -160,10 +164,43 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
             </button>
           </div>
 
-          {/* Step 2: Select File */}
+          {/* Step 2: Target Exam Selector (Optional Override / Auto-detect) */}
+          <div>
+            <label
+              htmlFor="bulk-import-target-exam"
+              className="mb-1.5 block text-sm font-semibold text-slate-800"
+            >
+              Step 2: Target Exam (Optional)
+            </label>
+            <select
+              id="bulk-import-target-exam"
+              value={targetExam}
+              onChange={(e) => setTargetExam(e.target.value)}
+              disabled={uploading}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
+            >
+              <option value="">
+                Auto-detect from Excel targetExam column (auto-normalizes RRB NTPC, SSC, etc.)
+              </option>
+              {EXAM_PREFERENCE_GROUPS.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {(group.options || []).map((exam) => (
+                    <option key={exam} value={exam}>
+                      {exam}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-slate-500">
+              Leave on Auto-detect if your Excel already has a targetExam column, or pick an exam here to force all imported rows into it.
+            </p>
+          </div>
+
+          {/* Step 3: Select File */}
           <div>
             <p className="mb-2 text-sm font-semibold text-slate-800">
-              Step 2: Upload Filled Excel File
+              Step 3: Upload Filled Excel File
             </p>
 
             <input

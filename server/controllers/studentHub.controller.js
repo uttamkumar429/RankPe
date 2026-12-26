@@ -15,6 +15,7 @@ const BookmarkedQuestion = require("../models/BookmarkedQuestion");
 const StudentAnswer = require("../models/StudentAnswer");
 const MistakeRecord = require("../models/MistakeRecord");
 const ChapterProgress = require("../models/ChapterProgress");
+const { buildTargetExamFilter, normalizeTargetExam } = require("../utils/examAlias");
 
 // =====================================
 // 1. CHAPTER TESTS (TOPIC-WISE PRACTICE)
@@ -42,12 +43,12 @@ exports.getChapters = asyncHandler(async (req, res) => {
     });
   }
 
-  const examRegex = new RegExp(`^${escapeExamRegex(preferredExam)}$`, "i");
+  const examFilter = buildTargetExamFilter(preferredExam);
 
   const chapters = await Question.aggregate([
     {
       $match: {
-        targetExam: examRegex,
+        targetExam: examFilter,
       },
     },
     {
@@ -87,7 +88,7 @@ exports.getChapters = asyncHandler(async (req, res) => {
 
   const progressDocs = await ChapterProgress.find({
     student: req.user._id,
-    targetExam: examRegex,
+    targetExam: examFilter,
   }).lean();
 
   const progressMap = new Map();
@@ -144,13 +145,13 @@ exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Please set your Exam Preference in your Profile first.");
   }
 
-  const examRegex = new RegExp(`^${escapeExamRegex(preferredExam)}$`, "i");
+  const examFilter = buildTargetExamFilter(preferredExam);
   const safeLimit = Math.min(50, Math.max(1, Number(limit) || 10));
 
   const questions = await Question.aggregate([
     {
       $match: {
-        targetExam: examRegex,
+        targetExam: examFilter,
         subject: String(subject).trim(),
         chapter: String(chapter).trim(),
       },
@@ -220,7 +221,7 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
   }
 
   const preferredExam = await getStudentPreferredExam(req.user._id);
-  const targetExam = preferredExam || "General";
+  const targetExam = normalizeTargetExam(preferredExam) || "General";
 
   const safeTotal = Math.max(0, Number(totalQuestions) || 0);
   const safeCorrect = Math.max(0, Number(correct) || 0);

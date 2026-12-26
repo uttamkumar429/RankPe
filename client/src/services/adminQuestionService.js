@@ -47,9 +47,12 @@ const adminQuestionService = {
     return response;
   },
 
-  bulkImportQuestions: async (file) => {
+  bulkImportQuestions: async (file, targetExam = "") => {
     const formData = new FormData();
     formData.append("file", file);
+    if (targetExam) {
+      formData.append("targetExam", targetExam);
+    }
 
     const response = await api.post("/questions/bulk/import", formData, {
       headers: {
