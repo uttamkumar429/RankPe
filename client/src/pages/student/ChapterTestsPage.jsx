@@ -162,6 +162,65 @@ function ChapterTestsPage() {
     }
   };
 
+  const handleFinishPractice = async () => {
+    let correct = 0;
+    let wrong = 0;
+    const wrongQuestions = [];
+
+    questions.forEach((q) => {
+      const chosen = answers[q._id];
+      if (!chosen) return;
+      if (chosen === q.correctAnswer) {
+        correct += 1;
+      } else {
+        wrong += 1;
+        wrongQuestions.push({
+          questionId: q._id,
+          selectedAnswer: chosen,
+        });
+      }
+    });
+
+    const skipped = Math.max(0, questions.length - correct - wrong);
+
+    setMode("result");
+
+    if (!activeChapter?.subject || !activeChapter?.chapter) return;
+
+    try {
+      const saved = await studentHubService.completeChapterTest({
+        subject: activeChapter.subject,
+        chapter: activeChapter.chapter,
+        totalQuestions: questions.length,
+        correct,
+        wrong,
+        skipped,
+        wrongQuestions,
+      });
+
+      if (saved?.progress) {
+        setChapters((prev) =>
+          prev.map((ch) =>
+            ch.subject === activeChapter.subject &&
+            ch.chapter === activeChapter.chapter
+              ? { ...ch, progress: saved.progress }
+              : ch
+          )
+        );
+      }
+
+      if (saved?.mistakesSavedCount > 0) {
+        toast.info(
+          `${saved.mistakesSavedCount} wrong question${
+            saved.mistakesSavedCount > 1 ? "s" : ""
+          } saved to Revision Hub (${activeChapter.subject}).`
+        );
+      }
+    } catch {
+      // Non-blocking: result view is already visible
+    }
+  };
+
   // =====================================
   // RESULT VIEW
   // =====================================
@@ -424,7 +483,7 @@ function ChapterTestsPage() {
             ) : (
               <button
                 type="button"
-                onClick={() => setMode("result")}
+                onClick={handleFinishPractice}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
               >
                 Finish Practice
@@ -569,10 +628,18 @@ function ChapterTestsPage() {
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                    {item.subject}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+                      {item.subject}
+                    </span>
+                    {item.progress?.completed && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                        <CheckCircle2 size={12} />
+                        Completed
+                      </span>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-slate-500">
                     {item.totalQuestions} Qs
                   </span>
                 </div>
@@ -600,15 +667,49 @@ function ChapterTestsPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                disabled={starting}
-                onClick={() => handleStartPractice(item)}
-                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
-              >
-                <Play size={15} />
-                Start Practice
-              </button>
+              <div className="mt-4 space-y-2.5">
+                {item.progress?.completed && (
+                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-1 font-semibold">
+                      <span className="text-emerald-700">
+                        {item.progress.correct} सही
+                      </span>
+                      <span className="text-red-600">
+                        {item.progress.wrong} गलत
+                      </span>
+                      <span className="text-slate-600">
+                        {item.progress.skipped} छोड़े
+                      </span>
+                      <span className="rounded-md bg-white px-1.5 py-0.5 text-[11px] font-bold text-slate-800">
+                        {item.progress.accuracy}%
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={starting}
+                  onClick={() => handleStartPractice(item)}
+                  className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
+                    item.progress?.completed
+                      ? "bg-emerald-600 hover:bg-emerald-700"
+                      : "bg-blue-600 hover:bg-blue-700"
+                  }`}
+                >
+                  {item.progress?.completed ? (
+                    <>
+                      <RotateCcw size={15} />
+                      Re-Attempt
+                    </>
+                  ) : (
+                    <>
+                      <Play size={15} />
+                      Start Practice
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           ))}
         </div>

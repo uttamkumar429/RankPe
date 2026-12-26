@@ -21,6 +21,13 @@ router.get(
   studentHubController.getChapterPracticeQuestions
 );
 
+router.post(
+  "/chapters/complete",
+  protect,
+  authorize("student", "admin", "superAdmin"),
+  studentHubController.completeChapterPractice
+);
+
 // Current Affairs
 router.get(
   "/current-affairs",

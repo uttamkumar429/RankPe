@@ -173,11 +173,6 @@ function MockTestsPage() {
     [exams, showStreamFilter, selectedStream]
   );
 
-  const activePausedMock = useMemo(
-    () => freeMocks.find((exam) => Boolean(exam.inProgressAttemptId)) || null,
-    [freeMocks]
-  );
-
   const subjectOptions = useMemo(() => {
     const uniq = new Set();
     freeMocks.forEach((e) => {
@@ -646,34 +641,6 @@ function MockTestsPage() {
         </div>
       )}
 
-      {/* Sticky Bottom Resume Bar */}
-      {activePausedMock && (
-        <div className="sticky bottom-3 z-30 mt-6 rounded-2xl border border-amber-300 bg-slate-900/95 p-3.5 text-white shadow-xl backdrop-blur">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                Test In Progress • {formatRemainingBadge(activePausedMock.inProgressRemainingSeconds)}
-              </p>
-              <p className="truncate text-sm font-bold text-white">
-                {activePausedMock.title}
-              </p>
-              <p className="text-xs text-slate-300">
-                {activePausedMock.inProgressAnsweredCount || 0}/{activePausedMock.totalQuestions} questions answered — resume right where you left off
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                navigate(`/student/exam/${activePausedMock.inProgressAttemptId}`)
-              }
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300"
-            >
-              <RotateCcw size={16} />
-              <span>Resume Test</span>
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

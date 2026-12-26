@@ -14,6 +14,11 @@ const studentHubService = {
     return data?.data || { questions: [], bookmarkedIds: [] };
   },
 
+  completeChapterTest: async (payload) => {
+    const { data } = await api.post("/student/hub/chapters/complete", payload);
+    return data?.data || null;
+  },
+
   // Current Affairs
   getCurrentAffairs: async ({ category = "All", search = "" } = {}) => {
     const { data } = await api.get("/student/hub/current-affairs", {

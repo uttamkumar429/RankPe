@@ -1,4 +1,4 @@
-﻿const mongoose = require("mongoose");
+const mongoose = require("mongoose");
 const ExcelJS = require("exceljs");
 const asyncHandler = require("../middleware/asyncHandler");
 const ApiError = require("../utils/ApiError");
@@ -14,6 +14,7 @@ const { notifyStudentsByExams } = require("../services/notification.service");
 const BookmarkedQuestion = require("../models/BookmarkedQuestion");
 const StudentAnswer = require("../models/StudentAnswer");
 const MistakeRecord = require("../models/MistakeRecord");
+const ChapterProgress = require("../models/ChapterProgress");
 
 // =====================================
 // 1. CHAPTER TESTS (TOPIC-WISE PRACTICE)
@@ -84,12 +85,50 @@ exports.getChapters = asyncHandler(async (req, res) => {
     { $sort: { subject: 1, chapter: 1 } },
   ]);
 
-  const subjects = [...new Set(chapters.map((c) => c.subject).filter(Boolean))];
+  const progressDocs = await ChapterProgress.find({
+    student: req.user._id,
+    targetExam: examRegex,
+  }).lean();
+
+  const progressMap = new Map();
+  for (const doc of progressDocs) {
+    const key = `${String(doc.subject || "").trim().toLowerCase()}__${String(
+      doc.chapter || ""
+    )
+      .trim()
+      .toLowerCase()}`;
+    progressMap.set(key, {
+      completed: true,
+      totalQuestions: doc.totalQuestions || 0,
+      correct: doc.correct || 0,
+      wrong: doc.wrong || 0,
+      skipped: doc.skipped || 0,
+      accuracy: doc.accuracy || 0,
+      attemptsCount: doc.attemptsCount || 1,
+      lastAttemptedAt: doc.lastAttemptedAt || doc.updatedAt,
+    });
+  }
+
+  const enrichedChapters = chapters.map((ch) => {
+    const key = `${String(ch.subject || "").trim().toLowerCase()}__${String(
+      ch.chapter || ""
+    )
+      .trim()
+      .toLowerCase()}`;
+    return {
+      ...ch,
+      progress: progressMap.get(key) || null,
+    };
+  });
+
+  const subjects = [
+    ...new Set(enrichedChapters.map((c) => c.subject).filter(Boolean)),
+  ];
 
   return successResponse(res, 200, "Chapters fetched successfully.", {
     preferredExam,
     subjects,
-    chapters,
+    chapters: enrichedChapters,
   });
 });
 
@@ -157,6 +196,136 @@ exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
     total: questions.length,
     questions,
     bookmarkedIds,
+  });
+});
+
+
+
+exports.completeChapterPractice = asyncHandler(async (req, res) => {
+  const {
+    subject,
+    chapter,
+    totalQuestions = 0,
+    correct = 0,
+    wrong = 0,
+    skipped = 0,
+    wrongQuestions = [],
+  } = req.body || {};
+
+  const cleanSubject = String(subject || "").trim();
+  const cleanChapter = String(chapter || "").trim();
+
+  if (!cleanSubject || !cleanChapter) {
+    throw new ApiError(400, "Subject and chapter are required.");
+  }
+
+  const preferredExam = await getStudentPreferredExam(req.user._id);
+  const targetExam = preferredExam || "General";
+
+  const safeTotal = Math.max(0, Number(totalQuestions) || 0);
+  const safeCorrect = Math.max(0, Number(correct) || 0);
+  const safeWrong = Math.max(0, Number(wrong) || 0);
+  const safeSkipped = Math.max(0, Number(skipped) || 0);
+  const accuracy =
+    safeTotal > 0 ? Math.round((safeCorrect / safeTotal) * 100) : 0;
+
+  const now = new Date();
+
+  const progressDoc = await ChapterProgress.findOneAndUpdate(
+    {
+      student: req.user._id,
+      targetExam,
+      subject: cleanSubject,
+      chapter: cleanChapter,
+    },
+    {
+      $set: {
+        totalQuestions: safeTotal,
+        correct: safeCorrect,
+        wrong: safeWrong,
+        skipped: safeSkipped,
+        accuracy,
+        lastAttemptedAt: now,
+      },
+      $inc: { attemptsCount: 1 },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  ).lean();
+
+  // Save ONLY wrong questions to Revision Hub (MistakeRecord) under their subject & chapter
+  let mistakesSavedCount = 0;
+  if (Array.isArray(wrongQuestions) && wrongQuestions.length > 0) {
+    const validWrong = [];
+    const seenIds = new Set();
+
+    for (const item of wrongQuestions) {
+      const qid = item?.questionId ? String(item.questionId) : "";
+      const sel = ["A", "B", "C", "D"].includes(item?.selectedAnswer)
+        ? item.selectedAnswer
+        : null;
+      if (mongoose.Types.ObjectId.isValid(qid) && sel && !seenIds.has(qid)) {
+        seenIds.add(qid);
+        validWrong.push({ questionId: qid, selectedAnswer: sel });
+      }
+    }
+
+    if (validWrong.length > 0) {
+      const qDocs = await Question.find({
+        _id: { $in: validWrong.map((w) => w.questionId) },
+      })
+        .select("_id subject chapter difficulty")
+        .lean();
+
+      const qMap = new Map(qDocs.map((q) => [String(q._id), q]));
+      const bulkOps = [];
+
+      for (const item of validWrong) {
+        const q = qMap.get(item.questionId);
+        if (!q) continue;
+        bulkOps.push({
+          updateOne: {
+            filter: {
+              student: req.user._id,
+              questionId: q._id,
+            },
+            update: {
+              $set: {
+                subject: q.subject || cleanSubject,
+                chapter: q.chapter || cleanChapter,
+                difficulty: q.difficulty || "Medium",
+                sourceType: "CHAPTER_TEST",
+                status: "ACTIVE",
+                lastSelectedAnswer: item.selectedAnswer,
+                lastPracticedAt: now,
+                correctStreak: 0,
+                masteredAt: null,
+              },
+              $inc: { wrongCount: 1 },
+            },
+            upsert: true,
+          },
+        });
+      }
+
+      if (bulkOps.length > 0) {
+        await MistakeRecord.bulkWrite(bulkOps, { ordered: false });
+        mistakesSavedCount = bulkOps.length;
+      }
+    }
+  }
+
+  return successResponse(res, 200, "Chapter progress saved successfully.", {
+    progress: {
+      completed: true,
+      totalQuestions: progressDoc.totalQuestions,
+      correct: progressDoc.correct,
+      wrong: progressDoc.wrong,
+      skipped: progressDoc.skipped,
+      accuracy: progressDoc.accuracy,
+      attemptsCount: progressDoc.attemptsCount,
+      lastAttemptedAt: progressDoc.lastAttemptedAt,
+    },
+    mistakesSavedCount,
   });
 });
 
@@ -251,7 +420,7 @@ exports.createCurrentAffair = asyncHandler(async (req, res) => {
     priority: "NORMAL",
     title: `Current Affairs (${category}): ${doc.title}`,
     message: doc.titleHindi
-      ? `${doc.titleHindi} â€” Read in English & à¤¹à¤¿à¤‚à¤¦à¥€ with Quick Quiz.`
+      ? `${doc.titleHindi} — Read in English & हिंदी with Quick Quiz.`
       : "New daily current affairs digest published. Tap to read & practice quiz.",
     relatedId: doc._id,
     relatedModel: "CurrentAffair",
@@ -446,7 +615,7 @@ const parseAnswerIndex = (raw) => {
 
 exports.downloadCurrentAffairsTemplate = asyncHandler(async (req, res) => {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "AbhyasVeda";
+  workbook.creator = "TestVeda";
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet("CurrentAffairs", {
@@ -469,46 +638,46 @@ exports.downloadCurrentAffairsTemplate = asyncHandler(async (req, res) => {
       category: "National",
       date: new Date().toISOString().slice(0, 10),
       title: "RBI keeps Repo Rate unchanged at 6.5%",
-      titleHindi: "RBI à¤¨à¥‡ à¤°à¥‡à¤ªà¥‹ à¤°à¥‡à¤Ÿ à¤•à¥‹ 6.5% à¤ªà¤° à¤…à¤ªà¤°à¤¿à¤µà¤°à¥à¤¤à¤¿à¤¤ à¤°à¤–à¤¾",
+      titleHindi: "RBI ने रेपो रेट को 6.5% पर अपरिवर्तित रखा",
       summary:
         "The Monetary Policy Committee (MPC) maintained the repo rate at 6.5% to balance inflation control and economic growth.",
       summaryHindi:
-        "à¤®à¥Œà¤¦à¥à¤°à¤¿à¤• à¤¨à¥€à¤¤à¤¿ à¤¸à¤®à¤¿à¤¤à¤¿ (MPC) à¤¨à¥‡ à¤®à¤¹à¤‚à¤—à¤¾à¤ˆ à¤¨à¤¿à¤¯à¤‚à¤¤à¥à¤°à¤£ à¤”à¤° à¤†à¤°à¥à¤¥à¤¿à¤• à¤µà¥ƒà¤¦à¥à¤§à¤¿ à¤®à¥‡à¤‚ à¤¸à¤‚à¤¤à¥à¤²à¤¨ à¤¬à¤¨à¤¾à¤ à¤°à¤–à¤¨à¥‡ à¤•à¥‡ à¤²à¤¿à¤ à¤°à¥‡à¤ªà¥‹ à¤°à¥‡à¤Ÿ à¤•à¥‹ 6.5% à¤ªà¤° à¤¬à¤°à¤•à¤°à¤¾à¤° à¤°à¤–à¤¾à¥¤",
+        "मौद्रिक नीति समिति (MPC) ने महंगाई नियंत्रण और आर्थिक वृद्धि में संतुलन बनाए रखने के लिए रेपो रेट को 6.5% पर बरकरार रखा।",
       quizQuestion: "Who chairs the Monetary Policy Committee (MPC) of India?",
       optionA: "RBI Governor",
       optionB: "Finance Minister",
       optionC: "Prime Minister",
       optionD: "SEBI Chairman",
       quizExplanation: "The RBI Governor is the ex-officio Chairperson of the 6-member MPC.",
-      quizQuestionHindi: "à¤­à¤¾à¤°à¤¤ à¤•à¥€ à¤®à¥Œà¤¦à¥à¤°à¤¿à¤• à¤¨à¥€à¤¤à¤¿ à¤¸à¤®à¤¿à¤¤à¤¿ (MPC) à¤•à¥€ à¤…à¤§à¥à¤¯à¤•à¥à¤·à¤¤à¤¾ à¤•à¥Œà¤¨ à¤•à¤°à¤¤à¤¾ à¤¹à¥ˆ?",
-      optionAHindi: "RBI à¤—à¤µà¤°à¥à¤¨à¤°",
-      optionBHindi: "à¤µà¤¿à¤¤à¥à¤¤ à¤®à¤‚à¤¤à¥à¤°à¥€",
-      optionCHindi: "à¤ªà¥à¤°à¤§à¤¾à¤¨à¤®à¤‚à¤¤à¥à¤°à¥€",
-      optionDHindi: "SEBI à¤…à¤§à¥à¤¯à¤•à¥à¤·",
-      quizExplanationHindi: "RBI à¤—à¤µà¤°à¥à¤¨à¤° 6-à¤¸à¤¦à¤¸à¥à¤¯à¥€à¤¯ MPC à¤•à¥‡ à¤ªà¤¦à¥‡à¤¨ à¤…à¤§à¥à¤¯à¤•à¥à¤· à¤¹à¥‹à¤¤à¥‡ à¤¹à¥ˆà¤‚à¥¤",
+      quizQuestionHindi: "भारत की मौद्रिक नीति समिति (MPC) की अध्यक्षता कौन करता है?",
+      optionAHindi: "RBI गवर्नर",
+      optionBHindi: "वित्त मंत्री",
+      optionCHindi: "प्रधानमंत्री",
+      optionDHindi: "SEBI अध्यक्ष",
+      quizExplanationHindi: "RBI गवर्नर 6-सदस्यीय MPC के पदेन अध्यक्ष होते हैं।",
       correctAnswer: "A",
     },
     {
       category: "Bihar",
       date: new Date().toISOString().slice(0, 10),
       title: "Bihar launches new solar energy expansion drive",
-      titleHindi: "à¤¬à¤¿à¤¹à¤¾à¤° à¤®à¥‡à¤‚ à¤¨à¤ˆ à¤¸à¥Œà¤° à¤Šà¤°à¥à¤œà¤¾ à¤µà¤¿à¤¸à¥à¤¤à¤¾à¤° à¤¯à¥‹à¤œà¤¨à¤¾ à¤•à¥€ à¤¶à¥à¤°à¥à¤†à¤¤",
+      titleHindi: "बिहार में नई सौर ऊर्जा विस्तार योजना की शुरुआत",
       summary:
         "State government approved additional rooftop solar subsidies for schools and rural households across districts.",
       summaryHindi:
-        "à¤°à¤¾à¤œà¥à¤¯ à¤¸à¤°à¤•à¤¾à¤° à¤¨à¥‡ à¤¸à¤­à¥€ à¤œà¤¿à¤²à¥‹à¤‚ à¤•à¥‡ à¤¸à¥à¤•à¥‚à¤²à¥‹à¤‚ à¤”à¤° à¤—à¥à¤°à¤¾à¤®à¥€à¤£ à¤˜à¤°à¥‹à¤‚ à¤•à¥‡ à¤²à¤¿à¤ à¤…à¤¤à¤¿à¤°à¤¿à¤•à¥à¤¤ à¤°à¥‚à¤«à¤Ÿà¥‰à¤ª à¤¸à¥‹à¤²à¤° à¤¸à¤¬à¥à¤¸à¤¿à¤¡à¥€ à¤•à¥‹ à¤®à¤‚à¤œà¥‚à¤°à¥€ à¤¦à¥€à¥¤",
+        "राज्य सरकार ने सभी जिलों के स्कूलों और ग्रामीण घरों के लिए अतिरिक्त रूफटॉप सोलर सब्सिडी को मंजूरी दी।",
       quizQuestion: "Which scheme promotes rooftop solar panels for Indian households?",
       optionA: "PM Surya Ghar",
       optionB: "PM Kisan",
       optionC: "PM Ujjwala",
       optionD: "PM Awaas",
       quizExplanation: "PM Surya Ghar: Muft Bijli Yojana supports rooftop solar installation.",
-      quizQuestionHindi: "à¤­à¤¾à¤°à¤¤à¥€à¤¯ à¤˜à¤°à¥‹à¤‚ à¤•à¥‡ à¤²à¤¿à¤ à¤°à¥‚à¤«à¤Ÿà¥‰à¤ª à¤¸à¥‹à¤²à¤° à¤ªà¥ˆà¤¨à¤² à¤•à¥‹ à¤•à¥Œà¤¨ à¤¸à¥€ à¤¯à¥‹à¤œà¤¨à¤¾ à¤¬à¤¢à¤¼à¤¾à¤µà¤¾ à¤¦à¥‡à¤¤à¥€ à¤¹à¥ˆ?",
-      optionAHindi: "à¤ªà¥€à¤à¤® à¤¸à¥‚à¤°à¥à¤¯ à¤˜à¤°",
-      optionBHindi: "à¤ªà¥€à¤à¤® à¤•à¤¿à¤¸à¤¾à¤¨",
-      optionCHindi: "à¤ªà¥€à¤à¤® à¤‰à¤œà¥à¤œà¥à¤µà¤²à¤¾",
-      optionDHindi: "à¤ªà¥€à¤à¤® à¤†à¤µà¤¾à¤¸",
-      quizExplanationHindi: "à¤ªà¥€à¤à¤® à¤¸à¥‚à¤°à¥à¤¯ à¤˜à¤°: à¤®à¥à¤«à¥à¤¤ à¤¬à¤¿à¤œà¤²à¥€ à¤¯à¥‹à¤œà¤¨à¤¾ à¤°à¥‚à¤«à¤Ÿà¥‰à¤ª à¤¸à¥‹à¤²à¤° à¤²à¤—à¤¾à¤¨à¥‡ à¤®à¥‡à¤‚ à¤¸à¤¹à¤¾à¤¯à¤¤à¤¾ à¤¦à¥‡à¤¤à¥€ à¤¹à¥ˆà¥¤",
+      quizQuestionHindi: "भारतीय घरों के लिए रूफटॉप सोलर पैनल को कौन सी योजना बढ़ावा देती है?",
+      optionAHindi: "पीएम सूर्य घर",
+      optionBHindi: "पीएम किसान",
+      optionCHindi: "पीएम उज्ज्वला",
+      optionDHindi: "पीएम आवास",
+      quizExplanationHindi: "पीएम सूर्य घर: मुफ्त बिजली योजना रूफटॉप सोलर लगाने में सहायता देती है।",
       correctAnswer: "A",
     },
   ];
@@ -574,7 +743,7 @@ exports.downloadCurrentAffairsTemplate = asyncHandler(async (req, res) => {
   );
   res.setHeader(
     "Content-Disposition",
-    'attachment; filename="AbhyasVeda-current-affairs-template.xlsx"'
+    'attachment; filename="testveda-current-affairs-template.xlsx"'
   );
 
   await workbook.xlsx.write(res);
@@ -1379,7 +1548,7 @@ exports.submitMistakeReview = asyncHandler(async (req, res) => {
       ? "Question mastered and cleared from active mistakes!"
       : isCorrect
       ? `Great! Streak ${existing.correctStreak}/${MASTER_STREAK_TARGET}.`
-      : "Streak reset â€” added back for revision.",
+      : "Streak reset — added back for revision.",
     {
       questionId: existing.questionId,
       correctStreak: existing.correctStreak,
@@ -1426,4 +1595,3 @@ exports.toggleMistakeStatus = asyncHandler(async (req, res) => {
     masteredAt: record.masteredAt,
   });
 });
-
