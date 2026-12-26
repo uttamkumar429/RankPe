@@ -460,33 +460,35 @@ function ChapterTestsPage() {
           )}
 
           {/* Footer Navigation */}
-          <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5">
+          <div className="mt-6 flex flex-row flex-nowrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
             <button
               type="button"
               disabled={currentIdx === 0}
               onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
+              className="mr-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 sm:px-4"
             >
               <ArrowLeft size={16} />
-              Previous
+              <span>Previous</span>
             </button>
 
             {currentIdx < questions.length - 1 ? (
               <button
                 type="button"
                 onClick={() => setCurrentIdx((i) => i + 1)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 sm:px-5"
               >
-                Next Question
+                <span>
+                  Next<span className="hidden sm:inline"> Question</span>
+                </span>
                 <ArrowRight size={16} />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleFinishPractice}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 sm:px-5"
               >
-                Finish Practice
+                <span>Finish Practice</span>
                 <Trophy size={16} />
               </button>
             )}
