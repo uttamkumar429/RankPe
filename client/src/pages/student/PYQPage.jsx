@@ -416,7 +416,7 @@ function PYQPage() {
             const done = Boolean(pyq.progress?.completed);
             const qCount = pyq.questionCount ?? pyq.questions?.length ?? 0;
             const maxMk = pyq.progress?.maxMarks || pyq.maxMarks || qCount;
-            const duration = pyq.durationMinutes || Math.max(10, qCount);
+            const duration = Math.max(1, Number(pyq.durationMinutes) || 60);
             const netSc = pyq.progress?.netScore;
             const attemptDate = formatAttemptDate(pyq.progress?.lastAttemptedAt);
             const { displayTitle, topBadge } = getCardTitleAndBadge(pyq);

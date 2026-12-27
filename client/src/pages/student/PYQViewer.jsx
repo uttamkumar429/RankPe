@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -9,7 +9,14 @@ import {
   CheckCircle2,
   Clock,
   Eraser,
+  Brain,
   Flag,
+  Maximize2,
+  Minimize2,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Zap,
   Globe,
   LayoutGrid,
   Medal,
@@ -24,6 +31,9 @@ import { toast } from "sonner";
 
 import pyqService from "../../services/pyqService";
 import RichQuestionContent from "../../components/common/RichQuestionContent";
+import AntiCheatWarningModal from "../../components/students/exam/AntiCheatWarningModal";
+
+const MAX_TAB_WARNINGS = 3;
 
 const formatDuration = (sec = 0) => {
   const m = Math.floor(sec / 60);
@@ -55,10 +65,41 @@ function PYQViewer() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
 
+  // Mock-Test Grade Telemetry: Tukka/Sure, Per-Question Time, First-Instinct
+  const [confidenceMap, setConfidenceMap] = useState({});
+  const [questionTimes, setQuestionTimes] = useState({});
+  const [initialAnswers, setInitialAnswers] = useState({});
+  const [answerChanges, setAnswerChanges] = useState({});
+
+  // Mock-Test Grade Anti-Cheat & Fullscreen State
+  const [warningCount, setWarningCount] = useState(0);
+  const [isWarningModalOpen, setIsWarningModalOpen] = useState(false);
+  const [isAutoSubmittingCheat, setIsAutoSubmittingCheat] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showFullscreenPrompt, setShowFullscreenPrompt] = useState(true);
+
+  const warningCountRef = useRef(0);
+  const lastViolationTimeRef = useRef(0);
+  const lastShortcutToastRef = useRef(0);
+  const ignoringBlurUntilRef = useRef(0);
+  const submittingRef = useRef(false);
+  const autoSubmitRef = useRef(null);
+
   const [savedProgress, setSavedProgress] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [reviewFilter, setReviewFilter] = useState("all");
   const [reviewIdx, setReviewIdx] = useState(0);
+
+  const totalDurationMinutes = useMemo(
+    () => Math.min(360, Math.max(1, Number(pyq?.durationMinutes) || 60)),
+    [pyq?.durationMinutes]
+  );
+  const totalDurationSeconds = totalDurationMinutes * 60;
+  const remainingSec = Math.max(0, totalDurationSeconds - elapsedSec);
+  const idealSecPerQ = useMemo(() => {
+    const qLen = Math.max(1, questions.length);
+    return Math.max(15, Math.round(totalDurationSeconds / qLen));
+  }, [questions.length, totalDurationSeconds]);
 
   // Auto-hide sidebar during active PYQ Mock Test
   useEffect(() => {
@@ -76,10 +117,28 @@ function PYQViewer() {
   }, [mode]);
 
   useEffect(() => {
-    if (mode !== "practice") return undefined;
-    const timer = setInterval(() => setElapsedSec((prev) => prev + 1), 1000);
+    if (mode !== "practice" || loading || questions.length === 0) return undefined;
+    const activeQid = questions[currentIdx] ? String(questions[currentIdx]._id) : "";
+    const timer = setInterval(() => {
+      setElapsedSec((prev) => {
+        const next = prev + 1;
+        if (next >= totalDurationSeconds && !submittingRef.current) {
+          if (typeof autoSubmitRef.current === "function") {
+            autoSubmitRef.current({ byTimer: true });
+          }
+          return totalDurationSeconds;
+        }
+        return next;
+      });
+      if (activeQid) {
+        setQuestionTimes((prev) => ({
+          ...prev,
+          [activeQid]: (prev[activeQid] || 0) + 1,
+        }));
+      }
+    }, 1000);
     return () => clearInterval(timer);
-  }, [mode]);
+  }, [mode, loading, questions, currentIdx, totalDurationSeconds]);
 
   useEffect(() => {
     let active = true;
@@ -127,6 +186,16 @@ function PYQViewer() {
   const handleReattempt = () => {
     setAnswers({});
     setReviewMarked(new Set());
+    setConfidenceMap({});
+    setQuestionTimes({});
+    setInitialAnswers({});
+    setAnswerChanges({});
+    warningCountRef.current = 0;
+    setWarningCount(0);
+    setIsWarningModalOpen(false);
+    setIsAutoSubmittingCheat(false);
+    setShowFullscreenPrompt(true);
+    window.sessionStorage.removeItem(`rankpe:pyq-warnings:${id}`);
     setCurrentIdx(0);
     setElapsedSec(0);
     setReviewFilter("all");
@@ -134,28 +203,240 @@ function PYQViewer() {
     setMode("practice");
   };
 
-  const handleSubmit = async () => {
-    if (submitting) return;
-    try {
-      setSubmitting(true);
-      const res = await pyqService.completePYQ(id, {
-        answers,
-        timeTakenSeconds: elapsedSec,
-      });
-      const d = res.data || {};
-      setSavedProgress(d.progress || null);
-      setAnalytics(d.analytics || null);
-      if (d.answers) setAnswers(d.answers);
-      setReviewFilter("all");
-      setReviewIdx(0);
-      setMode("analysis");
-      toast.success("PYQ mock test submitted!");
-    } catch (err) {
-      toast.error(err?.response?.data?.message || "Failed to submit test.");
-    } finally {
-      setSubmitting(false);
-    }
+  const handleSelectOption = (qid, optKey) => {
+    setAnswers((prev) => {
+      const prevVal = prev[qid];
+      if (!prevVal) {
+        setInitialAnswers((ia) => (ia[qid] ? ia : { ...ia, [qid]: optKey }));
+      } else if (prevVal !== optKey) {
+        setAnswerChanges((ac) => ({ ...ac, [qid]: (ac[qid] || 0) + 1 }));
+      }
+      return { ...prev, [qid]: optKey };
+    });
   };
+
+  const handleSubmit = useCallback(
+    async ({ byCheat = false, byTimer = false } = {}) => {
+      if (submittingRef.current) return;
+      try {
+        submittingRef.current = true;
+        setSubmitting(true);
+
+        const questionTelemetry = {};
+        for (const item of questions) {
+          const itemId = String(item._id);
+          questionTelemetry[itemId] = {
+            timeSpent: questionTimes[itemId] || 0,
+            confidence: confidenceMap[itemId] || "SURE",
+            initialAnswer: initialAnswers[itemId] || answers[itemId] || "",
+            answerChanges: answerChanges[itemId] || 0,
+          };
+        }
+
+        const res = await pyqService.completePYQ(id, {
+          answers,
+          timeTakenSeconds: Math.min(elapsedSec, totalDurationSeconds),
+          questionTelemetry,
+          warningCount: warningCountRef.current,
+          autoSubmittedByCheat: Boolean(byCheat),
+        });
+        const d = res.data || {};
+        setSavedProgress(d.progress || null);
+        setAnalytics(d.analytics || null);
+        if (d.answers) setAnswers(d.answers);
+        window.sessionStorage.removeItem(`rankpe:pyq-warnings:${id}`);
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+        setIsWarningModalOpen(false);
+        setIsAutoSubmittingCheat(false);
+        setReviewFilter("all");
+        setReviewIdx(0);
+        setMode("analysis");
+        if (byCheat) {
+          toast.error("Exam auto-submitted due to anti-cheat violations.");
+        } else if (byTimer) {
+          toast.info("Time is up! Your PYQ mock test was auto-submitted.");
+        } else {
+          toast.success("PYQ mock test submitted!");
+        }
+      } catch (err) {
+        toast.error(err?.response?.data?.message || "Failed to submit test.");
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    },
+    [
+      id,
+      questions,
+      answers,
+      elapsedSec,
+      totalDurationSeconds,
+      questionTimes,
+      confidenceMap,
+      initialAnswers,
+      answerChanges,
+    ]
+  );
+
+  useEffect(() => {
+    autoSubmitRef.current = handleSubmit;
+  }, [handleSubmit]);
+
+  useEffect(() => {
+    if (mode !== "practice" || !id) return;
+    const saved = Number(window.sessionStorage.getItem(`rankpe:pyq-warnings:${id}`));
+    const valid =
+      Number.isFinite(saved) && saved > 0
+        ? Math.min(Math.floor(saved), MAX_TAB_WARNINGS)
+        : 0;
+    warningCountRef.current = valid;
+    setWarningCount(valid);
+  }, [id, mode]);
+
+  const supportsFullscreen =
+    typeof document !== "undefined" &&
+    Boolean(document.fullscreenEnabled || document.documentElement?.requestFullscreen);
+
+  const handleToggleFullscreen = useCallback(() => {
+    if (!supportsFullscreen) return;
+    ignoringBlurUntilRef.current = Date.now() + 1000;
+    if (!document.fullscreenElement) {
+      document.documentElement
+        .requestFullscreen()
+        .then(() => setShowFullscreenPrompt(false))
+        .catch(() => toast.info("Fullscreen mode is not supported on this browser."));
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, [supportsFullscreen]);
+
+  const handleReturnToExam = useCallback(() => {
+    setIsWarningModalOpen(false);
+    if (supportsFullscreen && !document.fullscreenElement) {
+      ignoringBlurUntilRef.current = Date.now() + 1000;
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }, [supportsFullscreen]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      if (active) setShowFullscreenPrompt(false);
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mode !== "practice" || loading || questions.length === 0) return undefined;
+    let blurTimer = null;
+
+    const recordViolation = () => {
+      if (submittingRef.current) return;
+      const now = Date.now();
+      if (now - lastViolationTimeRef.current < 1500) return;
+      lastViolationTimeRef.current = now;
+
+      const nextCount = Math.min(warningCountRef.current + 1, MAX_TAB_WARNINGS);
+      warningCountRef.current = nextCount;
+      setWarningCount(nextCount);
+      window.sessionStorage.setItem(`rankpe:pyq-warnings:${id}`, String(nextCount));
+      setIsWarningModalOpen(true);
+
+      if (nextCount >= MAX_TAB_WARNINGS) {
+        setIsAutoSubmittingCheat(true);
+        toast.error(
+          `Maximum warnings (${MAX_TAB_WARNINGS}/${MAX_TAB_WARNINGS}) reached. Auto-submitting your PYQ test...`
+        );
+        if (typeof autoSubmitRef.current === "function") {
+          autoSubmitRef.current({ byCheat: true });
+        }
+      } else {
+        toast.warning(
+          `Warning ${nextCount}/${MAX_TAB_WARNINGS}: Tab switching is not allowed during the PYQ test.`
+        );
+      }
+    };
+
+    const onVis = () => {
+      if (document.hidden) recordViolation();
+    };
+    const onBlur = () => {
+      if (Date.now() < ignoringBlurUntilRef.current) return;
+      blurTimer = setTimeout(() => {
+        if (!document.hasFocus() && !document.hidden) recordViolation();
+      }, 250);
+    };
+    const onFocus = () => {
+      if (blurTimer) {
+        clearTimeout(blurTimer);
+        blurTimer = null;
+      }
+    };
+    const notifyBlocked = () => {
+      const now = Date.now();
+      if (now - lastShortcutToastRef.current > 2500) {
+        lastShortcutToastRef.current = now;
+        toast.warning("Copy, paste, and right-click are disabled during the PYQ test.");
+      }
+    };
+    const onCtx = (e) => {
+      e.preventDefault();
+      notifyBlocked();
+    };
+    const onClip = (e) => {
+      e.preventDefault();
+      notifyBlocked();
+    };
+    const onKey = (e) => {
+      const key = e.key?.toLowerCase();
+      const ctrlOrMeta = e.ctrlKey || e.metaKey;
+      const blocked =
+        e.key === "F12" ||
+        (ctrlOrMeta && ["c", "v", "x", "a", "u", "s", "p"].includes(key)) ||
+        (ctrlOrMeta && e.shiftKey && ["i", "j", "c"].includes(key));
+      if (blocked) {
+        e.preventDefault();
+        notifyBlocked();
+      }
+    };
+    const onBeforeUnload = (e) => {
+      if (submittingRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("contextmenu", onCtx);
+    document.addEventListener("copy", onClip);
+    document.addEventListener("cut", onClip);
+    document.addEventListener("paste", onClip);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("beforeunload", onBeforeUnload);
+
+    return () => {
+      if (blurTimer) clearTimeout(blurTimer);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("contextmenu", onCtx);
+      document.removeEventListener("copy", onClip);
+      document.removeEventListener("cut", onClip);
+      document.removeEventListener("paste", onClip);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [mode, loading, questions.length, id]);
 
   const reviewItems = useMemo(() => {
     return questions.map((q, idx) => {
@@ -362,6 +643,93 @@ function PYQViewer() {
             </div>
           </div>
         </div>
+
+        {/* Tukka ROI, Loss Radar & Anti-Cheat Report (Self-Contained in PYQ) */}
+        {p.tukkaAnalytics && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                <Sparkles size={18} className="text-amber-500" />
+                Tukka ROI &amp; Loss Radar Analysis
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${
+                  (p.warningCount || 0) === 0
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-rose-50 text-rose-700"
+                }`}
+              >
+                {(p.warningCount || 0) === 0 ? (
+                  <ShieldCheck size={13} />
+                ) : (
+                  <ShieldAlert size={13} />
+                )}
+                Anti-Cheat: {p.warningCount || 0}/{MAX_TAB_WARNINGS} Warnings
+                {p.autoSubmittedByCheat ? " (Auto-Submitted)" : ""}
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+                <p className="text-xs font-extrabold text-amber-900">
+                  50-50 Tukka ROI
+                </p>
+                <p
+                  className={`mt-1 text-xl font-extrabold ${
+                    (p.tukkaAnalytics.guessNetMarks || 0) >= 0
+                      ? "text-emerald-700"
+                      : "text-rose-700"
+                  }`}
+                >
+                  {(p.tukkaAnalytics.guessNetMarks || 0) >= 0 ? "+" : ""}
+                  {formatScore(p.tukkaAnalytics.guessNetMarks || 0)} Marks
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-amber-800">
+                  {p.tukkaAnalytics.guessTotal || 0} Tukkas • {p.tukkaAnalytics.guessCorrect || 0} Lucky ✓ •{" "}
+                  {p.tukkaAnalytics.guessWrong || 0} Wrong ✗
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-3.5">
+                <p className="flex items-center gap-1 text-xs font-extrabold text-orange-900">
+                  <Zap size={13} /> Silly Mistakes (&lt; 8s)
+                </p>
+                <p className="mt-1 text-xl font-extrabold text-orange-800">
+                  {p.tukkaAnalytics.sillyCount || 0} Qs
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-orange-700">
+                  Marks Lost: {formatScore(p.tukkaAnalytics.sillyMarksLost || 0)}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+                <p className="flex items-center gap-1 text-xs font-extrabold text-rose-900">
+                  <Clock size={13} /> Time Sinks (90s+)
+                </p>
+                <p className="mt-1 text-xl font-extrabold text-rose-800">
+                  {p.tukkaAnalytics.timeSinkCount || 0} Qs
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-rose-700">
+                  Wasted: {formatDuration(p.tukkaAnalytics.timeSinkWastedSec || 0)} • Lost:{" "}
+                  {formatScore(p.tukkaAnalytics.timeSinkMarksLost || 0)}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3.5">
+                <p className="flex items-center gap-1 text-xs font-extrabold text-violet-900">
+                  <Brain size={13} /> Option Badla Trap
+                </p>
+                <p className="mt-1 text-xl font-extrabold text-violet-800">
+                  {p.tukkaAnalytics.changedMindCount || 0} Qs
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-violet-700">
+                  Right → Wrong • Lost:{" "}
+                  {formatScore(p.tukkaAnalytics.changedMindMarksLost || 0)}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -626,15 +994,46 @@ function PYQViewer() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-extrabold text-cyan-300">
-            <Clock size={13} />
-            {formatDuration(elapsedSec)}
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            title="Anti-Cheat Tab Switch Protection"
+            className={`hidden items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-extrabold sm:inline-flex ${
+              warningCount === 0
+                ? "bg-emerald-500/20 text-emerald-200"
+                : "bg-rose-500/25 text-rose-200"
+            }`}
+          >
+            <ShieldCheck size={13} />
+            {warningCount}/{MAX_TAB_WARNINGS}
           </span>
+          <span
+            title={`Fixed Time Limit: ${totalDurationMinutes} min`}
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-extrabold ${
+              remainingSec <= 60
+                ? "animate-pulse bg-rose-500 text-white"
+                : remainingSec <= 300
+                ? "bg-amber-400/25 text-amber-200"
+                : "bg-white/10 text-cyan-300"
+            }`}
+          >
+            <Clock size={13} />
+            {formatDuration(remainingSec)}
+          </span>
+          {supportsFullscreen && (
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              className="hidden cursor-pointer items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold hover:bg-white/20 sm:inline-flex"
+              title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+            >
+              {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              {isFullscreen ? "Exit FS" : "Fullscreen"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setLanguage((l) => (l === "english" ? "hindi" : "english"))}
-            className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold hover:bg-white/20"
+            className="cursor-pointer rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold hover:bg-white/20"
           >
             {isHi ? "EN" : "हिंदी"}
           </button>
@@ -649,7 +1048,7 @@ function PYQViewer() {
           <button
             type="button"
             disabled={submitting}
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-cyan-400 to-teal-400 px-3 py-1.5 text-xs font-extrabold text-[#0B162C] disabled:opacity-50"
           >
             <Send size={13} />
@@ -658,6 +1057,23 @@ function PYQViewer() {
         </div>
       </div>
 
+      {supportsFullscreen && showFullscreenPrompt && !isFullscreen && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck size={14} className="text-amber-700" />
+            Anti-Cheat Active (Max {MAX_TAB_WARNINGS} tab switches • Fixed {totalDurationMinutes} min timer). Enter Fullscreen for distraction-free CBT mode.
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-600 px-3 py-1 text-xs font-extrabold text-white hover:bg-amber-700"
+          >
+            <Maximize2 size={12} />
+            Enter Fullscreen
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Question Card */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-8">
@@ -665,7 +1081,18 @@ function PYQViewer() {
             <span className="rounded-lg bg-cyan-50 px-2.5 py-1 text-xs font-extrabold text-[#0E4B68]">
               Q{currentIdx + 1} / {questions.length}
             </span>
-            <div className="flex items-center gap-2 text-xs font-bold">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              <span
+                title={`Ideal pace: ~${idealSecPerQ}s per question`}
+                className={`rounded-md px-2 py-0.5 ${
+                  (questionTimes[qid] || 0) >= Math.max(75, idealSecPerQ * 2)
+                    ? "bg-rose-100 text-rose-700 ring-1 ring-rose-300"
+                    : "bg-purple-50 text-purple-700"
+                }`}
+              >
+                Time: {formatDuration(questionTimes[qid] || 0)}
+                {(questionTimes[qid] || 0) >= Math.max(75, idealSecPerQ * 2) && " ⚠️"}
+              </span>
               <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-emerald-700">
                 +{q.marks || 1}
               </span>
@@ -707,9 +1134,7 @@ function PYQViewer() {
                 <button
                   key={opt.key}
                   type="button"
-                  onClick={() =>
-                    setAnswers((prev) => ({ ...prev, [qid]: opt.key }))
-                  }
+                  onClick={() => handleSelectOption(qid, opt.key)}
                   className={`flex w-full cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm transition sm:text-base ${
                     selected
                       ? "border-cyan-600 bg-cyan-50 font-semibold text-[#0B162C]"
@@ -731,6 +1156,44 @@ function PYQViewer() {
                 </button>
               );
             })}
+          </div>
+
+          {/* 1-Tap Confidence Tagging (Tukka Detector — same as Mock Test) */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5">
+            <div className="text-xs text-slate-600">
+              <span className="font-bold text-slate-800">Confidence Tag</span>{" "}
+              <span className="hidden sm:inline">
+                (Optional — tracks your 50-50 Tukka ROI in Analysis)
+              </span>
+            </div>
+            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setConfidenceMap((prev) => ({ ...prev, [qid]: "SURE" }))
+                }
+                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-bold transition ${
+                  (confidenceMap[qid] || "SURE") !== "GUESS"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                Sure ✓
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setConfidenceMap((prev) => ({ ...prev, [qid]: "GUESS" }))
+                }
+                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-bold transition ${
+                  confidenceMap[qid] === "GUESS"
+                    ? "bg-amber-500 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                50-50 Tukka
+              </button>
+            </div>
           </div>
 
           {chosen && (
@@ -823,6 +1286,14 @@ function PYQViewer() {
           </div>
         </div>
       </div>
+
+      <AntiCheatWarningModal
+        isOpen={isWarningModalOpen}
+        warningCount={warningCount}
+        maxWarnings={MAX_TAB_WARNINGS}
+        isAutoSubmitting={isAutoSubmittingCheat}
+        onReturnToExam={handleReturnToExam}
+      />
     </div>
   );
 }

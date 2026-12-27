@@ -47,7 +47,7 @@ const pyqSchema = new mongoose.Schema(
     paperName: { type: String, required: true, trim: true },
     subject: { type: String, required: true, trim: true, index: true },
     chapter: { type: String, default: "", trim: true, index: true },
-    durationMinutes: { type: Number, default: 0, min: 0, max: 360 },
+    durationMinutes: { type: Number, default: 60, min: 1, max: 360 },
     description: { type: String, default: "", trim: true },
     questions: { type: [pyqQuestionSchema], default: [] },
     pdfPublicId: { type: String, default: "", trim: true },

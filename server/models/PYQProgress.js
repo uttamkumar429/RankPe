@@ -71,6 +71,22 @@ const pyqProgressSchema = new mongoose.Schema(
       of: String,
       default: {},
     },
+    warningCount: {
+      type: Number,
+      default: 0,
+    },
+    autoSubmittedByCheat: {
+      type: Boolean,
+      default: false,
+    },
+    questionTelemetry: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    tukkaAnalytics: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     attemptsCount: {
       type: Number,
       default: 1,

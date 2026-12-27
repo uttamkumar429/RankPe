@@ -32,6 +32,12 @@ const normalizeTier = (val) => {
   return raw;
 };
 
+const normalizeDurationMinutes = (val, fallback = 60) => {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return Math.min(360, Math.max(1, fallback));
+  return Math.min(360, Math.max(1, Math.round(n)));
+};
+
 // ===============================
 // QUESTIONS NORMALIZER
 // ===============================
@@ -278,6 +284,7 @@ const createPYQ = async ({
     const pyq = await PYQ.create({
       examName,
       tier: normalizeTier(body.tier),
+      durationMinutes: normalizeDurationMinutes(body.durationMinutes, 60),
       year,
       paperName,
       subject,
@@ -407,6 +414,7 @@ const updatePYQ = async ({
 
     pyq.examName = examName;
     if (body.tier !== undefined) pyq.tier = normalizeTier(body.tier);
+    if (body.durationMinutes !== undefined) pyq.durationMinutes = normalizeDurationMinutes(body.durationMinutes, 60);
     pyq.year = year;
     pyq.paperName = paperName;
     pyq.subject = subject;
@@ -644,7 +652,7 @@ const getStudentPYQs = async (
       paperName: p.paperName,
       subject: p.subject,
       chapter: p.chapter || "",
-      durationMinutes: Number(p.durationMinutes) || 0,
+      durationMinutes: normalizeDurationMinutes(p.durationMinutes, 60),
       description: p.description || "",
       questionCount: qList.length,
       maxMarks,
@@ -738,7 +746,7 @@ const getStudentPYQ = async (
     paperName: pyq.paperName,
     subject: pyq.subject,
     chapter: pyq.chapter || "",
-    durationMinutes: Number(pyq.durationMinutes) || 0,
+    durationMinutes: normalizeDurationMinutes(pyq.durationMinutes, 60),
     description: pyq.description || "",
     questions: pyq.questions || [],
     createdAt: pyq.createdAt,
@@ -758,6 +766,10 @@ const getStudentPYQ = async (
           maxMarks: prog.maxMarks,
           negativeDeduction: Number((prog.negativeDeduction || 0).toFixed(2)),
           timeTakenSeconds: prog.timeTakenSeconds || 0,
+          warningCount: prog.warningCount || 0,
+          autoSubmittedByCheat: Boolean(prog.autoSubmittedByCheat),
+          questionTelemetry: prog.questionTelemetry || {},
+          tukkaAnalytics: prog.tukkaAnalytics || null,
           attemptsCount: prog.attemptsCount || 1,
           lastAttemptedAt: prog.lastAttemptedAt || prog.updatedAt || prog.createdAt,
         }
@@ -891,7 +903,17 @@ const submitStudentPYQAttempt = async (studentId, pyqId, payload = {}) => {
   const questions = Array.isArray(pyq.questions) ? pyq.questions : [];
   const submittedAnswers =
     payload.answers && typeof payload.answers === "object" ? payload.answers : {};
-  const timeTakenSeconds = Math.max(0, Math.round(Number(payload.timeTakenSeconds) || 0));
+  const rawTelemetry =
+    payload.questionTelemetry && typeof payload.questionTelemetry === "object"
+      ? payload.questionTelemetry
+      : {};
+  const warningCount = Math.max(0, Math.min(10, Math.round(Number(payload.warningCount) || 0)));
+  const autoSubmittedByCheat = Boolean(payload.autoSubmittedByCheat);
+  const maxAllowedSec = normalizeDurationMinutes(pyq.durationMinutes, 60) * 60;
+  const timeTakenSeconds = Math.min(
+    maxAllowedSec,
+    Math.max(0, Math.round(Number(payload.timeTakenSeconds) || 0))
+  );
 
   let correct = 0;
   let wrong = 0;
@@ -900,6 +922,24 @@ const submitStudentPYQAttempt = async (studentId, pyqId, payload = {}) => {
   let negativeDeduction = 0;
   let maxMarks = 0;
   const cleanAnswersMap = {};
+  const cleanTelemetry = {};
+
+  // Tukka ROI & Loss Radar (100% self-contained in PYQProgress — no Mistake Notebook writes)
+  let guessTotal = 0;
+  let guessCorrect = 0;
+  let guessWrong = 0;
+  let guessNetMarks = 0;
+  let sureTotal = 0;
+  let sureCorrect = 0;
+  let sureWrong = 0;
+  let sillyCount = 0;
+  let sillyMarksLost = 0;
+  let timeSinkCount = 0;
+  let timeSinkMarksLost = 0;
+  let timeSinkWastedSec = 0;
+  let changedMindCount = 0;
+  let changedMindMarksLost = 0;
+  let conceptGapCount = 0;
 
   for (const q of questions) {
     const qid = String(q._id);
@@ -907,24 +947,100 @@ const submitStudentPYQAttempt = async (studentId, pyqId, payload = {}) => {
     const qNeg = Number(q.negativeMarks) >= 0 ? Number(q.negativeMarks) : 0;
     maxMarks += qMarks;
 
+    const tRaw = rawTelemetry[qid] && typeof rawTelemetry[qid] === "object" ? rawTelemetry[qid] : {};
+    const qTimeSpent = Math.max(0, Math.round(Number(tRaw.timeSpent) || 0));
+    const qConf = String(tRaw.confidence || "SURE").toUpperCase() === "GUESS" ? "GUESS" : "SURE";
+    const qInit = tRaw.initialAnswer ? String(tRaw.initialAnswer).trim().toUpperCase() : "";
+    const qChanges = Math.max(0, Math.round(Number(tRaw.answerChanges) || 0));
+
+    cleanTelemetry[qid] = {
+      timeSpent: qTimeSpent,
+      confidence: qConf,
+      initialAnswer: ["A", "B", "C", "D"].includes(qInit) ? qInit : "",
+      answerChanges: qChanges,
+    };
+
     const chosenRaw = submittedAnswers[qid];
     const chosen = chosenRaw ? String(chosenRaw).trim().toUpperCase() : "";
 
     if (!["A", "B", "C", "D"].includes(chosen)) {
       skipped += 1;
+      if (qTimeSpent >= 90) {
+        timeSinkCount += 1;
+        timeSinkWastedSec += qTimeSpent;
+      }
       continue;
     }
 
     cleanAnswersMap[qid] = chosen;
     const correctAns = String(q.correctAnswer || "").trim().toUpperCase();
-    if (chosen === correctAns) {
+    const isCorrect = chosen === correctAns;
+    const lossOnWrong = qMarks + qNeg;
+
+    if (qConf === "GUESS") {
+      guessTotal += 1;
+      if (isCorrect) {
+        guessCorrect += 1;
+        guessNetMarks += qMarks;
+      } else {
+        guessWrong += 1;
+        guessNetMarks -= qNeg;
+      }
+    } else {
+      sureTotal += 1;
+      if (isCorrect) sureCorrect += 1;
+      else sureWrong += 1;
+    }
+
+    if (isCorrect) {
       correct += 1;
       positiveMarks += qMarks;
     } else {
       wrong += 1;
       negativeDeduction += qNeg;
+
+      let tagged = false;
+      if (qTimeSpent > 0 && qTimeSpent < 8) {
+        sillyCount += 1;
+        sillyMarksLost += lossOnWrong;
+        tagged = true;
+      }
+      if (qTimeSpent >= 90) {
+        timeSinkCount += 1;
+        timeSinkMarksLost += lossOnWrong;
+        timeSinkWastedSec += qTimeSpent;
+        tagged = true;
+      }
+      if (qInit && qInit === correctAns && chosen !== correctAns) {
+        changedMindCount += 1;
+        changedMindMarksLost += lossOnWrong;
+        tagged = true;
+      }
+      if (!tagged) {
+        conceptGapCount += 1;
+      }
     }
   }
+
+  const tukkaAnalytics = {
+    guessTotal,
+    guessCorrect,
+    guessWrong,
+    guessNetMarks: Number(guessNetMarks.toFixed(2)),
+    sureTotal,
+    sureCorrect,
+    sureWrong,
+    sillyCount,
+    sillyMarksLost: Number(sillyMarksLost.toFixed(2)),
+    timeSinkCount,
+    timeSinkMarksLost: Number(timeSinkMarksLost.toFixed(2)),
+    timeSinkWastedSec,
+    changedMindCount,
+    changedMindMarksLost: Number(changedMindMarksLost.toFixed(2)),
+    conceptGapCount,
+    warningCount,
+    autoSubmittedByCheat,
+  };
 
   const totalQuestions = questions.length;
   const attempted = correct + wrong;
@@ -957,6 +1073,10 @@ const submitStudentPYQAttempt = async (studentId, pyqId, payload = {}) => {
     existing.negativeDeduction = Number(negativeDeduction.toFixed(2));
     existing.timeTakenSeconds = timeTakenSeconds;
     existing.answers = cleanAnswersMap;
+    existing.warningCount = warningCount;
+    existing.autoSubmittedByCheat = autoSubmittedByCheat;
+    existing.questionTelemetry = cleanTelemetry;
+    existing.tukkaAnalytics = tukkaAnalytics;
     existing.attemptsCount = (existing.attemptsCount || 0) + 1;
     existing.lastAttemptedAt = now;
     saved = await existing.save();
@@ -978,6 +1098,10 @@ const submitStudentPYQAttempt = async (studentId, pyqId, payload = {}) => {
       negativeDeduction: Number(negativeDeduction.toFixed(2)),
       timeTakenSeconds,
       answers: cleanAnswersMap,
+      warningCount,
+      autoSubmittedByCheat,
+      questionTelemetry: cleanTelemetry,
+      tukkaAnalytics,
       attemptsCount: 1,
       lastAttemptedAt: now,
     });
@@ -1001,6 +1125,10 @@ const submitStudentPYQAttempt = async (studentId, pyqId, payload = {}) => {
       maxMarks: saved.maxMarks,
       negativeDeduction: saved.negativeDeduction,
       timeTakenSeconds: saved.timeTakenSeconds,
+      warningCount: saved.warningCount || 0,
+      autoSubmittedByCheat: Boolean(saved.autoSubmittedByCheat),
+      questionTelemetry: saved.questionTelemetry || {},
+      tukkaAnalytics: saved.tukkaAnalytics || null,
       attemptsCount: saved.attemptsCount,
       lastAttemptedAt: saved.lastAttemptedAt,
     },
@@ -1043,7 +1171,7 @@ const getStudentPYQReview = async (studentId, pyqId) => {
       paperName: pyq.paperName,
       subject: pyq.subject,
       chapter: pyq.chapter || "",
-      durationMinutes: Number(pyq.durationMinutes) || 0,
+      durationMinutes: normalizeDurationMinutes(pyq.durationMinutes, 60),
       description: pyq.description || "",
       questions: pyq.questions || [],
     },
@@ -1065,6 +1193,10 @@ const getStudentPYQReview = async (studentId, pyqId) => {
           maxMarks: prog.maxMarks || (pyq.questions?.length || 0),
           negativeDeduction: Number((prog.negativeDeduction || 0).toFixed(2)),
           timeTakenSeconds: prog.timeTakenSeconds || 0,
+          warningCount: prog.warningCount || 0,
+          autoSubmittedByCheat: Boolean(prog.autoSubmittedByCheat),
+          questionTelemetry: prog.questionTelemetry || {},
+          tukkaAnalytics: prog.tukkaAnalytics || null,
           attemptsCount: prog.attemptsCount || 1,
           lastAttemptedAt: prog.lastAttemptedAt || prog.updatedAt || prog.createdAt,
         }
@@ -1101,7 +1233,7 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
   const formChapter = String(body.chapter || "").trim();
   const formShift = String(body.examDateShift || "").trim();
   const formYear = body.year ? Number(body.year) : 0;
-  const formDuration = body.durationMinutes ? Number(body.durationMinutes) : 0;
+  const formDuration = body.durationMinutes ? normalizeDurationMinutes(body.durationMinutes, 60) : 0;
   const replaceExisting =
     String(body.replaceExisting || "").trim().toLowerCase() === "true";
 
@@ -1159,7 +1291,7 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
     const rowSubject = formSubject || getVal(row, "subject") || "All Subjects";
     const rowChapter = formChapter || getVal(row, "chapter");
     const rowShift = formShift || getVal(row, "examDateShift", "shift");
-    const rowDuration = formDuration || Number(getVal(row, "durationMinutes", "duration")) || 0;
+    const rowDuration = normalizeDurationMinutes(formDuration || Number(getVal(row, "durationMinutes", "duration")), 60);
     const rowPaperName =
       formPaperName ||
       getVal(row, "paperName", "testName") ||
@@ -1237,7 +1369,7 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
       existing.chapter = grp.chapter || existing.chapter;
       existing.tier = grp.tier || existing.tier || "";
       existing.examDateShift = grp.examDateShift || existing.examDateShift;
-      if (grp.durationMinutes > 0) existing.durationMinutes = grp.durationMinutes;
+      existing.durationMinutes = normalizeDurationMinutes(grp.durationMinutes, 60);
       await existing.save();
       savedPapers.push(existing.toObject());
     } else {
@@ -1250,7 +1382,7 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
         paperName: grp.paperName,
         subject: grp.subject,
         chapter: grp.chapter,
-        durationMinutes: grp.durationMinutes,
+        durationMinutes: normalizeDurationMinutes(grp.durationMinutes, 60),
         description: String(body.description || "").trim(),
         questions: grp.questions,
         createdBy,

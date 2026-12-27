@@ -70,7 +70,7 @@ function PYQ() {
     subject: "All Subjects",
     chapter: "",
     paperName: "",
-    durationMinutes: "",
+    durationMinutes: "60",
     replaceExisting: false,
     file: null,
   });
@@ -94,7 +94,8 @@ function PYQ() {
       if (bulkForm.subject) fd.append("subject", bulkForm.subject.trim());
       if (bulkForm.chapter) fd.append("chapter", bulkForm.chapter.trim());
       if (bulkForm.paperName) fd.append("paperName", bulkForm.paperName.trim());
-      if (bulkForm.durationMinutes) fd.append("durationMinutes", String(bulkForm.durationMinutes));
+      const clampedDur = Math.min(360, Math.max(1, Number(bulkForm.durationMinutes) || 60));
+      fd.append("durationMinutes", String(clampedDur));
       fd.append("replaceExisting", bulkForm.replaceExisting ? "true" : "false");
 
       const res = await adminPYQService.bulkImportPYQ(fd);
@@ -498,13 +499,13 @@ function PYQ() {
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700">
-                Duration (Minutes, Optional)
+                Duration (Minutes) *
               </label>
               <input
                 type="number"
                 placeholder="e.g. 90 (auto if blank)"
                 value={bulkForm.durationMinutes}
-                onChange={(e) => setBulkForm((p) => ({ ...p, durationMinutes: e.target.value }))}
+                onChange={(e) => { const v = e.target.value; if (v === '') { setBulkForm((p) => ({ ...p, durationMinutes: '' })); } else { const n = Math.min(360, Math.max(1, Number(v) || 1)); setBulkForm((p) => ({ ...p, durationMinutes: String(n) })); } }}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-cyan-600"
               />
             </div>
