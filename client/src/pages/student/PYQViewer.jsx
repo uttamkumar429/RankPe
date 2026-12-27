@@ -34,6 +34,30 @@ import RichQuestionContent from "../../components/common/RichQuestionContent";
 import AntiCheatWarningModal from "../../components/students/exam/AntiCheatWarningModal";
 
 const MAX_TAB_WARNINGS = 3;
+const PYQ_DRAFT_PREFIX = "rankpe:pyq-draft:";
+
+const readPyqDraft = (pyqId) => {
+  try {
+    const raw = window.localStorage.getItem(`${PYQ_DRAFT_PREFIX}${pyqId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    // Expire drafts older than 7 days
+    if (parsed.updatedAt && Date.now() - parsed.updatedAt > 7 * 24 * 60 * 60 * 1000) {
+      window.localStorage.removeItem(`${PYQ_DRAFT_PREFIX}${pyqId}`);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+const clearPyqDraft = (pyqId) => {
+  try {
+    window.localStorage.removeItem(`${PYQ_DRAFT_PREFIX}${pyqId}`);
+  } catch {}
+};
 
 const formatDuration = (sec = 0) => {
   const m = Math.floor(sec / 60);
@@ -101,13 +125,17 @@ function PYQViewer() {
     return Math.max(15, Math.round(totalDurationSeconds / qLen));
   }, [questions.length, totalDurationSeconds]);
 
-  // Auto-hide sidebar during active PYQ Mock Test
+  // Auto-hide sidebar & topbar during active PYQ Mock Test
   useEffect(() => {
     const isPracticing = mode === "practice";
-    window.dispatchEvent(
-      new CustomEvent("rankpe:focus-mode", { detail: isPracticing })
-    );
+    const dispatchFocus = () =>
+      window.dispatchEvent(
+        new CustomEvent("rankpe:focus-mode", { detail: isPracticing })
+      );
+    dispatchFocus();
+    const raf = window.requestAnimationFrame(dispatchFocus);
     return () => {
+      window.cancelAnimationFrame(raf);
       if (isPracticing) {
         window.dispatchEvent(
           new CustomEvent("rankpe:focus-mode", { detail: false })
@@ -160,12 +188,59 @@ function PYQViewer() {
           const res = await pyqService.getPYQ(id);
           if (!active) return;
           const d = res.data || {};
+          const loadedQs = d.questions || [];
+          const maxDurSec = Math.min(360, Math.max(1, Number(d.durationMinutes) || 60)) * 60;
+          const draft = readPyqDraft(id);
           setPyq(d);
-          setQuestions(d.questions || []);
-          setAnswers({});
-          setReviewMarked(new Set());
-          setCurrentIdx(0);
-          setElapsedSec(0);
+          setQuestions(loadedQs);
+
+          if (draft && Number(draft.elapsedSec || 0) < maxDurSec) {
+            const safeIdx = Math.min(
+              Math.max(0, Number(draft.currentIdx) || 0),
+              Math.max(0, loadedQs.length - 1)
+            );
+            const restoredAnswers =
+              draft.answers && typeof draft.answers === "object" ? draft.answers : {};
+            setAnswers(restoredAnswers);
+            setReviewMarked(
+              new Set(Array.isArray(draft.reviewMarked) ? draft.reviewMarked : [])
+            );
+            setConfidenceMap(
+              draft.confidenceMap && typeof draft.confidenceMap === "object"
+                ? draft.confidenceMap
+                : {}
+            );
+            setQuestionTimes(
+              draft.questionTimes && typeof draft.questionTimes === "object"
+                ? draft.questionTimes
+                : {}
+            );
+            setInitialAnswers(
+              draft.initialAnswers && typeof draft.initialAnswers === "object"
+                ? draft.initialAnswers
+                : {}
+            );
+            setAnswerChanges(
+              draft.answerChanges && typeof draft.answerChanges === "object"
+                ? draft.answerChanges
+                : {}
+            );
+            setCurrentIdx(safeIdx);
+            setElapsedSec(Math.max(0, Number(draft.elapsedSec) || 0));
+            const ansCount = Object.keys(restoredAnswers).length;
+            toast.info(
+              `Resumed from Q${safeIdx + 1}${ansCount > 0 ? ` (${ansCount} answered)` : ""}`
+            );
+          } else {
+            setAnswers({});
+            setReviewMarked(new Set());
+            setConfidenceMap({});
+            setQuestionTimes({});
+            setInitialAnswers({});
+            setAnswerChanges({});
+            setCurrentIdx(0);
+            setElapsedSec(0);
+          }
           setMode("practice");
         }
       } catch (err) {
@@ -183,6 +258,43 @@ function PYQViewer() {
 
   const isHi = language === "hindi";
 
+
+  // Auto-save in-progress PYQ attempt so leaving & returning resumes from the exact question & time
+  useEffect(() => {
+    if (mode !== "practice" || loading || questions.length === 0 || !id) return;
+    if (elapsedSec <= 0 && Object.keys(answers).length === 0 && currentIdx === 0) return;
+    try {
+      const payload = {
+        pyqId: id,
+        currentIdx,
+        answers,
+        reviewMarked: Array.from(reviewMarked),
+        confidenceMap,
+        questionTimes,
+        initialAnswers,
+        answerChanges,
+        elapsedSec,
+        answeredCount: Object.keys(answers).length,
+        totalQuestions: questions.length,
+        updatedAt: Date.now(),
+      };
+      window.localStorage.setItem(`${PYQ_DRAFT_PREFIX}${id}`, JSON.stringify(payload));
+    } catch {}
+  }, [
+    mode,
+    loading,
+    questions.length,
+    id,
+    currentIdx,
+    answers,
+    reviewMarked,
+    confidenceMap,
+    questionTimes,
+    initialAnswers,
+    answerChanges,
+    elapsedSec,
+  ]);
+
   const handleReattempt = () => {
     setAnswers({});
     setReviewMarked(new Set());
@@ -196,6 +308,7 @@ function PYQViewer() {
     setIsAutoSubmittingCheat(false);
     setShowFullscreenPrompt(true);
     window.sessionStorage.removeItem(`rankpe:pyq-warnings:${id}`);
+    clearPyqDraft(id);
     setCurrentIdx(0);
     setElapsedSec(0);
     setReviewFilter("all");
@@ -245,6 +358,7 @@ function PYQViewer() {
         setAnalytics(d.analytics || null);
         if (d.answers) setAnswers(d.answers);
         window.sessionStorage.removeItem(`rankpe:pyq-warnings:${id}`);
+    clearPyqDraft(id);
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
         }

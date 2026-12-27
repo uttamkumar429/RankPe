@@ -39,6 +39,22 @@ const formatScore = (val = 0) => {
   return Number.isInteger(num) ? String(num) : num.toFixed(2);
 };
 
+const getPyqDraft = (pyqId) => {
+  try {
+    const raw = window.localStorage.getItem(`rankpe:pyq-draft:${pyqId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    if (parsed.updatedAt && Date.now() - parsed.updatedAt > 7 * 24 * 60 * 60 * 1000) {
+      window.localStorage.removeItem(`rankpe:pyq-draft:${pyqId}`);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
 const formatShiftLabel = (raw, year) => {
   if (!raw) return "";
   let out = String(raw).trim();
@@ -414,6 +430,8 @@ function PYQPage() {
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {filteredPyqs.map((pyq) => {
             const done = Boolean(pyq.progress?.completed);
+            const draft = getPyqDraft(pyq._id);
+            const hasResume = Boolean(draft);
             const qCount = pyq.questionCount ?? pyq.questions?.length ?? 0;
             const maxMk = pyq.progress?.maxMarks || pyq.maxMarks || qCount;
             const duration = Math.max(1, Number(pyq.durationMinutes) || 60);
@@ -461,7 +479,7 @@ function PYQPage() {
                       onClick={() => navigate(`/student/pyq/${pyq._id}`)}
                       className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-amber-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-amber-700"
                     >
-                      <span>Re-attempt</span>
+                      <span>{hasResume ? `Resume Test (Q${(draft.currentIdx || 0) + 1})` : "Re-attempt"}</span>
                       <ArrowRight size={13} />
                     </button>
 
@@ -505,6 +523,11 @@ function PYQPage() {
                   <h2 className="mt-2 line-clamp-2 text-[15px] font-extrabold leading-snug text-slate-900 dark:text-slate-100">
                     {displayTitle}
                   </h2>
+                  {hasResume && (
+                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                      IN PROGRESS • {draft.answeredCount || 0}/{qCount} Answered
+                    </span>
+                  )}
                   <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
                     <span>{qCount} Qs</span>
                     <span>•</span>
@@ -521,9 +544,19 @@ function PYQPage() {
                     type="button"
                     disabled={qCount === 0}
                     onClick={() => navigate(`/student/pyq/${pyq._id}`)}
-                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#0F172A] to-[#0E7490] px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+                    className={`inline-flex w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50 ${
+                      hasResume
+                        ? "bg-gradient-to-r from-emerald-600 to-teal-600"
+                        : "bg-gradient-to-r from-[#0F172A] to-[#0E7490]"
+                    }`}
                   >
-                    <span>{qCount === 0 ? "Coming Soon" : "Start Mock Test"}</span>
+                    <span>
+                      {qCount === 0
+                        ? "Coming Soon"
+                        : hasResume
+                        ? `Resume Test (Q${(draft.currentIdx || 0) + 1})`
+                        : "Start Mock Test"}
+                    </span>
                     {qCount > 0 && <ArrowRight size={13} />}
                   </button>
                 </div>

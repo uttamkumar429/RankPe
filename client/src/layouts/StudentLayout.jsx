@@ -25,11 +25,17 @@ function StudentLayout() {
     };
   }, []);
 
-  // Close mobile drawer and reset focus mode whenever route changes
+  // Close mobile drawer on route change; keep focusMode intact on active PYQ/Chapter test routes
   useEffect(() => {
     setSidebarOpen(false);
-    setFocusMode(false);
-  }, [location.pathname]);
+    const isPyqAttempt =
+      /^\/student\/pyq\/[^/]+$/.test(location.pathname) &&
+      !location.search.includes("mode=analysis") &&
+      !location.search.includes("mode=solution");
+    if (!isPyqAttempt) {
+      setFocusMode(false);
+    }
+  }, [location.pathname, location.search]);
 
   // Keep a single consistent DOM tree so toggling focusMode NEVER unmounts <Outlet />
   const hideChrome = isActiveExamRoute || focusMode;
@@ -66,7 +72,7 @@ function StudentLayout() {
           className={
             hideChrome
               ? focusMode && !isActiveExamRoute
-                ? "mx-auto w-full max-w-5xl flex-1 px-3 py-3 sm:px-5 sm:py-5"
+                ? "mx-auto w-full max-w-7xl flex-1 px-3 py-3 sm:px-5 sm:py-4"
                 : "flex-1"
               : "flex-1 overflow-y-auto p-3 pb-8 transition-colors duration-200 sm:p-5 sm:pb-8 lg:p-6 lg:pb-8"
           }
