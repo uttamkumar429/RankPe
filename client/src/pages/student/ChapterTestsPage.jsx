@@ -7,6 +7,8 @@ import {
   BarChart3,
   BookOpenCheck,
   Bookmark,
+  Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -160,7 +162,25 @@ function ChapterTestsPage() {
     setMode("chapter-tests");
   };
 
-  const handleStartPractice = async (chapterItem, testNum = 1) => {
+  const formatAttemptDate = (dateVal) => {
+    if (!dateVal) return "";
+    const dt = new Date(dateVal);
+    if (Number.isNaN(dt.getTime())) return "";
+    return dt.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const handleStartPractice = async (
+    chapterItem,
+    testNum = 1,
+    preferredLang = null
+  ) => {
+    if (preferredLang === "english" || preferredLang === "hindi") {
+      setLanguage(preferredLang);
+    }
     try {
       setStarting(true);
       const data = await studentHubService.getChapterQuestions({
@@ -1328,191 +1348,128 @@ function ChapterTestsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {testList.map((testItem) => {
             const done = Boolean(testItem.progress?.completed);
-            const cPct =
-              testItem.progress?.correctPercent ??
-              testItem.progress?.accuracy ??
-              0;
-            const wPct = testItem.progress?.wrongPercent ?? 0;
             const netSc = testItem.progress?.netScore;
             const maxMk = testItem.progress?.maxMarks || testItem.questionCount;
+            const attemptDate = formatAttemptDate(
+              testItem.progress?.lastAttemptedAt || testItem.progress?.updatedAt
+            );
+
+            if (done) {
+              return (
+                <div
+                  key={testItem.testNumber}
+                  className="flex flex-col items-center justify-between rounded-2xl border border-amber-300/90 bg-[#FFFDF2] px-3.5 py-4 text-center shadow-2xs transition-all duration-200 hover:border-amber-400 hover:shadow-md"
+                >
+                  <div className="flex w-full flex-col items-center">
+                    <h3 className="text-base font-extrabold tracking-tight text-slate-900">
+                      Test {testItem.testNumber}
+                    </h3>
+
+                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-200/85 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
+                      <Check size={11} strokeWidth={3} />
+                      ATTEMPTED
+                    </span>
+
+                    {attemptDate && (
+                      <div className="mt-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-medium text-slate-600">
+                        <Calendar size={11} className="shrink-0 text-slate-400" />
+                        <span>{attemptDate}</span>
+                      </div>
+                    )}
+
+                    <p className="mt-0.5 text-xs font-medium text-slate-700">
+                      Marks{" "}
+                      <span className="font-extrabold text-slate-900">
+                        {formatScore(netSc)}/{formatScore(maxMk)}
+                      </span>
+                    </p>
+
+                    <p className="mt-2 text-xs font-medium text-slate-500">
+                      {testItem.questionCount} questions
+                    </p>
+                  </div>
+
+                  <div className="mt-3.5 flex w-full flex-col items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={starting || loadingReview}
+                      onClick={() =>
+                        handleStartPractice(activeChapter, testItem.testNumber)
+                      }
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-amber-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      <span>Re-attempt</span>
+                      <ArrowRight size={13} />
+                    </button>
+
+                    <div className="flex items-center justify-center gap-3.5 pt-0.5">
+                      <button
+                        type="button"
+                        disabled={starting || loadingReview}
+                        onClick={() =>
+                          handleOpenReviewMode(
+                            activeChapter,
+                            testItem,
+                            "solution"
+                          )
+                        }
+                        className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-[11px] font-bold text-emerald-700 underline decoration-emerald-400/80 underline-offset-4 transition hover:text-emerald-900 hover:decoration-emerald-700 disabled:opacity-50"
+                      >
+                        <BookOpenCheck size={12} />
+                        <span>Solutions</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={starting || loadingReview}
+                        onClick={() =>
+                          handleOpenReviewMode(
+                            activeChapter,
+                            testItem,
+                            "analysis"
+                          )
+                        }
+                        className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-[11px] font-bold text-indigo-700 underline decoration-indigo-400/80 underline-offset-4 transition hover:text-indigo-900 hover:decoration-indigo-700 disabled:opacity-50"
+                      >
+                        <BarChart3 size={12} />
+                        <span>Analysis</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
 
             return (
               <div
                 key={testItem.testNumber}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border-2 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${
-                  done
-                    ? "border-emerald-400/90 bg-gradient-to-br from-emerald-50 via-teal-50/60 to-white shadow-sm shadow-emerald-100"
-                    : "border-blue-200/80 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-xs hover:border-blue-400"
-                }`}
+                className="flex flex-col items-center justify-between rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-5 text-center transition-all duration-200 hover:border-emerald-500 hover:bg-white hover:shadow-md"
               >
-                {/* Top Color Accent Strip: Emerald for Attempted, Blue-Indigo for Unattempted */}
-                <div
-                  className={`h-1.5 w-full ${
-                    done
-                      ? "bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-400"
-                      : "bg-gradient-to-r from-blue-500 via-indigo-500 to-sky-400"
-                  }`}
-                />
+                <div className="flex w-full flex-col items-center">
+                  <h3 className="text-base font-extrabold tracking-tight text-slate-900">
+                    Test {testItem.testNumber}
+                  </h3>
 
-                <div className="flex flex-1 flex-col justify-between p-5">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold shadow-xs ${
-                            done
-                              ? "bg-emerald-600 text-white"
-                              : "bg-blue-100 text-blue-700 ring-1 ring-blue-200"
-                          }`}
-                        >
-                          {done ? (
-                            <CheckCircle2 size={18} />
-                          ) : (
-                            testItem.testNumber
-                          )}
-                        </span>
-                        <div>
-                          <h3
-                            className={`text-lg font-extrabold tracking-tight ${
-                              done ? "text-emerald-950" : "text-slate-900"
-                            }`}
-                          >
-                            Test {testItem.testNumber}
-                          </h3>
-                          <p
-                            className={`text-xs font-semibold ${
-                              done ? "text-emerald-700/80" : "text-slate-500"
-                            }`}
-                          >
-                            {testItem.questionCount} Questions • CBT Mock
-                          </p>
-                        </div>
-                      </div>
+                  <p className="mt-1.5 text-xs font-medium text-slate-500">
+                    {testItem.questionCount} questions
+                  </p>
+                </div>
 
-                      {done ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
-                          <CheckCircle2 size={12} />
-                          Attempted
-                        </span>
-                      ) : (
-                        <span className="inline-flex shrink-0 items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700">
-                          New
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-4 space-y-3">
-                    {/* Progress Level Bar with Negative Marking */}
-                    {done ? (
-                      <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3 shadow-2xs">
-                        <div className="flex items-center justify-between text-xs font-bold">
-                          <span className="text-slate-700">
-                            Score:{" "}
-                            <span className="text-emerald-700">
-                              {formatScore(netSc)}/{formatScore(maxMk)}
-                            </span>
-                          </span>
-                          <span className="text-emerald-700">
-                            {cPct}% Correct
-                          </span>
-                        </div>
-
-                        <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80">
-                          <div
-                            style={{ width: `${cPct}%` }}
-                            className="bg-emerald-500 transition-all duration-300"
-                          />
-                          <div
-                            style={{ width: `${wPct}%` }}
-                            className="bg-red-500 transition-all duration-300"
-                          />
-                        </div>
-
-                        <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-500">
-                          <span className="text-red-600">{wPct}% Wrong</span>
-                          {testItem.progress?.negativeDeduction > 0 && (
-                            <span className="text-rose-600">
-                              -{formatScore(testItem.progress.negativeDeduction)}{" "}
-                              -ve
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="rounded-xl border border-dashed border-blue-200/80 bg-white/70 px-3 py-2.5 text-xs font-medium text-slate-600">
-                        Attempt this test to unlock score, solution &amp; rank analysis.
-                      </div>
-                    )}
-
-                    {done ? (
-                      <div className="flex flex-col items-start gap-2.5 pt-0.5">
-                        <button
-                          type="button"
-                          disabled={starting || loadingReview}
-                          onClick={() =>
-                            handleStartPractice(
-                              activeChapter,
-                              testItem.testNumber
-                            )
-                          }
-                          className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
-                        >
-                          <RotateCcw size={13} />
-                          Re-Attempt
-                        </button>
-
-                        <div className="flex flex-wrap items-center gap-5 pl-0.5">
-                          <button
-                            type="button"
-                            disabled={starting || loadingReview}
-                            onClick={() =>
-                              handleOpenReviewMode(
-                                activeChapter,
-                                testItem,
-                                "solution"
-                              )
-                            }
-                            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs font-bold text-blue-700 underline decoration-blue-400 decoration-2 underline-offset-4 transition hover:text-blue-900 hover:decoration-blue-700 disabled:opacity-50"
-                          >
-                            <BookOpenCheck size={13} />
-                            Solution
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={starting || loadingReview}
-                            onClick={() =>
-                              handleOpenReviewMode(
-                                activeChapter,
-                                testItem,
-                                "analysis"
-                              )
-                            }
-                            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs font-bold text-indigo-700 underline decoration-indigo-400 decoration-2 underline-offset-4 transition hover:text-indigo-900 hover:decoration-indigo-700 disabled:opacity-50"
-                          >
-                            <BarChart3 size={13} />
-                            Analysis
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={starting}
-                        onClick={() =>
-                          handleStartPractice(activeChapter, testItem.testNumber)
-                        }
-                        className="inline-flex w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50"
-                      >
-                        <Play size={14} />
-                        Start Test {testItem.testNumber}
-                      </button>
-                    )}
-                  </div>
+                <div className="mt-4 w-full">
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={() =>
+                      handleStartPractice(activeChapter, testItem.testNumber)
+                    }
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    <span>Start Test</span>
+                    <ArrowRight size={13} />
+                  </button>
                 </div>
               </div>
             );

@@ -157,7 +157,7 @@ exports.getChapters = asyncHandler(async (req, res) => {
       maxMarks: doc.maxMarks || totQ,
       negativeDeduction: typeof doc.negativeDeduction === "number" ? Number(doc.negativeDeduction.toFixed(2)) : 0,
       attemptsCount: doc.attemptsCount || 1,
-      lastAttemptedAt: doc.lastAttemptedAt || doc.updatedAt,
+      lastAttemptedAt: doc.lastAttemptedAt || doc.updatedAt || doc.createdAt,
     });
   }
 
