@@ -3,35 +3,38 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* =====================================================================
-   RANKPE GLOBAL MIDNIGHT CYAN DESIGN SYSTEM
-   Remaps every blue-* and indigo-* token across the entire web & PWA app
-   to Midnight Navy + Ocean Teal + Electric Cyan so zero flat blue appears
-   anywhere on any page, modal, button, badge, or link.
+   RANKPE EYE-SAFE DAY & NIGHT DESIGN SYSTEM
+   - Preserves original RankPe brand logo colors (#1E1B4B -> #1D4ED8 -> #2563EB)
+   - Day Mode: Soft warm off-white canvas (#F6F7F4), charcoal text (#1E293B),
+     muted ocean teal accent (#0E7490) for calm long-session readability
+   - Night Mode: Soft dark slate canvas (#111827), elevated soft dark cards
+     (#1E293B — NO stark white cards on dark backgrounds!), soft off-white
+     text (#E2E8F0), calm muted teal/sky accents (zero neon cyan glare)
    ===================================================================== */
 @theme {
-  --color-blue-50: #ecfeff;
-  --color-blue-100: #cffafe;
-  --color-blue-200: #a5f3fc;
-  --color-blue-300: #67e8f9;
-  --color-blue-400: #22d3ee;
-  --color-blue-500: #06b6d4;
-  --color-blue-600: #0e7490;
-  --color-blue-700: #155e75;
-  --color-blue-800: #0e4b68;
-  --color-blue-900: #0b2545;
-  --color-blue-950: #0b162c;
+  --color-blue-50: #f0f9fb;
+  --color-blue-100: #d9f0f4;
+  --color-blue-200: #b2e0e8;
+  --color-blue-300: #7ec7d4;
+  --color-blue-400: #38a3b8;
+  --color-blue-500: #0e7490;
+  --color-blue-600: #0e657d;
+  --color-blue-700: #115368;
+  --color-blue-800: #134252;
+  --color-blue-900: #142d3e;
+  --color-blue-950: #0f1f2c;
 
-  --color-indigo-50: #f0fdfa;
-  --color-indigo-100: #ccfbf1;
-  --color-indigo-200: #99f6e4;
-  --color-indigo-300: #5eead4;
-  --color-indigo-400: #2dd4bf;
-  --color-indigo-500: #14b8a6;
+  --color-indigo-50: #f1f8f7;
+  --color-indigo-100: #d9eee9;
+  --color-indigo-200: #b3dcd4;
+  --color-indigo-300: #7ec1b6;
+  --color-indigo-400: #4ca599;
+  --color-indigo-500: #2b887d;
   --color-indigo-600: #0f766e;
   --color-indigo-700: #115e59;
   --color-indigo-800: #134e4a;
-  --color-indigo-900: #0f2942;
-  --color-indigo-950: #071324;
+  --color-indigo-900: #132f3a;
+  --color-indigo-950: #0d1d27;
 }
 
 /* Global mobile ergonomics & zero horizontal overflow */
@@ -42,12 +45,133 @@ body {
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  background-color: #f6f7f4;
+  color: #1e293b;
+}
+
+html.dark,
+html.dark body {
+  background-color: #111827;
+  color: #e2e8f0;
 }
 
 #root {
   width: 100%;
   max-width: 100%;
   overflow-x: clip;
+}
+
+/* Eye-Safe Night Mode automatic surface normalization
+   Prevents stark #FFFFFF cards, pills, and inputs from blinding students
+   during 60-90 minute night mock tests on dark backgrounds. */
+@layer utilities {
+  .dark .bg-white {
+    background-color: #1e293b;
+  }
+
+  .dark .bg-white\/95,
+  .dark .bg-white\/90,
+  .dark .bg-white\/85,
+  .dark .bg-white\/80 {
+    background-color: rgba(30, 41, 59, 0.92);
+  }
+
+  .dark .bg-slate-50,
+  .dark .bg-gray-50 {
+    background-color: #172030;
+  }
+
+  .dark .bg-slate-100,
+  .dark .bg-gray-100 {
+    background-color: #243044;
+  }
+
+  .dark .border-slate-100,
+  .dark .border-slate-200,
+  .dark .border-slate-200\/80,
+  .dark .border-gray-200 {
+    border-color: #334155;
+  }
+
+  .dark .border-slate-300,
+  .dark .border-gray-300 {
+    border-color: #475569;
+  }
+
+  .dark .text-slate-950,
+  .dark .text-slate-900,
+  .dark .text-gray-900 {
+    color: #e2e8f0;
+  }
+
+  .dark .text-slate-800,
+  .dark .text-slate-700,
+  .dark .text-gray-800,
+  .dark .text-gray-700 {
+    color: #cbd5e1;
+  }
+
+  .dark .text-slate-600,
+  .dark .text-slate-500,
+  .dark .text-gray-600,
+  .dark .text-gray-500 {
+    color: #94a3b8;
+  }
+
+  /* Keep colored hero/banner white text legible */
+  .dark .text-white {
+    color: #f1f5f9;
+  }
+
+  /* Soften bright difficulty/status pills on dark surfaces */
+  .dark .bg-emerald-50 {
+    background-color: rgba(16, 185, 129, 0.14);
+  }
+  .dark .text-emerald-700,
+  .dark .text-emerald-800 {
+    color: #6ee7b7;
+  }
+
+  .dark .bg-amber-50 {
+    background-color: rgba(245, 158, 11, 0.14);
+  }
+  .dark .text-amber-700,
+  .dark .text-amber-800 {
+    color: #fcd34d;
+  }
+
+  .dark .bg-rose-50,
+  .dark .bg-red-50 {
+    background-color: rgba(244, 63, 94, 0.14);
+  }
+  .dark .text-rose-700,
+  .dark .text-red-700 {
+    color: #fda4af;
+  }
+
+  .dark .bg-cyan-50,
+  .dark .bg-sky-50 {
+    background-color: rgba(56, 189, 248, 0.14);
+  }
+  .dark .text-cyan-800,
+  .dark .text-cyan-700,
+  .dark .text-sky-700 {
+    color: #7dd3fc;
+  }
+
+  /* Dark mode inputs & search bars */
+  .dark input:not([type="checkbox"]):not([type="radio"]),
+  .dark select,
+  .dark textarea {
+    background-color: #172030;
+    color: #e2e8f0;
+    border-color: #334155;
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #64748b;
+  }
 }
 
 /* Smooth horizontal scroll for wide tables on desktop/tablets */
@@ -66,10 +190,8 @@ img {
   transition: all 0.25s ease !important;
 }
 
-/* =====================================================================
-   Prevent default browser blue text-selection / tap-flash on buttons
-   (fixes blue box appearing on rapid clicks of Next, Save & Next, etc.)
-   ===================================================================== */
+/* Prevent default browser blue text-selection / tap-flash on buttons
+   (fixes blue box appearing on rapid clicks of Next, Save & Next, etc.) */
 button,
 [role="button"],
 a {
@@ -85,17 +207,17 @@ button:focus {
 
 button:focus-visible,
 [role="button"]:focus-visible {
-  outline: 2px solid #06b6d4;
+  outline: 2px solid #38bdf8;
   outline-offset: 2px;
 }
 
-/* Override default browser blue text selection highlight to Midnight Cyan */
+/* Calm ocean-teal text selection highlight */
 ::selection {
-  background-color: #a5f3fc;
-  color: #0b162c;
+  background-color: #b2e0e8;
+  color: #0f172a;
 }
 
 ::-moz-selection {
-  background-color: #a5f3fc;
-  color: #0b162c;
+  background-color: #b2e0e8;
+  color: #0f172a;
 }

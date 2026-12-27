@@ -38,8 +38,8 @@ function StudentLayout() {
     <div
       className={
         hideChrome
-          ? "min-h-screen bg-gradient-to-br from-[#F3FAFC] via-slate-50 to-cyan-50/45 transition-colors duration-200 dark:from-slate-950 dark:via-slate-950 dark:to-cyan-950/20"
-          : "flex h-screen overflow-hidden bg-gradient-to-br from-[#F3FAFC] via-slate-50 to-cyan-50/45 transition-colors duration-200 dark:from-slate-950 dark:via-slate-950 dark:to-cyan-950/20"
+          ? "min-h-screen bg-[#F6F7F4] transition-colors duration-200 dark:bg-[#111827]"
+          : "flex h-screen overflow-hidden bg-[#F6F7F4] transition-colors duration-200 dark:bg-[#111827]"
       }
     >
       {/* SIDEBAR (Drawer on mobile, Sticky on desktop) */}

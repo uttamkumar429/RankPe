@@ -60,7 +60,7 @@ function StudentTopbar({ onMenuClick }) {
   const initials = getInitials(fullName);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-cyan-500/20 bg-[#0B162C]/95 text-white shadow-[0_4px_20px_-6px_rgba(6,182,212,0.28)] backdrop-blur-md transition-colors duration-200">
+    <header className="sticky top-0 z-30 border-b border-cyan-500/20 bg-[#0F172A]/95 text-white shadow-[0_4px_20px_-6px_rgba(6,182,212,0.28)] backdrop-blur-md transition-colors duration-200">
       {/* Electric Cyan-to-Teal Top Glow Line */}
       <div className="h-[2.5px] w-full bg-gradient-to-r from-cyan-400 via-teal-400 to-sky-400" />
 
@@ -121,7 +121,7 @@ function StudentTopbar({ onMenuClick }) {
               aria-label="Open student profile"
               className="inline-flex items-center justify-center rounded-full bg-gradient-to-tr from-cyan-400 via-teal-400 to-sky-400 p-[2px] shadow-sm shadow-cyan-500/30 transition hover:scale-105 hover:shadow-md hover:shadow-cyan-400/40"
             >
-              <span className="flex items-center justify-center rounded-full bg-[#0B162C] p-[1px]">
+              <span className="flex items-center justify-center rounded-full bg-[#0F172A] p-[1px]">
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}

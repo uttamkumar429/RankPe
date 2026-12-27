@@ -53,7 +53,7 @@ function BrandLogo({
     >
       {/* Interactive RankPe emblem: upward rank arrow + gold checkmark + topper crown */}
       <span
-        className={`relative inline-flex shrink-0 items-center justify-center rounded-2xl shadow-[0_6px_18px_rgba(6,182,212,0.35)] ring-2 ring-cyan-400/35 transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-3 group-hover:shadow-[0_10px_26px_rgba(6,182,212,0.55)] group-hover:ring-amber-400/60 active:scale-95 ${s.icon}`}
+        className={`relative inline-flex shrink-0 items-center justify-center rounded-2xl shadow-[0_6px_18px_rgba(37,99,235,0.38)] ring-2 ring-blue-500/25 transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-3 group-hover:shadow-[0_10px_26px_rgba(37,99,235,0.55)] group-hover:ring-amber-400/60 active:scale-95 ${s.icon}`}
       >
         <svg
           viewBox="0 0 64 64"
@@ -71,9 +71,9 @@ function BrandLogo({
               y2="60"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0%" stopColor="#0B162C" />
-              <stop offset="52%" stopColor="#0E4B68" />
-              <stop offset="100%" stopColor="#06B6D4" />
+              <stop offset="0%" stopColor="#1E1B4B" />
+              <stop offset="52%" stopColor="#1D4ED8" />
+              <stop offset="100%" stopColor="#2563EB" />
             </linearGradient>
             <linearGradient
               id={`rpGold-${uid}`}
