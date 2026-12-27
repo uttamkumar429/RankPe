@@ -510,8 +510,8 @@ function StudentDashboard() {
       {/* 5b. Official RankPe Telegram Community Banner */}
       <TelegramJoinBanner targetExam={""} variant="dashboard" />
 
-      {/* 6. Recent Results + Performance Trend */}
-      <div className="grid gap-6 xl:grid-cols-2">
+      {/* 6. Full-Width Recent Results (Single-Line Rows) + Full-Width Performance Trend */}
+      <div className="space-y-6">
         <RecentResultTable results={recentResults} />
         <PerformanceChart data={performance} />
       </div>

@@ -66,7 +66,9 @@ function RecentResults({ results = [] }) {
                   <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     Marks:{" "}
                     <span>{result.obtainedMarks ?? 0}</span>
-                    <span className="font-semibold text-slate-500 dark:text-slate-400">/{result.totalMarks ?? 0}</span>
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">
+                      /{result.totalMarks ?? 0}
+                    </span>
                   </p>
                   <button
                     type="button"
@@ -81,27 +83,27 @@ function RecentResults({ results = [] }) {
             ))}
           </div>
 
-          {/* Desktop Table */}
+          {/* Desktop Single-Line Full-Width Table */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-full">
+            <table className="w-full table-auto">
               <thead className="bg-slate-50 dark:bg-slate-900/60">
                 <tr>
-                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
+                  <th className="whitespace-nowrap px-5 py-3.5 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Exam
                   </th>
-                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
+                  <th className="whitespace-nowrap px-4 py-3.5 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Subject
                   </th>
-                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
+                  <th className="whitespace-nowrap px-4 py-3.5 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Date
                   </th>
-                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
+                  <th className="whitespace-nowrap px-4 py-3.5 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Marks
                   </th>
-                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
+                  <th className="whitespace-nowrap px-4 py-3.5 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Score
                   </th>
-                  <th className="px-5 py-4 text-center text-sm font-extrabold text-slate-800 dark:text-slate-200">
+                  <th className="whitespace-nowrap px-5 py-3.5 text-center text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Action
                   </th>
                 </tr>
@@ -112,16 +114,22 @@ function RecentResults({ results = [] }) {
                     key={result.attemptId}
                     className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/40"
                   >
-                    <td className="px-5 py-4 text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <td
+                      title={result.examTitle || "Unknown Exam"}
+                      className="max-w-[340px] truncate whitespace-nowrap px-5 py-3.5 text-sm font-bold text-slate-900 lg:max-w-[440px] dark:text-slate-100"
+                    >
                       {result.examTitle || "Unknown Exam"}
                     </td>
-                    <td className="px-5 py-4 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                    <td
+                      title={result.subject || "Unknown Subject"}
+                      className="max-w-[180px] truncate whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-slate-700 dark:text-slate-300"
+                    >
                       {result.subject || "Unknown Subject"}
                     </td>
-                    <td className="px-5 py-4 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-slate-700 dark:text-slate-300">
                       {formatDate(result.submittedAt)}
                     </td>
-                    <td className="px-5 py-4 text-sm">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-sm">
                       <span className="font-extrabold text-slate-950 dark:text-white">
                         {result.obtainedMarks ?? 0}
                       </span>
@@ -129,18 +137,18 @@ function RecentResults({ results = [] }) {
                         /{result.totalMarks ?? 0}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-sm">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-sm">
                       <span className="font-extrabold text-slate-900 dark:text-slate-100">
                         {Number(result.percentage ?? 0).toFixed(2)}%
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td className="whitespace-nowrap px-5 py-3.5 text-center">
                       <button
                         type="button"
                         onClick={() => handleViewResult(result.attemptId)}
-                        className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#0F172A] to-[#0E7490] px-4 py-2 text-sm font-extrabold text-white shadow-xs transition hover:opacity-95"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-gradient-to-r from-[#0F172A] to-[#0E7490] px-4 py-2 text-sm font-extrabold text-white shadow-xs transition hover:opacity-95"
                       >
-                        <Eye size={16} />
+                        <Eye size={15} />
                         View
                       </button>
                     </td>
