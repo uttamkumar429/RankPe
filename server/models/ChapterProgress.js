@@ -35,6 +35,11 @@ const chapterProgressSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    attempted: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     correct: {
       type: Number,
       default: 0,
@@ -68,6 +73,10 @@ const chapterProgressSchema = new mongoose.Schema(
       min: 0,
       max: 100,
     },
+    scorePercent: {
+      type: Number,
+      default: 0,
+    },
     netScore: {
       type: Number,
       default: 0,
@@ -81,6 +90,16 @@ const chapterProgressSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+    },
+    timeTakenSeconds: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    answers: {
+      type: Map,
+      of: String,
+      default: {},
     },
     attemptsCount: {
       type: Number,

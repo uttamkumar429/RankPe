@@ -188,25 +188,69 @@ function ChapterTestsPage() {
       setReviewFilter("all");
       setReviewIdx(0);
       setMode("practice");
-    } catch {
-      toast.error("Could not load chapter test questions.");
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message ||
+        "Could not load chapter test questions. Please try again.";
+      toast.error(msg);
     } finally {
       setStarting(false);
     }
   };
 
   // Load saved Solution or Analysis directly from MongoDB for any completed Test
-  const handleOpenReviewMode = async (chapterItem, testNum, targetMode) => {
+  // Includes automatic fallback to chapter questions + saved card progress if review endpoint is unavailable
+  const handleOpenReviewMode = async (chapterItem, testOrNum, targetMode) => {
+    const testNum =
+      typeof testOrNum === "object" && testOrNum !== null
+        ? testOrNum.testNumber || 1
+        : Number(testOrNum) || 1;
+    const fallbackProgress =
+      typeof testOrNum === "object" && testOrNum !== null
+        ? testOrNum.progress || null
+        : null;
+
     try {
       setLoadingReview(true);
-      const data = await studentHubService.getChapterTestReview({
-        subject: chapterItem.subject,
-        chapter: chapterItem.chapter,
-        testNumber: testNum,
-      });
+      let data = null;
+
+      try {
+        data = await studentHubService.getChapterTestReview({
+          subject: chapterItem.subject,
+          chapter: chapterItem.chapter,
+          testNumber: testNum,
+        });
+      } catch {
+        // Fallback: load test questions + card progress so Solution/Analysis still open
+        const qData = await studentHubService.getChapterQuestions({
+          subject: chapterItem.subject,
+          chapter: chapterItem.chapter,
+          testNumber: testNum,
+        });
+        if (qData?.questions?.length) {
+          const p = fallbackProgress || {};
+          const net =
+            typeof p.netScore === "number"
+              ? p.netScore
+              : Number(p.correct || 0);
+          data = {
+            questions: qData.questions,
+            answers: {},
+            bookmarkedIds: qData.bookmarkedIds || [],
+            progress: fallbackProgress,
+            analytics: {
+              rank: 1,
+              totalParticipants: 1,
+              averageScore: Number(net.toFixed ? net.toFixed(2) : net),
+              percentile: 100,
+              leaderboard: [],
+            },
+          };
+        }
+      }
 
       if (!data || !data.questions?.length) {
-        toast.info("No saved attempt found for this test yet.");
+        toast.info("No questions found for this test yet.");
         return;
       }
 
@@ -215,15 +259,18 @@ function ChapterTestsPage() {
       setQuestions(data.questions);
       setAnswers(data.answers || {});
       setBookmarkedSet(new Set(data.bookmarkedIds || []));
-      setSavedProgress(data.progress || null);
+      setSavedProgress(data.progress || fallbackProgress || null);
       setAnalytics(data.analytics || null);
       setElapsedSec(data.progress?.timeTakenSeconds || 0);
       setReviewFilter("all");
       setReviewIdx(0);
       setMobileReviewPaletteOpen(false);
       setMode(targetMode);
-    } catch {
-      toast.error("Could not load test details right now.");
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message ||
+        "Could not load test details right now. Please try again.";
+      toast.error(msg);
     } finally {
       setLoadingReview(false);
     }
@@ -1402,7 +1449,7 @@ function ChapterTestsPage() {
                     )}
 
                     {done ? (
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="flex flex-col items-start gap-2.5 pt-0.5">
                         <button
                           type="button"
                           disabled={starting || loadingReview}
@@ -1412,43 +1459,45 @@ function ChapterTestsPage() {
                               testItem.testNumber
                             )
                           }
-                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-2 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                          className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
                         >
                           <RotateCcw size={13} />
                           Re-Attempt
                         </button>
 
-                        <button
-                          type="button"
-                          disabled={starting || loadingReview}
-                          onClick={() =>
-                            handleOpenReviewMode(
-                              activeChapter,
-                              testItem.testNumber,
-                              "solution"
-                            )
-                          }
-                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-2 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
-                        >
-                          <BookOpenCheck size={13} />
-                          Solution
-                        </button>
+                        <div className="flex flex-wrap items-center gap-5 pl-0.5">
+                          <button
+                            type="button"
+                            disabled={starting || loadingReview}
+                            onClick={() =>
+                              handleOpenReviewMode(
+                                activeChapter,
+                                testItem,
+                                "solution"
+                              )
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs font-bold text-blue-700 underline decoration-blue-400 decoration-2 underline-offset-4 transition hover:text-blue-900 hover:decoration-blue-700 disabled:opacity-50"
+                          >
+                            <BookOpenCheck size={13} />
+                            Solution
+                          </button>
 
-                        <button
-                          type="button"
-                          disabled={starting || loadingReview}
-                          onClick={() =>
-                            handleOpenReviewMode(
-                              activeChapter,
-                              testItem.testNumber,
-                              "analysis"
-                            )
-                          }
-                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-indigo-600 px-2 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
-                        >
-                          <BarChart3 size={13} />
-                          Analysis
-                        </button>
+                          <button
+                            type="button"
+                            disabled={starting || loadingReview}
+                            onClick={() =>
+                              handleOpenReviewMode(
+                                activeChapter,
+                                testItem,
+                                "analysis"
+                              )
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs font-bold text-indigo-700 underline decoration-indigo-400 decoration-2 underline-offset-4 transition hover:text-indigo-900 hover:decoration-indigo-700 disabled:opacity-50"
+                          >
+                            <BarChart3 size={13} />
+                            Analysis
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <button
@@ -1457,9 +1506,9 @@ function ChapterTestsPage() {
                         onClick={() =>
                           handleStartPractice(activeChapter, testItem.testNumber)
                         }
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50"
+                        className="inline-flex w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50"
                       >
-                        <Play size={15} />
+                        <Play size={14} />
                         Start Test {testItem.testNumber}
                       </button>
                     )}

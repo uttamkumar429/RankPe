@@ -260,6 +260,108 @@ exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
   });
 });
 
+// Compute real Rank, Percentile, Average Score, and Top Leaderboard for a specific Chapter Test
+const buildTestNumberQuery = (testNumber) => {
+  const num = Math.max(1, parseInt(testNumber, 10) || 1);
+  if (num === 1) {
+    return { $or: [{ testNumber: 1 }, { testNumber: { $exists: false } }] };
+  }
+  return { testNumber: num };
+};
+
+const computeChapterTestAnalytics = async ({
+  examFilter,
+  subject,
+  chapter,
+  testNumber,
+  studentId,
+}) => {
+  try {
+    const allDocs = await ChapterProgress.find({
+      targetExam: examFilter,
+      subject,
+      chapter,
+      ...buildTestNumberQuery(testNumber),
+    })
+      .populate("student", "fullName name")
+      .sort({ netScore: -1, accuracy: -1, timeTakenSeconds: 1, updatedAt: 1 })
+      .lean();
+
+    const totalParticipants = allDocs.length;
+    if (totalParticipants === 0) {
+      return {
+        rank: 1,
+        totalParticipants: 1,
+        averageScore: 0,
+        percentile: 100,
+        leaderboard: [],
+      };
+    }
+
+    let sumScore = 0;
+    let myRank = totalParticipants;
+    const studentIdStr = String(studentId);
+
+    const leaderboard = allDocs.map((doc, idx) => {
+      const score =
+        typeof doc.netScore === "number"
+          ? Number(doc.netScore.toFixed(2))
+          : Number(doc.correct || 0);
+      sumScore += score;
+      const rank = idx + 1;
+      const docStudentId = String(doc.student?._id || doc.student || "");
+      const isCurrentUser = docStudentId === studentIdStr;
+      if (isCurrentUser) {
+        myRank = rank;
+      }
+      const maxMk = doc.maxMarks || doc.totalQuestions || 0;
+      const perfPct =
+        typeof doc.scorePercent === "number"
+          ? doc.scorePercent
+          : maxMk > 0
+          ? Math.max(0, Math.round((score / maxMk) * 100))
+          : doc.accuracy || 0;
+
+      return {
+        rank,
+        studentId: docStudentId,
+        name: doc.student?.fullName || doc.student?.name || "Student",
+        netScore: score,
+        maxMarks: maxMk,
+        performancePercent: perfPct,
+        correctPercent: doc.correctPercent ?? doc.accuracy ?? 0,
+        timeTakenSeconds: doc.timeTakenSeconds || 0,
+        isCurrentUser,
+      };
+    });
+
+    const averageScore = Number((sumScore / totalParticipants).toFixed(2));
+    const percentile =
+      totalParticipants <= 1
+        ? 100
+        : Number(
+            (((totalParticipants - myRank + 1) / totalParticipants) * 100).toFixed(1)
+          );
+
+    return {
+      rank: myRank,
+      totalParticipants,
+      averageScore,
+      percentile,
+      leaderboard: leaderboard.slice(0, 20),
+    };
+  } catch (err) {
+    console.error("computeChapterTestAnalytics fallback:", err?.message || err);
+    return {
+      rank: 1,
+      totalParticipants: 1,
+      averageScore: 0,
+      percentile: 100,
+      leaderboard: [],
+    };
+  }
+};
+
 exports.completeChapterPractice = asyncHandler(async (req, res) => {
   const {
     subject,
@@ -272,6 +374,8 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
     netScore,
     maxMarks,
     negativeDeduction = 0,
+    timeTakenSeconds = 0,
+    answers = {},
     wrongQuestions = [],
   } = req.body || {};
 
@@ -287,11 +391,13 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
 
   const preferredExam = await getStudentPreferredExam(req.user._id);
   const targetExam = normalizeTargetExam(preferredExam) || "General";
+  const examFilter = buildTargetExamFilter(preferredExam || targetExam);
 
   const safeTotal = Math.max(0, Number(totalQuestions) || 0);
   const safeCorrect = Math.max(0, Number(correct) || 0);
   const safeWrong = Math.max(0, Number(wrong) || 0);
   const safeSkipped = Math.max(0, Number(skipped) || 0);
+  const safeAttempted = safeCorrect + safeWrong;
   const correctPercent =
     safeTotal > 0 ? Math.round((safeCorrect / safeTotal) * 100) : 0;
   const wrongPercent =
@@ -302,7 +408,22 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
     netScore !== undefined && Number.isFinite(Number(netScore))
       ? Number(Number(netScore).toFixed(2))
       : Number((safeCorrect - safeNegDeduction).toFixed(2));
-  const accuracy = correctPercent;
+  const scorePercent =
+    safeMaxMarks > 0
+      ? Number(((safeNetScore / safeMaxMarks) * 100).toFixed(1))
+      : 0;
+  const safeTime = Math.max(0, Math.round(Number(timeTakenSeconds) || 0));
+
+  // Sanitize answers map
+  const cleanAnswers = {};
+  if (answers && typeof answers === "object") {
+    for (const [k, v] of Object.entries(answers)) {
+      const opt = String(v || "").trim().toUpperCase();
+      if (k && ["A", "B", "C", "D"].includes(opt)) {
+        cleanAnswers[String(k)] = opt;
+      }
+    }
+  }
 
   const progressDoc = await ChapterProgress.findOneAndUpdate(
     {
@@ -315,15 +436,19 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
     {
       $set: {
         totalQuestions: safeTotal,
+        attempted: safeAttempted,
         correct: safeCorrect,
         wrong: safeWrong,
         skipped: safeSkipped,
-        accuracy,
+        accuracy: correctPercent,
         correctPercent,
         wrongPercent,
+        scorePercent,
         netScore: safeNetScore,
         maxMarks: safeMaxMarks,
         negativeDeduction: safeNegDeduction,
+        timeTakenSeconds: safeTime,
+        answers: cleanAnswers,
         lastAttemptedAt: new Date(),
       },
       $inc: { attemptsCount: 1 },
@@ -382,24 +507,147 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
     }
   }
 
+  const analytics = await computeChapterTestAnalytics({
+    examFilter,
+    subject: cleanSubject,
+    chapter: cleanChapter,
+    testNumber: cleanTestNumber,
+    studentId: req.user._id,
+  });
+
   return successResponse(res, 200, "Chapter progress saved successfully.", {
     progress: {
       completed: true,
       testNumber: cleanTestNumber,
       totalQuestions: progressDoc.totalQuestions,
+      attempted: progressDoc.attempted,
       correct: progressDoc.correct,
       wrong: progressDoc.wrong,
       skipped: progressDoc.skipped,
       accuracy: progressDoc.accuracy,
       correctPercent: progressDoc.correctPercent,
       wrongPercent: progressDoc.wrongPercent,
+      scorePercent: progressDoc.scorePercent,
       netScore: progressDoc.netScore,
       maxMarks: progressDoc.maxMarks,
       negativeDeduction: progressDoc.negativeDeduction,
+      timeTakenSeconds: progressDoc.timeTakenSeconds,
       attemptsCount: progressDoc.attemptsCount,
       lastAttemptedAt: progressDoc.lastAttemptedAt,
     },
+    analytics,
     mistakesSavedCount,
+  });
+});
+
+exports.getChapterTestReview = asyncHandler(async (req, res) => {
+  const { subject, chapter, testNumber = 1 } = req.query;
+  const cleanSubject = String(subject || "").trim();
+  const cleanChapter = String(chapter || "").trim();
+  const cleanTestNumber = Math.max(1, Number(testNumber) || 1);
+
+  if (!cleanSubject || !cleanChapter) {
+    throw new ApiError(400, "Subject and chapter are required.");
+  }
+
+  const preferredExam = await getStudentPreferredExam(req.user._id);
+  if (!preferredExam) {
+    throw new ApiError(400, "Please set your Exam Preference in your Profile first.");
+  }
+
+  const examFilter = buildTargetExamFilter(preferredExam);
+  const matchQuery = {
+    targetExam: examFilter,
+    subject: cleanSubject,
+    chapter: cleanChapter,
+  };
+
+  const totalCount = await Question.countDocuments(matchQuery);
+  const ranges = buildChapterTestRanges(totalCount);
+  const activeRange =
+    ranges.find((r) => r.testNumber === cleanTestNumber) || ranges[0];
+
+  const questions = activeRange
+    ? await Question.find(matchQuery)
+        .sort({ createdAt: 1, _id: 1 })
+        .skip(activeRange.skip)
+        .limit(activeRange.count)
+        .select(
+          "subject chapter difficulty question optionA optionB optionC optionD correctAnswer explanation questionHindi optionAHindi optionBHindi optionCHindi optionDHindi explanationHindi marks negativeMarks"
+        )
+        .lean()
+    : [];
+
+  const progressDoc = await ChapterProgress.findOne({
+    student: req.user._id,
+    targetExam: examFilter,
+    subject: cleanSubject,
+    chapter: cleanChapter,
+    ...buildTestNumberQuery(cleanTestNumber),
+  })
+    .sort({ updatedAt: -1 })
+    .lean();
+
+  const questionIds = questions.map((q) => q._id);
+  const bookmarks = await BookmarkedQuestion.find({
+    student: req.user._id,
+    question: { $in: questionIds },
+  })
+    .select("question")
+    .lean();
+
+  const bookmarkedIds = bookmarks.map((b) => String(b.question));
+
+  const analytics = await computeChapterTestAnalytics({
+    examFilter,
+    subject: cleanSubject,
+    chapter: cleanChapter,
+    testNumber: cleanTestNumber,
+    studentId: req.user._id,
+  });
+
+  // Convert saved answers map/object to plain object
+  const savedAnswers =
+    progressDoc?.answers && typeof progressDoc.answers === "object"
+      ? progressDoc.answers instanceof Map
+        ? Object.fromEntries(progressDoc.answers)
+        : progressDoc.answers
+      : {};
+
+  return successResponse(res, 200, "Chapter test review loaded.", {
+    subject: cleanSubject,
+    chapter: cleanChapter,
+    testNumber: cleanTestNumber,
+    questions,
+    answers: savedAnswers,
+    bookmarkedIds,
+    progress: progressDoc
+      ? {
+          completed: true,
+          testNumber: cleanTestNumber,
+          totalQuestions: progressDoc.totalQuestions,
+          attempted:
+            progressDoc.attempted ??
+            (progressDoc.correct || 0) + (progressDoc.wrong || 0),
+          correct: progressDoc.correct || 0,
+          wrong: progressDoc.wrong || 0,
+          skipped: progressDoc.skipped || 0,
+          correctPercent: progressDoc.correctPercent ?? progressDoc.accuracy ?? 0,
+          wrongPercent: progressDoc.wrongPercent ?? 0,
+          scorePercent:
+            progressDoc.scorePercent ??
+            (progressDoc.maxMarks > 0
+              ? Number(
+                  (((progressDoc.netScore || 0) / progressDoc.maxMarks) * 100).toFixed(1)
+                )
+              : 0),
+          netScore: progressDoc.netScore ?? progressDoc.correct ?? 0,
+          maxMarks: progressDoc.maxMarks || progressDoc.totalQuestions || questions.length,
+          negativeDeduction: progressDoc.negativeDeduction || 0,
+          timeTakenSeconds: progressDoc.timeTakenSeconds || 0,
+        }
+      : null,
+    analytics,
   });
 });
 

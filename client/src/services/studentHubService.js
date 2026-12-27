@@ -19,6 +19,13 @@ const studentHubService = {
     return data?.data || null;
   },
 
+  getChapterTestReview: async ({ subject, chapter, testNumber = 1 }) => {
+    const { data } = await api.get("/student/hub/chapters/review", {
+      params: { subject, chapter, testNumber },
+    });
+    return data?.data || null;
+  },
+
   // Current Affairs
   getCurrentAffairs: async ({ category = "All", search = "" } = {}) => {
     const { data } = await api.get("/student/hub/current-affairs", {
