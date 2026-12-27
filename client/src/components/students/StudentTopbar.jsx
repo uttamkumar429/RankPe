@@ -77,8 +77,8 @@ function StudentTopbar({ onMenuClick }) {
               <Menu size={19} />
             </button>
 
-            <div className="rounded-xl bg-white px-2.5 py-1 shadow-xs">
-              <BrandLogo size="sm" />
+            <div className="flex items-center">
+              <BrandLogo size="sm" theme="dark" />
             </div>
           </div>
 
@@ -110,7 +110,7 @@ function StudentTopbar({ onMenuClick }) {
 
           {/* Right: Notification Bell + Avatar-Only Profile */}
           <div className="flex items-center gap-2.5">
-            <div className="rounded-xl bg-white/95 shadow-xs">
+            <div className="rounded-xl bg-white/95 text-slate-900 shadow-xs">
               <NotificationBell />
             </div>
 
