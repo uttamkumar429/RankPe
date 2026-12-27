@@ -94,7 +94,7 @@ function PYQ() {
       if (bulkForm.durationMinutes) fd.append("durationMinutes", String(bulkForm.durationMinutes));
       fd.append("replaceExisting", bulkForm.replaceExisting ? "true" : "false");
 
-      const res = await adminPYQService.bulkImportExcel(fd);
+      const res = await adminPYQService.bulkImportPYQ(fd);
       const info = res.data?.data || res.data || {};
       toastService.success(
         `Imported ${info.importedCount || 0} PYQ questions across ${info.papersCount || 1} test(s)!`
@@ -103,7 +103,7 @@ function PYQ() {
       await loadPYQs();
     } catch (err) {
       toastService.error(
-        err.response?.data?.message || "Bulk PYQ Excel import failed."
+        err.response?.data?.message || err?.message || "Bulk PYQ Excel import failed."
       );
     } finally {
       setBulkImporting(false);
