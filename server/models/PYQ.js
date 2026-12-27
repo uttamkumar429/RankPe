@@ -42,6 +42,7 @@ const pyqSchema = new mongoose.Schema(
       index: true,
     },
     year: { type: Number, required: true, min: 1900, max: 2100, index: true },
+    tier: { type: String, default: "", trim: true, index: true },
     examDateShift: { type: String, default: "", trim: true },
     paperName: { type: String, required: true, trim: true },
     subject: { type: String, required: true, trim: true, index: true },

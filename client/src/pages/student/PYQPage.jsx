@@ -49,6 +49,7 @@ function PYQPage() {
   });
   const [activeTab, setActiveTab] = useState("full");
   const [selectedYear, setSelectedYear] = useState("ALL");
+  const [selectedTier, setSelectedTier] = useState("ALL");
   const [selectedSubject, setSelectedSubject] = useState("ALL");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -126,12 +127,39 @@ function PYQPage() {
   const handleTabChange = (tabId) => {
     setActiveTab(tabId);
     setSelectedYear("ALL");
+    setSelectedTier("ALL");
     setSelectedSubject("ALL");
   };
+
+
+  const isSscExam = useMemo(
+    () => String(data.preferredExam || "").toUpperCase().startsWith("SSC"),
+    [data.preferredExam]
+  );
+
+  const availableTiers = useMemo(() => {
+    const found = new Set(tabPyqs.map((p) => p.tier).filter(Boolean));
+    if (isSscExam) {
+      found.add("Tier 1");
+      found.add("Tier 2");
+    }
+    const order = ["Tier 1", "Tier 2", "CBT 1", "CBT 2"];
+    return [...found].sort((a, b) => {
+      const ia = order.indexOf(a);
+      const ib = order.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [tabPyqs, isSscExam]);
 
   const filteredPyqs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return tabPyqs.filter((p) => {
+      if (selectedTier !== "ALL" && String(p.tier || "") !== selectedTier) {
+        return false;
+      }
       if (selectedYear !== "ALL" && String(p.year) !== String(selectedYear)) {
         return false;
       }
@@ -142,12 +170,12 @@ function PYQPage() {
         return false;
       }
       if (q) {
-        const hay = `${p.paperName} ${p.examDateShift || ""} ${p.subject || ""} ${p.chapter || ""} ${p.year || ""}`.toLowerCase();
+        const hay = `${p.paperName} ${p.tier || ""} ${p.examDateShift || ""} ${p.subject || ""} ${p.chapter || ""} ${p.year || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [tabPyqs, selectedYear, selectedSubject, search]);
+  }, [tabPyqs, selectedTier, selectedYear, selectedSubject, search]);
 
   return (
     <div className="space-y-5">
@@ -222,6 +250,36 @@ function PYQPage() {
       {/* Search + Dynamic Year / Subject Filters */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
+          {availableTiers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setSelectedTier("ALL")}
+                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-extrabold transition ${
+                  selectedTier === "ALL"
+                    ? "bg-[#0F172A] text-white dark:bg-cyan-500 dark:text-slate-950"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                All Tiers
+              </button>
+              {availableTiers.map((tr) => (
+                <button
+                  key={tr}
+                  type="button"
+                  onClick={() => setSelectedTier(tr)}
+                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-extrabold transition ${
+                    selectedTier === tr
+                      ? "bg-[#0F172A] text-white dark:bg-cyan-500 dark:text-slate-950"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  }`}
+                >
+                  {tr}
+                </button>
+              ))}
+            </div>
+          )}
+
           {availableYears.length > 0 && (
             <>
               <button
@@ -309,12 +367,13 @@ function PYQPage() {
             const duration = pyq.durationMinutes || Math.max(10, qCount);
             const netSc = pyq.progress?.netScore;
             const attemptDate = formatAttemptDate(pyq.progress?.lastAttemptedAt);
-            const topBadge =
+            const baseBadge =
               pyq.pyqType === "chapter" && pyq.chapter
                 ? `${pyq.subject} • ${pyq.year}`
                 : pyq.examDateShift
                 ? `${pyq.year} • ${pyq.examDateShift}`
                 : `${pyq.year} • ${pyq.subject}`;
+            const topBadge = pyq.tier ? `${pyq.tier} • ${baseBadge}` : baseBadge;
 
             if (done) {
               return (

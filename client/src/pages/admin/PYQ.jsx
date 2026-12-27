@@ -41,6 +41,7 @@ const emptyQuestion = () => ({
 
 const blankForm = {
   examName: "",
+  tier: "",
   year: currentYear,
   paperName: "",
   subject: "",
@@ -63,6 +64,7 @@ function PYQ() {
   const [bulkForm, setBulkForm] = useState({
     examName: "",
     pyqType: "full",
+    tier: "",
     year: currentYear,
     examDateShift: "",
     subject: "All Subjects",
@@ -86,6 +88,7 @@ function PYQ() {
       fd.append("file", bulkForm.file);
       if (bulkForm.examName) fd.append("examName", bulkForm.examName);
       fd.append("pyqType", bulkForm.pyqType || "full");
+      if (bulkForm.tier) fd.append("tier", bulkForm.tier);
       if (bulkForm.year) fd.append("year", String(bulkForm.year));
       if (bulkForm.examDateShift) fd.append("examDateShift", bulkForm.examDateShift.trim());
       if (bulkForm.subject) fd.append("subject", bulkForm.subject.trim());
@@ -189,6 +192,7 @@ function PYQ() {
     setEditingId(item._id);
     setForm({
       examName: item.examName || "",
+      tier: item.tier || "",
       year: item.year || currentYear,
       paperName: item.paperName || "",
       subject: item.subject || "",
@@ -235,6 +239,7 @@ function PYQ() {
       setSaving(true);
       const formData = new FormData();
       formData.append("examName", form.examName.trim());
+      formData.append("tier", form.tier || "");
       formData.append("year", String(form.year));
       formData.append("paperName", form.paperName.trim());
       formData.append("subject", form.subject.trim());
@@ -408,6 +413,22 @@ function PYQ() {
                 <option value="subject">Subject-Wise PYQ</option>
                 <option value="chapter">Chapter-Wise PYQ</option>
                 <option value="repeated">Most Repeated / VVI PYQ</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Tier / Stage (SSC Tier 1 / Tier 2)
+              </label>
+              <select
+                value={bulkForm.tier}
+                onChange={(e) => setBulkForm((p) => ({ ...p, tier: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-cyan-600"
+              >
+                <option value="">All / Not Applicable</option>
+                <option value="Tier 1">Tier 1</option>
+                <option value="Tier 2">Tier 2</option>
+                <option value="CBT 1">CBT 1</option>
+                <option value="CBT 2">CBT 2</option>
               </select>
             </div>
 

@@ -21,6 +21,17 @@ const normalizePyqType = (raw) => {
   return "full";
 };
 
+const normalizeTier = (val) => {
+  const raw = String(val || "").trim();
+  if (!raw) return "";
+  const lower = raw.toLowerCase().replace(/[-_\s]+/g, "");
+  if (lower === "tier1" || lower === "t1" || lower === "tieri") return "Tier 1";
+  if (lower === "tier2" || lower === "t2" || lower === "tierii") return "Tier 2";
+  if (lower === "cbt1") return "CBT 1";
+  if (lower === "cbt2") return "CBT 2";
+  return raw;
+};
+
 // ===============================
 // QUESTIONS NORMALIZER
 // ===============================
@@ -266,6 +277,7 @@ const createPYQ = async ({
 
     const pyq = await PYQ.create({
       examName,
+      tier: normalizeTier(body.tier),
       year,
       paperName,
       subject,
@@ -394,6 +406,7 @@ const updatePYQ = async ({
     const oldPdfPublicId = pyq.pdfPublicId;
 
     pyq.examName = examName;
+    if (body.tier !== undefined) pyq.tier = normalizeTier(body.tier);
     pyq.year = year;
     pyq.paperName = paperName;
     pyq.subject = subject;
@@ -501,7 +514,7 @@ const getAdminPYQs = async ({
 
   const docs = await PYQ.find(filter)
     .select(
-      "_id examName pyqType year examDateShift paperName subject chapter durationMinutes description pdfPublicId pdfOriginalName questions createdAt"
+      "_id examName pyqType tier year examDateShift paperName subject chapter durationMinutes description pdfPublicId pdfOriginalName questions createdAt"
     )
     .sort({
       year: -1,
@@ -596,7 +609,7 @@ const getStudentPYQs = async (
 
   const pyqs = await PYQ.find(filter)
     .select(
-      "_id examName pyqType year examDateShift paperName subject chapter durationMinutes description questions createdAt"
+      "_id examName pyqType tier year examDateShift paperName subject chapter durationMinutes description questions createdAt"
     )
     .sort({
       year: -1,
@@ -625,6 +638,7 @@ const getStudentPYQs = async (
       _id: p._id,
       examName: p.examName,
       pyqType: normalizePyqType(p.pyqType),
+      tier: p.tier || "",
       year: p.year,
       examDateShift: p.examDateShift || "",
       paperName: p.paperName,
@@ -718,6 +732,7 @@ const getStudentPYQ = async (
     _id: pyq._id,
     examName: pyq.examName,
     pyqType: normalizePyqType(pyq.pyqType),
+    tier: pyq.tier || "",
     year: pyq.year,
     examDateShift: pyq.examDateShift || "",
     paperName: pyq.paperName,
@@ -1022,6 +1037,7 @@ const getStudentPYQReview = async (studentId, pyqId) => {
       _id: pyq._id,
       examName: pyq.examName,
       pyqType: normalizePyqType(pyq.pyqType),
+      tier: pyq.tier || "",
       year: pyq.year,
       examDateShift: pyq.examDateShift || "",
       paperName: pyq.paperName,
@@ -1079,6 +1095,7 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
 
   const rawExam = String(body.examName || body.targetExam || "").trim();
   const formPyqType = body.pyqType ? normalizePyqType(body.pyqType) : "";
+  const formTier = normalizeTier(body.tier);
   const formPaperName = String(body.paperName || "").trim();
   const formSubject = String(body.subject || "").trim();
   const formChapter = String(body.chapter || "").trim();
@@ -1137,6 +1154,7 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
 
     const rowExam = rawExam || getVal(row, "targetExam", "examName");
     const rowPyqType = formPyqType || normalizePyqType(getVal(row, "pyqType", "category") || "full");
+    const rowTier = formTier || normalizeTier(getVal(row, "tier", "examStage", "stage"));
     const rowYear = formYear || Number(getVal(row, "year", "examYear")) || new Date().getFullYear();
     const rowSubject = formSubject || getVal(row, "subject") || "All Subjects";
     const rowChapter = formChapter || getVal(row, "chapter");
@@ -1153,11 +1171,12 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
     const difficulty = ["easy", "medium", "hard"].includes(diffRaw) ? diffRaw : "";
     const askedInTag = getVal(row, "askedInTag", "askedIn") || (rowShift ? `${rowExam} ${rowYear} • ${rowShift}` : "");
 
-    const groupKey = `${rowExam.toLowerCase()}||${rowPyqType}||${rowYear}||${rowPaperName.toLowerCase()}`;
+    const groupKey = `${rowExam.toLowerCase()}||${rowPyqType}||${rowTier.toLowerCase()}||${rowYear}||${rowPaperName.toLowerCase()}`;
     if (!groups.has(groupKey)) {
       groups.set(groupKey, {
         examName: rowExam,
         pyqType: rowPyqType,
+        tier: rowTier,
         year: rowYear,
         examDateShift: rowShift,
         paperName: rowPaperName,
@@ -1205,6 +1224,7 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
     let existing = await PYQ.findOne({
       examName: buildTargetExamFilter(finalExamName),
       pyqType: grp.pyqType,
+      tier: grp.tier || "",
       year: grp.year,
       paperName: grp.paperName,
     });
@@ -1215,6 +1235,7 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
         : [...(existing.questions || []), ...grp.questions];
       existing.subject = grp.subject || existing.subject;
       existing.chapter = grp.chapter || existing.chapter;
+      existing.tier = grp.tier || existing.tier || "";
       existing.examDateShift = grp.examDateShift || existing.examDateShift;
       if (grp.durationMinutes > 0) existing.durationMinutes = grp.durationMinutes;
       await existing.save();
@@ -1223,6 +1244,7 @@ const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
       const created = await PYQ.create({
         examName: finalExamName,
         pyqType: grp.pyqType,
+        tier: grp.tier || "",
         year: grp.year,
         examDateShift: grp.examDateShift,
         paperName: grp.paperName,

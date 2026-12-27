@@ -227,7 +227,7 @@ function PYQViewer() {
                 {pyq.paperName} — Performance Analysis
               </h1>
               <p className="mt-1 text-xs text-cyan-100">
-                {pyq.examName} • {pyq.year} • Rank #{an.rank} of {an.totalParticipants}
+                {pyq.examName}{pyq.tier ? ` (${pyq.tier})` : ""} • {pyq.year} • Rank #{an.rank} of {an.totalParticipants}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
