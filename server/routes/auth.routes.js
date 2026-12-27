@@ -84,4 +84,19 @@ router.post(
   authController.googleAuth
 );
 
+// =====================================
+// PASSWORDLESS MOBILE + OTP LOGIN / REGISTER
+// =====================================
+router.post(
+  "/otp-auth",
+  loginLimiter,
+  otpController.otpLoginOrRegister
+);
+
+router.post(
+  "/complete-onboarding",
+  protect,
+  otpController.completeOnboarding
+);
+
 module.exports = router;

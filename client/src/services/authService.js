@@ -1,6 +1,16 @@
 import api from "./api";
 
 class AuthService {
+  async otpAuth(payload) {
+    const response = await api.post("/auth/otp-auth", payload);
+    return response.data;
+  }
+
+  async completeOnboarding(payload) {
+    const response = await api.post("/auth/complete-onboarding", payload);
+    return response.data;
+  }
+
   // =========================================
   // STUDENT / ADMIN LOGIN
   // =========================================
