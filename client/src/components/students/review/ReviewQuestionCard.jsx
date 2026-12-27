@@ -19,6 +19,7 @@ import {
 
 import ExplanationCard from "./ExplanationCard";
 import ReviewOptionList from "./ReviewOptionList";
+import RichQuestionContent from "../../common/RichQuestionContent";
 const formatTimeSpent = (totalSeconds = 0) => {
   const seconds = Math.max(
     0,
@@ -213,12 +214,15 @@ function ReviewQuestionCard() {
 
       <div className="mt-8">
 
-        <p className="whitespace-pre-wrap text-lg leading-8 text-slate-800">
-          {language === "hindi" &&
-          question.questionHindi
-            ? question.questionHindi
-            : question.question}
-        </p>
+        <div className="text-lg leading-8 text-slate-800">
+          <RichQuestionContent
+            content={
+              language === "hi" && question.questionHindi
+                ? question.questionHindi
+                : question.question
+            }
+          />
+        </div>
 
       </div>
 

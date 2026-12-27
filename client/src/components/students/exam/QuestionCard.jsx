@@ -1,4 +1,5 @@
 import OptionList from "./OptionList";
+import RichQuestionContent from "../../common/RichQuestionContent";
 
 const QuestionCard = ({
   question,
@@ -93,9 +94,9 @@ const QuestionCard = ({
 
       {/* Question */}
       <div className="mb-5 sm:mb-6">
-        <p className="whitespace-pre-wrap text-base leading-7 text-slate-800 sm:text-lg sm:leading-8">
-          {question.questionText}
-        </p>
+        <div className="text-base leading-7 text-slate-800 sm:text-lg sm:leading-8">
+          <RichQuestionContent content={question.questionText} />
+        </div>
       </div>
 
       {/* Question Image */}

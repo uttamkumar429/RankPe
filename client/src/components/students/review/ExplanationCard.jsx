@@ -1,3 +1,4 @@
+import RichQuestionContent from "../../common/RichQuestionContent";
 import PropTypes from "prop-types";
 import { Lightbulb } from "lucide-react";
 
@@ -33,9 +34,9 @@ function ExplanationCard({ explanation = "" }) {
 
       <div className="px-6 py-6">
         {hasExplanation ? (
-          <p className="whitespace-pre-line leading-8 text-slate-700">
-            {explanation.trim()}
-          </p>
+          <div className="leading-8 text-slate-700">
+            <RichQuestionContent content={explanation.trim()} />
+          </div>
         ) : (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
             <p className="text-slate-500">

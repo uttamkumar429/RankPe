@@ -30,6 +30,7 @@ import {
   XCircle,
 } from "lucide-react";
 import studentHubService from "../../services/studentHubService";
+import RichQuestionContent from "../../components/common/RichQuestionContent";
 import {
   BSEB_STREAM_OPTIONS,
   getSavedBsebStream,
@@ -1060,9 +1061,9 @@ function ChapterTestsPage() {
                   </button>
                 </div>
 
-                <p className="mt-4 whitespace-pre-line text-base font-semibold leading-relaxed text-slate-900 sm:text-lg">
-                  {reviewQText}
-                </p>
+                <div className="mt-4 text-base font-semibold leading-relaxed text-slate-900 sm:text-lg">
+                  <RichQuestionContent content={reviewQText} />
+                </div>
 
                 <div className="mt-4 space-y-2.5">
                   {reviewOptions.map((opt) => {
@@ -1089,7 +1090,7 @@ function ChapterTestsPage() {
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-bold text-slate-700 shadow-xs ring-1 ring-slate-200">
                           {opt.key}
                         </span>
-                        <span className="flex-1 pt-0.5">{opt.text}</span>
+                        <div className="min-w-0 flex-1 pt-0.5"><RichQuestionContent content={opt.text} /></div>
                         {isCorrectOpt && (
                           <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
                             <CheckCircle2 size={12} />
@@ -1111,10 +1112,14 @@ function ChapterTestsPage() {
                   <p className="font-bold text-blue-900">
                     Correct Answer: Option {activeReviewItem.correctAnswer}
                   </p>
-                  <p className="mt-1.5 whitespace-pre-line leading-relaxed text-slate-700">
-                    {reviewExp ||
-                      "Detailed solution not available for this question."}
-                  </p>
+                  <div className="mt-1.5 leading-relaxed text-slate-700">
+                    <RichQuestionContent
+                      content={
+                        reviewExp ||
+                        "Detailed solution not available for this question."
+                      }
+                    />
+                  </div>
                 </div>
 
                 <div className="mt-5 flex flex-row flex-nowrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
@@ -1652,9 +1657,9 @@ function ChapterTestsPage() {
               </div>
             </div>
 
-            <p className="mt-4 whitespace-pre-line text-base font-semibold leading-relaxed text-slate-900 sm:text-lg">
-              {questionText}
-            </p>
+            <div className="mt-4 text-base font-semibold leading-relaxed text-slate-900 sm:text-lg">
+              <RichQuestionContent content={questionText} />
+            </div>
 
             <div className="mt-5 space-y-2.5">
               {options.map((opt) => {
@@ -1679,7 +1684,7 @@ function ChapterTestsPage() {
                     >
                       {opt.key}
                     </span>
-                    <span className="flex-1 pt-0.5">{opt.text}</span>
+                    <div className="min-w-0 flex-1 pt-0.5"><RichQuestionContent content={opt.text} /></div>
                   </button>
                 );
               })}

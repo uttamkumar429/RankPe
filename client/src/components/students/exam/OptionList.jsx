@@ -1,3 +1,4 @@
+import RichQuestionContent from "../../common/RichQuestionContent";
 const OptionList = ({
   options = [],
   selectedAnswer,
@@ -96,9 +97,9 @@ const OptionList = ({
               </span>
 
               <div className="flex-1">
-                <p className="whitespace-pre-wrap text-slate-700">
-                  {option.text}
-                </p>
+                <div className="text-slate-700">
+                  <RichQuestionContent content={option.text} />
+                </div>
 
                 {/* Optional Option Image */}
 

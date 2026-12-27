@@ -1,3 +1,4 @@
+import RichQuestionContent from "../../common/RichQuestionContent";
 import PropTypes from "prop-types";
 
 import {
@@ -159,9 +160,9 @@ function ReviewOptionList({
 
                   <div className="min-w-0">
 
-                    <p className="whitespace-pre-wrap text-base font-medium text-slate-800">
-                      {option.text}
-                    </p>
+                    <div className="text-base font-medium text-slate-800">
+                      <RichQuestionContent content={option.text} />
+                    </div>
 
                   </div>
 
