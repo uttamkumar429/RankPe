@@ -182,7 +182,7 @@ function StudentExams() {
           key: data.keyId,
           amount: data.amount,
           currency: data.currency || "INR",
-          name: "RankPe",
+          name: "TestVeda",
           description: exam.title,
           order_id: data.orderId,
           handler: async (paymentResponse) => {
@@ -326,7 +326,7 @@ function StudentExams() {
               onClick={() => setCategoryFilter(tab.id)}
               className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
                 active
-                  ? "bg-blue-600 text-white shadow-sm"
+                  ? "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] text-white shadow-sm"
                   : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
               }`}
             >
@@ -363,7 +363,7 @@ function StudentExams() {
           <button
             type="button"
             onClick={() => navigate("/student/mock-tests")}
-            className="mt-6 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+            className="mt-6 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0891B2]"
           >
             Explore Full &amp; Half Length Mock Tests →
           </button>

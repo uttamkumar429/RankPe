@@ -78,7 +78,7 @@ function TestSeriesPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-10">
       {/* Hero Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-blue-700 via-indigo-600 to-violet-600 p-6 text-white shadow-sm sm:p-8">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-6 text-white shadow-lg shadow-cyan-950/20 sm:p-8">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-xs">
@@ -114,7 +114,7 @@ function TestSeriesPage() {
               />
               <button
                 type="submit"
-                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-lg bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-3 py-1.5 text-xs font-bold text-white hover:from-[#0B162C] hover:to-[#0891B2]"
               >
                 Search
               </button>
@@ -208,7 +208,7 @@ function TestSeriesPage() {
             <button
               type="button"
               onClick={() => navigate("/student/profile")}
-              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              className="rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2 text-sm font-bold text-white hover:from-[#0B162C] hover:to-[#0891B2]"
             >
               {preferredExam ? "Change Exam Preference" : "Set Exam Preference"}
             </button>
@@ -294,7 +294,7 @@ function TestSeriesPage() {
                   </div>
                   <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full rounded-full bg-blue-600 transition-all"
+                      className="h-full rounded-full bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] transition-all"
                       style={{ width: `${series.progressPercent}%` }}
                     />
                   </div>
@@ -304,7 +304,7 @@ function TestSeriesPage() {
               <button
                 type="button"
                 onClick={() => navigate(`/student/test-series/${series._id}`)}
-                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2.5 text-sm font-bold text-white hover:from-[#0B162C] hover:to-[#0891B2] transition hover:bg-blue-700"
               >
                 <span>View Test Series</span>
                 <ArrowRight size={16} />

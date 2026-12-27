@@ -330,7 +330,7 @@ function MockTestsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-10">
       {/* Hero Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 p-6 text-white shadow-sm sm:p-8">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-6 text-white shadow-lg shadow-cyan-950/20 sm:p-8">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-xs">
@@ -449,7 +449,7 @@ function MockTestsPage() {
                 onClick={() => setSelectedSubject(subj)}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   selectedSubject === subj
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] text-white shadow-xs"
                     : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                 }`}
               >
@@ -486,7 +486,7 @@ function MockTestsPage() {
           <button
             type="button"
             onClick={() => navigate("/student/profile")}
-            className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+            className="mt-4 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2 text-xs font-bold text-white hover:from-[#0B162C] hover:to-[#0891B2]"
           >
             {preferredExam ? "Change Exam Preference" : "Set Exam Preference"}
           </button>
@@ -628,7 +628,7 @@ function MockTestsPage() {
                     <button
                       type="button"
                       onClick={() => handleStartOrUnlock(exam)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2.5 text-sm font-bold text-white hover:from-[#0B162C] hover:to-[#0891B2] shadow-xs transition hover:bg-blue-700"
                     >
                       <PlayCircle size={16} />
                       <span>Start Mock Test</span>

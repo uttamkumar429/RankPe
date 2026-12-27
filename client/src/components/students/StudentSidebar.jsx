@@ -129,7 +129,7 @@ function StudentSidebar({ isOpen = false, onClose }) {
 
       <aside
         aria-label="Student Navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col border-r border-violet-100/90 bg-gradient-to-b from-white via-white to-violet-50/40 shadow-xl transition-transform duration-200 ease-out lg:static lg:h-full lg:z-auto lg:translate-x-0 lg:shadow-sm dark:border-slate-800 dark:from-slate-950 dark:via-slate-950 dark:to-indigo-950/20 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col border-r border-cyan-100/90 bg-gradient-to-b from-white via-white to-cyan-50/35 shadow-xl transition-transform duration-200 ease-out lg:static lg:h-full lg:z-auto lg:translate-x-0 lg:shadow-sm dark:border-slate-800 dark:from-slate-950 dark:via-slate-950 dark:to-indigo-950/20 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -160,8 +160,8 @@ function StudentSidebar({ isOpen = false, onClose }) {
                 className={({ isActive }) =>
                   `mb-1.5 flex items-center gap-3 rounded-xl px-4 py-3 font-medium transition-all duration-200 ${
                     isActive
-                      ? "bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 font-bold text-white shadow-md shadow-violet-500/25"
-                      : "text-slate-700 hover:bg-violet-50/80 hover:text-violet-700 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-violet-400"
+                      ? "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] font-bold text-white shadow-md shadow-cyan-900/20"
+                      : "text-slate-700 hover:bg-cyan-50/80 hover:text-cyan-800 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-cyan-300"
                   }`
                 }
               >

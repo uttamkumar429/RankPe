@@ -106,7 +106,7 @@ useEffect(() => {
 
         <button
           type="submit"
-          className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white"
+          className="rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-5 py-3 font-bold text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0891B2]"
         >
           Search
         </button>
@@ -154,7 +154,7 @@ useEffect(() => {
               <div className="mt-5 flex gap-3">
                 <Link
                   to={`/student/pyq/${pyq._id}`}
-                  className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white"
+                  className="rounded-lg bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2 font-bold text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0891B2]"
                 >
                   Read PYQ
                 </Link>

@@ -27,7 +27,9 @@ function DashboardHeader({ userName = "Student" }) {
   });
 
   return (
-    <section className="mb-6 rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 p-5 text-white shadow-lg transition-colors duration-200 sm:mb-8 sm:rounded-3xl sm:p-8">
+    <section className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-5 text-white shadow-lg shadow-cyan-950/20 transition-colors duration-200 sm:p-6">
+      <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-cyan-300/25 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-12 left-1/3 h-36 w-36 rounded-full bg-teal-400/20 blur-3xl" />
 
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
 
