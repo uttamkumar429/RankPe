@@ -472,7 +472,15 @@ function PYQViewer() {
                   </span>
                 </div>
 
-                <div className="mt-4 text-base font-semibold leading-relaxed text-slate-900">
+                {activeItem.askedInTag && (
+                  <div className="mt-3">
+                    <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-0.5 text-xs font-extrabold text-amber-900 dark:bg-amber-500/20 dark:text-amber-300">
+                      Asked in: {activeItem.askedInTag}
+                    </span>
+                  </div>
+                )}
+
+                <div className="mt-3 text-base font-semibold leading-relaxed text-slate-900">
                   <RichQuestionContent content={qText} />
                 </div>
 

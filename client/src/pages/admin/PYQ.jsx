@@ -59,6 +59,57 @@ function PYQ() {
   const [loadingList, setLoadingList] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  // Bulk Excel Import State (4-Tab PYQ Hub)
+  const [bulkForm, setBulkForm] = useState({
+    examName: "",
+    pyqType: "full",
+    year: currentYear,
+    examDateShift: "",
+    subject: "All Subjects",
+    chapter: "",
+    paperName: "",
+    durationMinutes: "",
+    replaceExisting: false,
+    file: null,
+  });
+  const [bulkImporting, setBulkImporting] = useState(false);
+
+  const handleBulkImportSubmit = async (e) => {
+    e.preventDefault();
+    if (!bulkForm.file) {
+      toastService.error("Please choose an Excel (.xlsx) file.");
+      return;
+    }
+    try {
+      setBulkImporting(true);
+      const fd = new FormData();
+      fd.append("file", bulkForm.file);
+      if (bulkForm.examName) fd.append("examName", bulkForm.examName);
+      fd.append("pyqType", bulkForm.pyqType || "full");
+      if (bulkForm.year) fd.append("year", String(bulkForm.year));
+      if (bulkForm.examDateShift) fd.append("examDateShift", bulkForm.examDateShift.trim());
+      if (bulkForm.subject) fd.append("subject", bulkForm.subject.trim());
+      if (bulkForm.chapter) fd.append("chapter", bulkForm.chapter.trim());
+      if (bulkForm.paperName) fd.append("paperName", bulkForm.paperName.trim());
+      if (bulkForm.durationMinutes) fd.append("durationMinutes", String(bulkForm.durationMinutes));
+      fd.append("replaceExisting", bulkForm.replaceExisting ? "true" : "false");
+
+      const res = await adminPYQService.bulkImportExcel(fd);
+      const info = res.data?.data || res.data || {};
+      toastService.success(
+        `Imported ${info.importedCount || 0} PYQ questions across ${info.papersCount || 1} test(s)!`
+      );
+      setBulkForm((prev) => ({ ...prev, paperName: "", examDateShift: "", file: null }));
+      await loadPYQs();
+    } catch (err) {
+      toastService.error(
+        err.response?.data?.message || "Bulk PYQ Excel import failed."
+      );
+    } finally {
+      setBulkImporting(false);
+    }
+  };
+
   const [searchQuery, setSearchQuery] = useState("");
   const [filterExam, setFilterExam] = useState("");
   const [filterYear, setFilterYear] = useState("");
@@ -304,6 +355,173 @@ function PYQ() {
             </div>
           </div>
         </div>
+
+        {/* Bulk Excel Import Card (4-Tab PYQ Hub) */}
+        <form
+          onSubmit={handleBulkImportSubmit}
+          className="space-y-4 rounded-2xl border border-cyan-200 bg-cyan-50/40 p-6 shadow-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-200/70 pb-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">
+                Bulk Import PYQ Mock Tests (Excel .xlsx)
+              </h2>
+              <p className="text-xs font-medium text-slate-600">
+                Upload Full-Length Shift-Wise, Subject-Wise, Chapter-Wise, or Most Repeated PYQ tests directly from Excel.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3 lg:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Target Exam
+              </label>
+              <select
+                value={bulkForm.examName}
+                onChange={(e) => setBulkForm((p) => ({ ...p, examName: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-cyan-600"
+              >
+                <option value="">Auto from Excel / Select...</option>
+                {EXAM_PREFERENCE_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.options.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                PYQ Category (Tab) *
+              </label>
+              <select
+                value={bulkForm.pyqType}
+                onChange={(e) => setBulkForm((p) => ({ ...p, pyqType: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-cyan-600"
+              >
+                <option value="full">Full-Length Paper (Shift-Wise)</option>
+                <option value="subject">Subject-Wise PYQ</option>
+                <option value="chapter">Chapter-Wise PYQ</option>
+                <option value="repeated">Most Repeated / VVI PYQ</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Exam Year
+              </label>
+              <input
+                type="number"
+                value={bulkForm.year}
+                onChange={(e) => setBulkForm((p) => ({ ...p, year: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-cyan-600"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Date / Shift (e.g. 14 Oct • Shift 1)
+              </label>
+              <input
+                type="text"
+                placeholder="14 Oct 2025 • Shift 1"
+                value={bulkForm.examDateShift}
+                onChange={(e) => setBulkForm((p) => ({ ...p, examDateShift: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-cyan-600"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Subject
+              </label>
+              <input
+                type="text"
+                placeholder="All Subjects / Mathematics"
+                value={bulkForm.subject}
+                onChange={(e) => setBulkForm((p) => ({ ...p, subject: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-cyan-600"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Chapter (for Chapter-Wise)
+              </label>
+              <input
+                type="text"
+                placeholder="Optional chapter name"
+                value={bulkForm.chapter}
+                onChange={(e) => setBulkForm((p) => ({ ...p, chapter: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-cyan-600"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Paper / Test Name (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="Leave blank to use Excel/filename"
+                value={bulkForm.paperName}
+                onChange={(e) => setBulkForm((p) => ({ ...p, paperName: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-cyan-600"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Duration (Minutes, Optional)
+              </label>
+              <input
+                type="number"
+                placeholder="e.g. 90 (auto if blank)"
+                value={bulkForm.durationMinutes}
+                onChange={(e) => setBulkForm((p) => ({ ...p, durationMinutes: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-cyan-600"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-4">
+              <input
+                type="file"
+                accept=".xlsx"
+                onChange={(e) =>
+                  setBulkForm((p) => ({ ...p, file: e.target.files?.[0] || null }))
+                }
+                className="text-xs font-semibold text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-[#0E7490] file:px-3.5 py-1.5 file:text-xs file:font-bold file:text-white"
+              />
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={bulkForm.replaceExisting}
+                  onChange={(e) =>
+                    setBulkForm((p) => ({ ...p, replaceExisting: e.target.checked }))
+                  }
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                Replace existing questions if same paper exists
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={bulkImporting}
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] to-[#0E7490] px-5 py-2.5 text-sm font-extrabold text-white shadow-xs transition hover:opacity-95 disabled:opacity-50"
+            >
+              <UploadCloud size={16} />
+              {bulkImporting ? "Importing..." : "Import PYQ Excel"}
+            </button>
+          </div>
+        </form>
 
         {/* Create / Edit Form */}
         <form

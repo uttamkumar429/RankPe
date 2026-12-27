@@ -1,16 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   BookOpenCheck,
   Calendar,
   Check,
   ClipboardList,
+  Clock,
+  Flame,
+  Layers,
   Search,
 } from "lucide-react";
 
 import pyqService from "../../services/pyqService";
+
+const PYQ_TABS = [
+  { id: "full", label: "Full-Length Papers", short: "Full Papers", icon: ClipboardList },
+  { id: "subject", label: "Subject-Wise PYQ", short: "Subject-Wise", icon: BookOpen },
+  { id: "chapter", label: "Chapter-Wise PYQ", short: "Chapter-Wise", icon: Layers },
+  { id: "repeated", label: "Most Repeated / VVI", short: "Most Repeated", icon: Flame },
+];
 
 const formatAttemptDate = (dateVal) => {
   if (!dateVal) return "";
@@ -36,16 +47,24 @@ function PYQPage() {
     preferenceRequired: false,
     pyqs: [],
   });
+  const [activeTab, setActiveTab] = useState("full");
+  const [selectedYear, setSelectedYear] = useState("ALL");
+  const [selectedSubject, setSelectedSubject] = useState("ALL");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = async (q = "") => {
+  const load = async () => {
     setLoading(true);
     setError("");
     try {
-      const response = await pyqService.getPYQs(q ? { search: q } : {});
-      setData(response.data || { preferredExam: "", preferenceRequired: false, pyqs: [] });
+      const response = await pyqService.getPYQs({});
+      const payload = response.data || {
+        preferredExam: "",
+        preferenceRequired: false,
+        pyqs: [],
+      };
+      setData(payload);
     } catch (err) {
       setError(err.response?.data?.message || "Unable to load PYQ mock tests.");
     } finally {
@@ -54,128 +73,280 @@ function PYQPage() {
   };
 
   useEffect(() => {
-    load("");
+    load();
   }, []);
+
+  const allPyqs = useMemo(
+    () =>
+      (data.pyqs || []).map((p) => ({
+        ...p,
+        pyqType: p.pyqType || "full",
+      })),
+    [data.pyqs]
+  );
+
+  // Tab counts
+  const tabCounts = useMemo(() => {
+    const counts = { full: 0, subject: 0, chapter: 0, repeated: 0 };
+    for (const p of allPyqs) {
+      const k = counts[p.pyqType] !== undefined ? p.pyqType : "full";
+      counts[k] += 1;
+    }
+    return counts;
+  }, [allPyqs]);
+
+  // Papers in active tab
+  const tabPyqs = useMemo(
+    () => allPyqs.filter((p) => (p.pyqType || "full") === activeTab),
+    [allPyqs, activeTab]
+  );
+
+  // Dynamic Year & Subject filters for active tab
+  const availableYears = useMemo(
+    () =>
+      Array.from(new Set(tabPyqs.map((p) => p.year).filter(Boolean))).sort(
+        (a, b) => b - a
+      ),
+    [tabPyqs]
+  );
+
+  const availableSubjects = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          tabPyqs
+            .map((p) => String(p.subject || "").trim())
+            .filter((s) => s && s.toLowerCase() !== "all subjects")
+        )
+      ).sort(),
+    [tabPyqs]
+  );
+
+  // Reset sub-filters when switching tab
+  const handleTabChange = (tabId) => {
+    setActiveTab(tabId);
+    setSelectedYear("ALL");
+    setSelectedSubject("ALL");
+  };
+
+  const filteredPyqs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tabPyqs.filter((p) => {
+      if (selectedYear !== "ALL" && String(p.year) !== String(selectedYear)) {
+        return false;
+      }
+      if (
+        selectedSubject !== "ALL" &&
+        String(p.subject || "").trim() !== selectedSubject
+      ) {
+        return false;
+      }
+      if (q) {
+        const hay = `${p.paperName} ${p.examDateShift || ""} ${p.subject || ""} ${p.chapter || ""} ${p.year || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [tabPyqs, selectedYear, selectedSubject, search]);
 
   return (
     <div className="space-y-5">
-      {/* Midnight Cyan Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-5 text-white shadow-lg shadow-cyan-950/20 sm:p-6">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-cyan-300/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-12 left-1/3 h-36 w-36 rounded-full bg-teal-400/20 blur-3xl" />
+      {/* Unified Eye-Safe Midnight Navy -> Ocean Teal Hero Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0F172A] via-[#133A5A] to-[#0E7490] p-5 text-white shadow-md sm:p-6">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-cyan-400/15 blur-3xl" />
         <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-cyan-100">
-              <ClipboardList size={13} />
-              Real Exam PYQ Mocks
+              <ClipboardList size={14} />
+              All-in-One PYQ Mock Hub
             </span>
             <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
               Previous Year Question Tests
             </h1>
-            <p className="mt-1 text-xs text-cyan-100/90 sm:text-sm">
+            <p className="mt-1 text-sm font-medium text-slate-100">
               {data.preferredExam
-                ? `Attempt ${data.preferredExam} past papers as timed CBT mock tests with rank & analysis.`
+                ? `Practice ${data.preferredExam} shift-wise full papers, subject sets, chapter-wise & most repeated PYQs in real CBT exam mode.`
                 : "Set your preferred exam in Profile to attempt PYQ mock tests."}
             </p>
           </div>
-          <div className="inline-flex w-fit items-center rounded-xl bg-white/15 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-xs">
-            {data.pyqs.length} Mock Test{data.pyqs.length === 1 ? "" : "s"}
+          <div className="inline-flex w-fit items-center rounded-xl bg-white/15 px-4 py-2 text-xs font-extrabold text-white backdrop-blur-xs sm:text-sm">
+            {allPyqs.length} Total PYQ Test{allPyqs.length === 1 ? "" : "s"}
           </div>
         </div>
       </div>
 
       {/* Preferred Exam Warning */}
       {data.preferenceRequired && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-800">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200">
           Please set your preferred exam from{" "}
-          <Link className="font-bold underline" to="/student/profile">
+          <Link className="underline" to="/student/profile">
             Profile
           </Link>{" "}
           first.
         </div>
       )}
 
-      {/* Search */}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          load(search.trim());
-        }}
-        className="flex gap-2.5"
-      >
-        <div className="relative flex-1">
+      {/* 4-Tab Bar (Full-Length | Subject-Wise | Chapter-Wise | Most Repeated) */}
+      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs sm:grid-cols-4 dark:border-slate-700 dark:bg-slate-800">
+        {PYQ_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          const count = tabCounts[tab.id] || 0;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleTabChange(tab.id)}
+              className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
+                isActive
+                  ? "bg-gradient-to-r from-[#0F172A] to-[#0E7490] text-white shadow-sm"
+                  : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              }`}
+            >
+              <Icon size={16} className="shrink-0" />
+              <span className="truncate">{tab.short}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                  isActive
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Search + Dynamic Year / Subject Filters */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          {availableYears.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setSelectedYear("ALL")}
+                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                  selectedYear === "ALL"
+                    ? "bg-[#0E7490] text-white"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                }`}
+              >
+                All Years
+              </button>
+              {availableYears.map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => setSelectedYear(String(yr))}
+                  className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                    String(selectedYear) === String(yr)
+                      ? "bg-[#0E7490] text-white"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  }`}
+                >
+                  {yr}
+                </button>
+              ))}
+            </>
+          )}
+
+          {availableSubjects.length > 0 && (
+            <select
+              value={selectedSubject}
+              onChange={(e) => setSelectedSubject(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-[#0E7490] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <option value="ALL">All Subjects</option>
+              {availableSubjects.map((sub) => (
+                <option key={sub} value={sub}>
+                  {sub}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div className="relative w-full lg:w-72">
           <Search
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-            size={17}
+            size={16}
           />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search PYQ paper, shift, or subject..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm font-medium text-slate-800 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/15"
+            placeholder="Search paper, shift, chapter..."
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm font-medium text-slate-800 outline-none transition focus:border-[#0E7490] focus:ring-2 focus:ring-cyan-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
         </div>
-        <button
-          type="submit"
-          className="cursor-pointer rounded-xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:from-[#0B162C] hover:via-[#0E5A7A] hover:to-[#06B6D4]"
-        >
-          Search
-        </button>
-      </form>
+      </div>
 
-      {/* Content */}
+      {/* Cards Grid */}
       {loading ? (
         <div className="flex h-48 items-center justify-center">
-          <div className="h-9 w-9 animate-spin rounded-full border-4 border-cyan-600 border-t-transparent" />
+          <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#0E7490] border-t-transparent" />
         </div>
       ) : error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">
           {error}
         </div>
-      ) : data.pyqs.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          No PYQ mock tests available for your preferred exam yet.
+      ) : filteredPyqs.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+            No {PYQ_TABS.find((t) => t.id === activeTab)?.label} available yet.
+          </p>
+          <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+            Switch tabs above or check back soon as new PYQ papers are added.
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {data.pyqs.map((pyq) => {
+          {filteredPyqs.map((pyq) => {
             const done = Boolean(pyq.progress?.completed);
             const qCount = pyq.questionCount ?? pyq.questions?.length ?? 0;
             const maxMk = pyq.progress?.maxMarks || pyq.maxMarks || qCount;
+            const duration = pyq.durationMinutes || Math.max(10, qCount);
             const netSc = pyq.progress?.netScore;
             const attemptDate = formatAttemptDate(pyq.progress?.lastAttemptedAt);
+            const topBadge =
+              pyq.pyqType === "chapter" && pyq.chapter
+                ? `${pyq.subject} • ${pyq.year}`
+                : pyq.examDateShift
+                ? `${pyq.year} • ${pyq.examDateShift}`
+                : `${pyq.year} • ${pyq.subject}`;
 
             if (done) {
               return (
                 <div
                   key={pyq._id}
-                  className="flex flex-col items-center justify-between rounded-2xl border border-amber-300/90 bg-[#FFFDF2] p-4 text-center shadow-2xs transition-all duration-200 hover:border-amber-400 hover:shadow-md"
+                  className="flex flex-col items-center justify-between rounded-2xl border border-amber-300/90 bg-[#FFFDF2] p-4 text-center shadow-2xs transition-all duration-200 hover:border-amber-400 hover:shadow-md dark:border-amber-600/50 dark:bg-slate-800"
                 >
                   <div className="flex w-full flex-col items-center">
-                    <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                      {pyq.year} • {pyq.subject}
+                    <span className="max-w-full truncate rounded-md bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900 dark:bg-amber-500/20 dark:text-amber-300">
+                      {topBadge}
                     </span>
-                    <h2 className="mt-2 line-clamp-2 text-[15px] font-extrabold leading-snug text-slate-900">
+                    <h2 className="mt-2 line-clamp-2 text-[15px] font-extrabold leading-snug text-slate-900 dark:text-slate-100">
                       {pyq.paperName}
                     </h2>
-                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-200/85 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
+                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-200/85 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900 dark:bg-amber-500/25 dark:text-amber-200">
                       <Check size={11} strokeWidth={3} />
                       ATTEMPTED
                     </span>
                     {attemptDate && (
-                      <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
-                        <Calendar size={11} className="shrink-0 text-slate-400" />
+                      <div className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <Calendar size={12} className="shrink-0 text-slate-400" />
                         <span>{attemptDate}</span>
                       </div>
                     )}
-                    <p className="mt-0.5 text-xs font-medium text-slate-700">
+                    <p className="mt-0.5 text-xs font-bold text-slate-700 dark:text-slate-200">
                       Marks{" "}
-                      <span className="font-extrabold text-slate-900">
+                      <span className="font-extrabold text-slate-950 dark:text-white">
                         {formatScore(netSc)}/{formatScore(maxMk)}
                       </span>
                     </p>
-                    <p className="mt-1 text-[11px] font-medium text-slate-500">
-                      {qCount} questions
+                    <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      {qCount} Qs • {duration} min
                     </p>
                   </div>
 
@@ -183,7 +354,7 @@ function PYQPage() {
                     <button
                       type="button"
                       onClick={() => navigate(`/student/pyq/${pyq._id}`)}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-amber-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-amber-700"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-amber-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-amber-700"
                     >
                       <span>Re-attempt</span>
                       <ArrowRight size={13} />
@@ -195,9 +366,9 @@ function PYQPage() {
                         onClick={() =>
                           navigate(`/student/pyq/${pyq._id}?mode=solution`)
                         }
-                        className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-[11px] font-bold text-emerald-700 underline decoration-emerald-400/80 underline-offset-4 transition hover:text-emerald-900"
+                        className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs font-extrabold text-emerald-700 underline decoration-emerald-400/80 underline-offset-4 transition hover:text-emerald-900 dark:text-emerald-300"
                       >
-                        <BookOpenCheck size={12} />
+                        <BookOpenCheck size={13} />
                         <span>Solutions</span>
                       </button>
 
@@ -206,9 +377,9 @@ function PYQPage() {
                         onClick={() =>
                           navigate(`/student/pyq/${pyq._id}?mode=analysis`)
                         }
-                        className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-[11px] font-bold text-[#0E4B68] underline decoration-cyan-500/80 underline-offset-4 transition hover:text-[#0B162C]"
+                        className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs font-extrabold text-[#0E4B68] underline decoration-cyan-500/80 underline-offset-4 transition hover:text-[#0B162C] dark:text-sky-300"
                       >
-                        <BarChart3 size={12} />
+                        <BarChart3 size={13} />
                         <span>Analysis</span>
                       </button>
                     </div>
@@ -220,17 +391,23 @@ function PYQPage() {
             return (
               <div
                 key={pyq._id}
-                className="flex flex-col items-center justify-between rounded-2xl border border-slate-200/90 bg-white p-4 text-center shadow-2xs transition-all duration-200 hover:border-cyan-500 hover:shadow-md hover:shadow-cyan-500/10"
+                className="flex flex-col items-center justify-between rounded-2xl border border-slate-200/90 bg-white p-4 text-center shadow-2xs transition-all duration-200 hover:border-[#0E7490] hover:shadow-md dark:border-slate-700 dark:bg-slate-800"
               >
                 <div className="flex w-full flex-col items-center">
-                  <span className="rounded-md bg-cyan-50 px-2 py-0.5 text-[10px] font-bold text-[#0E4B68] ring-1 ring-cyan-200/70">
-                    {pyq.year} • {pyq.subject}
+                  <span className="max-w-full truncate rounded-md bg-cyan-50 px-2.5 py-0.5 text-[11px] font-extrabold text-[#0E4B68] ring-1 ring-cyan-200/70 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30">
+                    {topBadge}
                   </span>
-                  <h2 className="mt-2 line-clamp-2 text-[15px] font-extrabold leading-snug text-slate-900">
+                  <h2 className="mt-2 line-clamp-2 text-[15px] font-extrabold leading-snug text-slate-900 dark:text-slate-100">
                     {pyq.paperName}
                   </h2>
-                  <p className="mt-1.5 text-xs font-medium text-slate-500">
-                    {qCount} questions • {formatScore(maxMk)} marks
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
+                    <span>{qCount} Qs</span>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={12} /> {duration} min
+                    </span>
+                    <span>•</span>
+                    <span>{formatScore(maxMk)} Marks</span>
                   </p>
                 </div>
 
@@ -239,7 +416,7 @@ function PYQPage() {
                     type="button"
                     disabled={qCount === 0}
                     onClick={() => navigate(`/student/pyq/${pyq._id}`)}
-                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-3 py-2 text-xs font-bold text-white shadow-xs shadow-cyan-600/20 transition hover:from-[#0B162C] hover:to-[#0891B2] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#0F172A] to-[#0E7490] px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <span>{qCount === 0 ? "Coming Soon" : "Start Mock Test"}</span>
                     {qCount > 0 && <ArrowRight size={13} />}
