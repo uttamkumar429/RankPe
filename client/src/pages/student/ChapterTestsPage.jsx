@@ -748,7 +748,7 @@ function ChapterTestsPage() {
                   setReviewIdx(0);
                   setMode("solution");
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-violet-500/25 transition hover:from-indigo-700 hover:via-violet-700 hover:to-fuchsia-700"
               >
                 <BookOpenCheck size={16} />
                 Open Solution, Question Palette &amp; Leaderboard
@@ -830,7 +830,7 @@ function ChapterTestsPage() {
       <div className="mx-auto max-w-6xl space-y-5">
         {/* Solution Top Summary Strip (Score, Negative, Wrong, Skipped, Total Performance, Rank) */}
         <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-4 text-white sm:px-6">
+          <div className="bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 px-5 py-4 text-white sm:px-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15">
@@ -1307,7 +1307,9 @@ function ChapterTestsPage() {
 
     return (
       <div className="space-y-5">
-        <div className="rounded-2xl bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 p-5 text-white shadow-sm sm:p-6">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 p-5 text-white shadow-lg shadow-violet-500/20 sm:p-6">
+          <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-amber-400/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-12 left-1/3 h-36 w-36 rounded-full bg-cyan-400/20 blur-3xl" />
           <button
             type="button"
             onClick={() => setMode("browse")}
@@ -1340,7 +1342,7 @@ function ChapterTestsPage() {
                   prev === "english" ? "hindi" : "english"
                 )
               }
-              className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-blue-700 shadow-xs transition hover:bg-blue-50 sm:text-sm"
+              className="relative z-10 inline-flex w-fit items-center gap-1.5 rounded-xl bg-white/95 px-3.5 py-2 text-xs font-bold text-violet-700 shadow-sm transition hover:bg-white sm:text-sm"
             >
               <Globe size={15} />
               {language === "hindi" ? "हिंदी Mode" : "English Mode"}
@@ -1802,7 +1804,9 @@ function ChapterTestsPage() {
   // =====================================
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 p-6 text-white shadow-sm sm:p-7">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 p-6 text-white shadow-lg shadow-violet-500/20 sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-amber-400/25 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-12 left-1/4 h-40 w-40 rounded-full bg-cyan-400/20 blur-3xl" />
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
@@ -1866,7 +1870,7 @@ function ChapterTestsPage() {
               onClick={() => setSelectedSubject(subj)}
               className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                 selectedSubject === subj
-                  ? "bg-blue-600 text-white shadow-xs"
+                  ? "bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white shadow-sm shadow-violet-500/25"
                   : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -1994,7 +1998,7 @@ function ChapterTestsPage() {
                     className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
                       item.allCompleted
                         ? "bg-emerald-600 hover:bg-emerald-700"
-                        : "bg-blue-600 hover:bg-blue-700"
+                        : "bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-700 hover:via-violet-700 hover:to-fuchsia-700"
                     }`}
                   >
                     <Layers size={15} />
