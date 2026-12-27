@@ -1915,7 +1915,7 @@ function ChapterTestsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {filteredChapters.map((item) => {
             const totalTests = item.testCount || 1;
             const doneTests = item.completedTestCount || 0;
@@ -1924,7 +1924,7 @@ function ChapterTestsPage() {
             return (
               <div
                 key={`${item.subject}-${item.chapter}`}
-                className={`flex flex-col justify-between rounded-2xl border-2 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                className={`flex flex-col justify-between rounded-xl border p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                   item.allCompleted
                     ? "border-emerald-400/90 bg-gradient-to-br from-emerald-50/80 via-teal-50/40 to-white shadow-xs"
                     : doneTests > 0
@@ -1933,58 +1933,58 @@ function ChapterTestsPage() {
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+                  <div className="flex items-start justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="max-w-full truncate rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
                         {item.subject}
                       </span>
-                      <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700">
+                      <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
                         {totalTests} {totalTests > 1 ? "Tests" : "Test"}
                       </span>
                       {item.allCompleted ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
-                          <CheckCircle2 size={12} />
-                          Completed
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                          <CheckCircle2 size={10} />
+                          Done
                         </span>
                       ) : doneTests > 0 ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200">
-                          {doneTests}/{totalTests} Done
+                        <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 ring-1 ring-amber-200">
+                          {doneTests}/{totalTests}
                         </span>
                       ) : null}
                     </div>
-                    <span className="shrink-0 text-xs font-semibold text-slate-500">
+                    <span className="shrink-0 text-[11px] font-semibold text-slate-500">
                       {item.totalQuestions} Qs
                     </span>
                   </div>
 
-                  <h3 className="mt-3 text-lg font-bold text-slate-900">
+                  <h3 className="mt-2 line-clamp-2 text-[15px] font-bold leading-snug text-slate-900">
                     {item.chapter}
                   </h3>
 
-                  <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-medium">
+                  <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-semibold">
                     {item.easyCount > 0 && (
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700">
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
                         Easy: {item.easyCount}
                       </span>
                     )}
                     {item.mediumCount > 0 && (
-                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-700">
-                        Medium: {item.mediumCount}
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">
+                        Med: {item.mediumCount}
                       </span>
                     )}
                     {item.hardCount > 0 && (
-                      <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-red-700">
+                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">
                         Hard: {item.hardCount}
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-2.5">
+                <div className="mt-3 space-y-2">
                   {doneTests > 0 && (
                     <div>
-                      <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                        <span>Chapter Progress</span>
+                      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                        <span>Progress</span>
                         <span>{completionPct}%</span>
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
@@ -2000,18 +2000,18 @@ function ChapterTestsPage() {
                     type="button"
                     disabled={starting}
                     onClick={() => handleOpenChapterTests(item)}
-                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
+                    className={`inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-white transition disabled:opacity-50 ${
                       item.allCompleted
                         ? "bg-emerald-600 hover:bg-emerald-700"
                         : "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] hover:from-[#0B162C] hover:via-[#0E5A7A] hover:to-[#06B6D4]"
                     }`}
                   >
-                    <Layers size={15} />
+                    <Layers size={13} />
                     {totalTests > 1
                       ? `View ${totalTests} Tests`
                       : item.allCompleted
                       ? "Open Test"
-                      : "Open Chapter Test"}
+                      : "Open Test"}
                   </button>
                 </div>
               </div>
