@@ -65,3 +65,37 @@ img {
 [data-sonner-toast] {
   transition: all 0.25s ease !important;
 }
+
+/* =====================================================================
+   Prevent default browser blue text-selection / tap-flash on buttons
+   (fixes blue box appearing on rapid clicks of Next, Save & Next, etc.)
+   ===================================================================== */
+button,
+[role="button"],
+a {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus {
+  outline: none;
+}
+
+button:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid #06b6d4;
+  outline-offset: 2px;
+}
+
+/* Override default browser blue text selection highlight to Midnight Cyan */
+::selection {
+  background-color: #a5f3fc;
+  color: #0b162c;
+}
+
+::-moz-selection {
+  background-color: #a5f3fc;
+  color: #0b162c;
+}
