@@ -122,12 +122,12 @@ function StudentDashboard() {
   if (loading) {
     return (
       <div className="space-y-5 animate-pulse">
-        <div className="h-20 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
         <div className="grid gap-4 sm:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800"
+              className="h-28 rounded-2xl bg-slate-200 dark:bg-slate-800"
             />
           ))}
         </div>
@@ -142,11 +142,11 @@ function StudentDashboard() {
   if (error) {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
-        <p className="font-semibold">{error}</p>
+        <p className="text-base font-bold">{error}</p>
         <button
           type="button"
           onClick={() => dispatch(fetchDashboardThunk())}
-          className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+          className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700"
         >
           Retry
         </button>
@@ -163,13 +163,13 @@ function StudentDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Dismissible Pinned Announcement Strip (Only renders if an announcement exists) */}
+      {/* 1. Dismissible Pinned Announcement Strip */}
       {latestAnnouncement && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Megaphone size={16} className="shrink-0 text-amber-600" />
-            <p className="truncate font-medium">
-              <strong className="mr-1.5">{latestAnnouncement.title}:</strong>
+            <Megaphone size={17} className="shrink-0 text-amber-600" />
+            <p className="truncate font-semibold">
+              <strong className="mr-1.5 font-extrabold">{latestAnnouncement.title}:</strong>
               {latestAnnouncement.message || latestAnnouncement.content}
             </p>
           </div>
@@ -179,151 +179,155 @@ function StudentDashboard() {
             aria-label="Dismiss announcement"
             className="shrink-0 rounded-lg p-1 text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900/40"
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </div>
       )}
 
-      {/* 2. Slim Personalized Welcome Bar */}
-      <div className="flex flex-col gap-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 px-6 py-5 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-            {getGreeting()}, {firstName} 👋
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-blue-100/95">
-            {getSmartWelcomeLine({
-              preferredExam,
-              availableExams,
-              pendingMistakes,
-              bestScore,
-            })}
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {preferredExam ? (
-              <>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-xs">
-                  <Target size={13} />
-                  {preferredExam}
-                </span>
+      {/* 2. Unified Midnight Navy -> Ocean Teal Welcome Banner (Matches Chapter Tests & Topbar) */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0F172A] via-[#133A5A] to-[#0E7490] px-5 py-6 text-white shadow-md sm:px-7 sm:py-6">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-cyan-400/15 blur-3xl" />
+
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              {getGreeting()}, {firstName} 👋
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-sm font-medium leading-relaxed text-slate-100 sm:text-[15px]">
+              {getSmartWelcomeLine({
+                preferredExam,
+                availableExams,
+                pendingMistakes,
+                bestScore,
+              })}
+            </p>
+            <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+              {preferredExam ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-xs sm:text-sm">
+                    <Target size={14} />
+                    {preferredExam}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/student/settings")}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/30 px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:bg-white/15 sm:text-sm"
+                  >
+                    <SlidersHorizontal size={13} />
+                    Change
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
                   onClick={() => navigate("/student/settings")}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/25 px-2.5 py-1 text-xs font-medium text-blue-50 transition hover:bg-white/15"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-amber-300 sm:text-sm"
                 >
-                  <SlidersHorizontal size={12} />
-                  Change
+                  <Target size={14} />
+                  Set Your Target Exam →
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate("/student/settings")}
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-slate-900 transition hover:bg-amber-300"
-              >
-                <Target size={13} />
-                Set Your Target Exam →
-              </button>
-            )}
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-semibold backdrop-blur-xs">
-            <Flame
-              size={15}
-              className={studyStreak > 0 ? "text-amber-300" : "text-blue-200"}
-            />
-            <span>
-              {studyStreak > 0
-                ? `${studyStreak}-Day Streak`
-                : "Start Streak Today"}
-            </span>
-          </div>
-          <div className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-medium text-blue-50">
-            <Calendar size={14} />
-            <span>{todayLabel}</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur-xs sm:text-sm">
+              <Flame
+                size={16}
+                className={studyStreak > 0 ? "text-amber-300" : "text-cyan-200"}
+              />
+              <span>
+                {studyStreak > 0
+                  ? `${studyStreak}-Day Streak`
+                  : "Start Streak Today"}
+              </span>
+            </div>
+            <div className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-4 py-2 text-xs font-bold text-slate-100 sm:text-sm">
+              <Calendar size={15} />
+              <span>{todayLabel}</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 3. Three Crisp KPI Cards (Zero Sidebar Duplication) */}
+      {/* 3. Three Bold, High-Legibility KPI Cards */}
       <section className="grid gap-4 sm:grid-cols-3">
         <button
           type="button"
           onClick={() => navigate("/student/exams")}
-          className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition hover:border-blue-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900"
+          className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition hover:border-blue-400 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800"
         >
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-800 sm:text-sm dark:text-slate-100">
               Scheduled Exams
             </p>
-            <p className="mt-1.5 text-3xl font-extrabold text-slate-900 dark:text-slate-100">
+            <p className="mt-1.5 text-3xl font-black text-slate-950 sm:text-4xl dark:text-white">
               {availableExams}
             </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1.5 text-xs font-bold text-slate-700 sm:text-sm dark:text-slate-300">
               Mix, Weekly, Pre-Board &amp; Daily Quiz
             </p>
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
-            <Calendar size={22} />
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-sky-300">
+            <Calendar size={24} />
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate("/student/results/history")}
-          className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition hover:border-indigo-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900"
+          className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition hover:border-indigo-400 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800"
         >
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-800 sm:text-sm dark:text-slate-100">
               Average Score
             </p>
-            <p className="mt-1.5 text-3xl font-extrabold text-slate-900 dark:text-slate-100">
+            <p className="mt-1.5 text-3xl font-black text-slate-950 sm:text-4xl dark:text-white">
               {averageScore}%
             </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1.5 text-xs font-bold text-slate-700 sm:text-sm dark:text-slate-300">
               Across {completedExams} {completedExams === 1 ? "test" : "tests"}
             </p>
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
-            <TrendingUp size={22} />
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-teal-500/20 dark:text-teal-300">
+            <TrendingUp size={24} />
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate("/student/results/history")}
-          className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition hover:border-emerald-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900"
+          className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition hover:border-emerald-400 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800"
         >
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-800 sm:text-sm dark:text-slate-100">
               Best Score
             </p>
-            <p className="mt-1.5 text-3xl font-extrabold text-slate-900 dark:text-slate-100">
+            <p className="mt-1.5 text-3xl font-black text-slate-950 sm:text-4xl dark:text-white">
               {bestScore}%
             </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1.5 text-xs font-bold text-slate-700 sm:text-sm dark:text-slate-300">
               {bestScore > 0 ? "Your personal best" : "Attempt your first test"}
             </p>
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-            <Trophy size={22} />
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <Trophy size={24} />
           </div>
         </button>
       </section>
 
-      {/* 4. Compact 2-Column Smart Action + Subject Strength Row */}
+      {/* 4. Smart Action + Subject Strength Row */}
       <section className="grid gap-5 lg:grid-cols-2">
-        {/* Left: Exam-Preference Recommended Next Step */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        {/* Left: Recommended Next Step */}
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-700 dark:bg-slate-800">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-600 dark:text-blue-400">
-                <Play size={13} />
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-blue-700 sm:text-sm dark:text-sky-300">
+                <Play size={15} />
                 Recommended Next Step
               </span>
               {preferredExam && (
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
                   {preferredExam}
                 </span>
               )}
@@ -331,35 +335,35 @@ function StudentDashboard() {
 
             {!preferredExam ? (
               <div className="mt-4">
-                <p className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <p className="text-base font-extrabold text-slate-900 sm:text-lg dark:text-slate-100">
                   Select your Target Exam to personalize your dashboard
                 </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
                   We will match tests, analytics, and practice sets to your exact syllabus.
                 </p>
                 <button
                   type="button"
                   onClick={() => navigate("/student/settings")}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700"
                 >
-                  Choose Target Exam <ArrowRight size={14} />
+                  Choose Target Exam <ArrowRight size={15} />
                 </button>
               </div>
             ) : nextRecommendedTest ? (
               <div className="mt-3.5">
-                <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-teal-500/20 dark:text-teal-300">
                   {nextRecommendedTest.isScheduled
                     ? "Live Scheduled Exam"
                     : "Unattempted Mock Test"}
                 </span>
-                <h2 className="mt-2 line-clamp-1 text-base font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="mt-2 line-clamp-1 text-base font-extrabold text-slate-900 sm:text-lg dark:text-slate-100">
                   {nextRecommendedTest.title}
                 </h2>
-                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs font-bold text-slate-600 sm:text-sm dark:text-slate-300">
                   <span>{nextRecommendedTest.subject}</span>
                   <span>•</span>
                   <span className="inline-flex items-center gap-1">
-                    <Clock size={12} /> {nextRecommendedTest.duration} min
+                    <Clock size={14} /> {nextRecommendedTest.duration} min
                   </span>
                   <span>•</span>
                   <span>{nextRecommendedTest.totalQuestions} Qs</span>
@@ -373,14 +377,14 @@ function StudentDashboard() {
                         state: { exam: nextRecommendedTest },
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700"
                   >
-                    Start Now <ArrowRight size={14} />
+                    Start Now <ArrowRight size={15} />
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate("/student/mock-tests")}
-                    className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     All Mocks
                   </button>
@@ -389,14 +393,14 @@ function StudentDashboard() {
             ) : (
               <div className="mt-4 flex items-start gap-3">
                 <CheckCircle2
-                  size={20}
+                  size={22}
                   className="mt-0.5 shrink-0 text-emerald-500"
                 />
                 <div>
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <p className="text-base font-extrabold text-slate-900 dark:text-slate-100">
                     All live tests for {preferredExam} completed!
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
                     Sharpen weak chapters using Chapter Tests or revise past mistakes.
                   </p>
                 </div>
@@ -404,19 +408,19 @@ function StudentDashboard() {
             )}
           </div>
 
-          {/* Slim 1-line pending mistakes nudge if > 0 */}
+          {/* Pending mistakes nudge */}
           {pendingMistakes > 0 && (
             <button
               type="button"
               onClick={() => navigate("/student/mistake-notebook")}
-              className="mt-4 flex items-center justify-between rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2 text-left text-xs font-semibold text-amber-900 transition hover:bg-amber-100/70 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200"
+              className="mt-4 flex items-center justify-between rounded-xl border border-amber-300/80 bg-amber-50/80 px-4 py-2.5 text-left text-xs font-extrabold text-amber-900 transition hover:bg-amber-100/80 sm:text-sm dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200"
             >
-              <span className="inline-flex items-center gap-1.5">
-                <AlertCircle size={14} className="text-amber-600" />
+              <span className="inline-flex items-center gap-2">
+                <AlertCircle size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
                 {pendingMistakes} mistake{pendingMistakes > 1 ? "s" : ""} pending
                 review
               </span>
-              <span className="text-amber-700 dark:text-amber-300">
+              <span className="shrink-0 font-extrabold text-amber-800 dark:text-amber-300">
                 Revise →
               </span>
             </button>
@@ -424,16 +428,16 @@ function StudentDashboard() {
         </div>
 
         {/* Right: Subject-Wise Strength & Weakness */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-700 dark:bg-slate-800">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-              <BookOpen size={14} className="text-indigo-600" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-slate-800 sm:text-sm dark:text-slate-100">
+              <BookOpen size={16} className="text-blue-700 dark:text-sky-300" />
               Subject Strength
             </span>
             <button
               type="button"
               onClick={() => navigate("/student/chapter-tests")}
-              className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+              className="text-xs font-extrabold text-blue-700 hover:underline sm:text-sm dark:text-sky-300"
             >
               Practice Chapters →
             </button>
@@ -441,15 +445,15 @@ function StudentDashboard() {
 
           {subjectStrength.length === 0 ? (
             <div className="flex h-36 flex-col items-center justify-center text-center">
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <p className="text-base font-bold text-slate-800 dark:text-slate-100">
                 No subject data yet
               </p>
-              <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 max-w-xs text-sm font-medium text-slate-600 dark:text-slate-300">
                 Complete a test to see which subjects are strong and which need focus.
               </p>
             </div>
           ) : (
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 space-y-3.5">
               {subjectStrength.map((item) => {
                 const isWeak = item.avgScore < 50;
                 const isStrong = item.avgScore >= 75;
@@ -459,23 +463,23 @@ function StudentDashboard() {
                     ? "bg-rose-500"
                     : "bg-amber-500";
                 const tagColor = isStrong
-                  ? "text-emerald-600 dark:text-emerald-400"
+                  ? "text-emerald-700 dark:text-emerald-300"
                   : isWeak
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-amber-600 dark:text-amber-400";
+                    ? "text-rose-700 dark:text-rose-300"
+                    : "text-amber-700 dark:text-amber-300";
 
                 return (
                   <div key={item.subject}>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800 dark:text-slate-100">
+                    <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
                         {item.subject}
-                        <span className="ml-1.5 font-normal text-slate-400">
+                        <span className="ml-1.5 font-semibold text-slate-500 dark:text-slate-400">
                           ({item.attempts})
                         </span>
                       </span>
-                      <span className={`font-bold ${tagColor}`}>
+                      <span className={`shrink-0 font-extrabold ${tagColor}`}>
                         {item.avgScore}%{" "}
-                        <span className="font-medium">
+                        <span className="font-bold">
                           {isWeak
                             ? "• Focus"
                             : isStrong
@@ -484,7 +488,7 @@ function StudentDashboard() {
                         </span>
                       </span>
                     </div>
-                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
                       <div
                         style={{
                           width: `${Math.min(100, Math.max(4, item.avgScore))}%`,
@@ -500,7 +504,7 @@ function StudentDashboard() {
         </div>
       </section>
 
-      {/* 5. Upcoming Scheduled Exams (Auto-hidden when empty!) */}
+      {/* 5. Upcoming Scheduled Exams */}
       {upcoming.length > 0 && <UpcomingExams exams={upcoming} />}
 
       {/* 5b. Official RankPe Telegram Community Banner */}

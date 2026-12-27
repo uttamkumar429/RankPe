@@ -60,21 +60,21 @@ function StudentTopbar({ onMenuClick }) {
   const initials = getInitials(fullName);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-cyan-500/20 bg-[#0F172A]/95 text-white shadow-[0_4px_20px_-6px_rgba(6,182,212,0.28)] backdrop-blur-md transition-colors duration-200">
-      {/* Electric Cyan-to-Teal Top Glow Line */}
+    <header className="sticky top-0 z-30 border-b border-cyan-500/20 bg-[#0F172A]/95 text-white shadow-[0_4px_20px_-6px_rgba(14,116,144,0.32)] backdrop-blur-md transition-colors duration-200">
+      {/* Subtle Top Accent Line */}
       <div className="h-[2.5px] w-full bg-gradient-to-r from-cyan-400 via-teal-400 to-sky-400" />
 
-      <div className="px-3 py-2 sm:px-5 lg:px-6 lg:py-2">
-        <div className="flex items-center justify-between gap-2">
-          {/* Mobile: Hamburger + Crisp White Pill BrandLogo */}
+      <div className="px-3 py-2.5 sm:px-5 lg:px-6 lg:py-2.5">
+        <div className="flex items-center justify-between gap-3 lg:gap-5">
+          {/* Mobile: Hamburger + BrandLogo */}
           <div className="flex items-center gap-2.5 lg:hidden">
             <button
               type="button"
               onClick={onMenuClick}
               aria-label="Open navigation menu"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/25 bg-white/10 text-cyan-100 transition hover:border-cyan-400/50 hover:bg-white/15 hover:text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/25 bg-white/10 text-cyan-100 transition hover:border-cyan-400/50 hover:bg-white/15 hover:text-white"
             >
-              <Menu size={19} />
+              <Menu size={21} />
             </button>
 
             <div className="flex items-center">
@@ -82,10 +82,10 @@ function StudentTopbar({ onMenuClick }) {
             </div>
           </div>
 
-          {/* Desktop: Bold Quick Nav Links in front of Profile */}
+          {/* Desktop: Full-Width Symmetrical Quick Nav Bar */}
           <nav
             aria-label="Primary Top Navigation"
-            className="hidden items-center gap-1 rounded-2xl border border-cyan-400/15 bg-white/5 p-1 lg:flex"
+            className="hidden flex-1 items-center gap-1.5 rounded-2xl border border-cyan-400/20 bg-white/5 p-1.5 lg:flex"
           >
             {TOPBAR_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -94,23 +94,23 @@ function StudentTopbar({ onMenuClick }) {
                   key={item.path}
                   to={item.path}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-1.5 text-[13px] font-extrabold tracking-tight transition-all duration-200 ${
+                    `flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-[15px] font-extrabold tracking-tight transition-all duration-200 ${
                       isActive
-                        ? "bg-gradient-to-r from-cyan-400 to-teal-400 text-[#0B162C] shadow-sm shadow-cyan-400/30"
-                        : "text-slate-200 hover:bg-white/10 hover:text-cyan-300"
+                        ? "bg-gradient-to-r from-[#0E7490] to-[#0891B2] text-white shadow-sm shadow-cyan-500/25 ring-1 ring-cyan-300/40"
+                        : "text-slate-100 hover:bg-white/10 hover:text-cyan-200"
                     }`
                   }
                 >
-                  <Icon size={15} strokeWidth={2.4} />
+                  <Icon size={18} strokeWidth={2.4} />
                   <span>{item.name}</span>
                 </NavLink>
               );
             })}
           </nav>
 
-          {/* Right: Notification Bell + Avatar-Only Profile */}
-          <div className="flex items-center gap-2.5">
-            <div className="rounded-xl bg-white/95 text-slate-900 shadow-xs">
+          {/* Right: Notification Bell + Avatar Profile */}
+          <div className="flex shrink-0 items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 text-slate-900 shadow-xs">
               <NotificationBell />
             </div>
 
@@ -126,10 +126,10 @@ function StudentTopbar({ onMenuClick }) {
                   <img
                     src={avatarUrl}
                     alt={fullName}
-                    className="h-8 w-8 rounded-full object-cover"
+                    className="h-9 w-9 rounded-full object-cover"
                   />
                 ) : (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-teal-500 text-xs font-extrabold text-[#0B162C]">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-teal-500 text-xs font-extrabold text-[#0B162C]">
                     {initials}
                   </span>
                 )}
@@ -138,10 +138,10 @@ function StudentTopbar({ onMenuClick }) {
           </div>
         </div>
 
-        {/* Mobile: Bold Quick Nav Strip inside Midnight Topbar */}
+        {/* Mobile: Larger, High-Legibility Quick Nav Strip */}
         <nav
           aria-label="Mobile Top Navigation"
-          className="mt-2 grid grid-cols-5 gap-1 rounded-xl border border-cyan-400/15 bg-white/5 p-1 lg:hidden"
+          className="mt-2.5 grid grid-cols-5 gap-1.5 rounded-xl border border-cyan-400/20 bg-white/5 p-1.5 lg:hidden"
         >
           {TOPBAR_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -150,15 +150,15 @@ function StudentTopbar({ onMenuClick }) {
                 key={item.path}
                 to={item.path}
                 className={({ isActive }) =>
-                  `flex items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-xs font-extrabold tracking-tight transition-all duration-200 ${
+                  `flex flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[12px] font-extrabold tracking-tight transition-all duration-200 sm:flex-row sm:gap-1.5 sm:text-sm ${
                     isActive
-                      ? "bg-gradient-to-r from-cyan-400 to-teal-400 text-[#0B162C] shadow-xs"
-                      : "text-slate-200 hover:bg-white/10 hover:text-cyan-300"
+                      ? "bg-gradient-to-r from-[#0E7490] to-[#0891B2] text-white shadow-xs ring-1 ring-cyan-300/40"
+                      : "text-slate-100 hover:bg-white/10 hover:text-cyan-200"
                   }`
                 }
               >
-                <Icon size={13} strokeWidth={2.4} className="hidden shrink-0 sm:inline-block" />
-                <span className="truncate">{item.name}</span>
+                <Icon size={16} strokeWidth={2.4} className="shrink-0" />
+                <span className="truncate leading-none">{item.name}</span>
               </NavLink>
             );
           })}

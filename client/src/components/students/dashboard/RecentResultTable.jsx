@@ -19,14 +19,14 @@ function RecentResults({ results = [] }) {
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-200 dark:border-slate-800 dark:bg-slate-900">
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-200 dark:border-slate-700 dark:bg-slate-800">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 sm:px-6 sm:py-5 dark:border-slate-800">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 sm:px-6 sm:py-5 dark:border-slate-700">
         <div>
-          <h2 className="text-lg font-bold text-slate-800 sm:text-xl dark:text-slate-100">
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
             Recent Results
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+          <p className="mt-0.5 text-sm font-semibold text-slate-600 dark:text-slate-300">
             Your latest examination performance.
           </p>
         </div>
@@ -35,45 +35,45 @@ function RecentResults({ results = [] }) {
       {/* Empty State */}
       {results.length === 0 ? (
         <div className="px-4 py-10 text-center sm:px-6 sm:py-12">
-          <h3 className="text-base font-semibold text-slate-700 sm:text-lg dark:text-slate-200">
+          <h3 className="text-base font-bold text-slate-800 sm:text-lg dark:text-slate-100">
             No Results Yet
           </h3>
-          <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-sm font-medium text-slate-600 dark:text-slate-300">
             Your completed examination results will appear here.
           </p>
         </div>
       ) : (
         <>
-          {/* Mobile Card View — zero horizontal scroll */}
-          <div className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+          {/* Mobile Card View */}
+          <div className="divide-y divide-slate-100 md:hidden dark:divide-slate-700">
             {results.map((result) => (
               <div key={result.attemptId} className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-2.5">
                   <div className="min-w-0">
-                    <h3 className="break-words text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <h3 className="break-words text-[15px] font-extrabold leading-snug text-slate-900 dark:text-slate-100">
                       {result.examTitle || "Unknown Exam"}
                     </h3>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
                       {result.subject || "General"} • {formatDate(result.submittedAt)}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                  <span className="shrink-0 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-extrabold text-blue-700 dark:bg-sky-500/20 dark:text-sky-300">
                     {Number(result.percentage ?? 0).toFixed(1)}%
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     Marks:{" "}
                     <span>{result.obtainedMarks ?? 0}</span>
-                    <span className="text-slate-400">/{result.totalMarks ?? 0}</span>
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">/{result.totalMarks ?? 0}</span>
                   </p>
                   <button
                     type="button"
                     onClick={() => handleViewResult(result.attemptId)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#0891B2] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0E5A7A]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F172A] to-[#0E7490] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95"
                   >
-                    <Eye size={14} />
+                    <Eye size={15} />
                     View
                   </button>
                 </div>
@@ -84,24 +84,24 @@ function RecentResults({ results = [] }) {
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto md:block">
             <table className="min-w-full">
-              <thead className="bg-slate-50 dark:bg-slate-800/70">
+              <thead className="bg-slate-50 dark:bg-slate-900/60">
                 <tr>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-600 dark:text-slate-300">
+                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Exam
                   </th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-600 dark:text-slate-300">
+                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Subject
                   </th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-600 dark:text-slate-300">
+                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Date
                   </th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-600 dark:text-slate-300">
+                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Marks
                   </th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-600 dark:text-slate-300">
+                  <th className="px-5 py-4 text-left text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Score
                   </th>
-                  <th className="px-6 py-4 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
+                  <th className="px-5 py-4 text-center text-sm font-extrabold text-slate-800 dark:text-slate-200">
                     Action
                   </th>
                 </tr>
@@ -110,35 +110,35 @@ function RecentResults({ results = [] }) {
                 {results.map((result) => (
                   <tr
                     key={result.attemptId}
-                    className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/70"
+                    className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/40"
                   >
-                    <td className="px-6 py-4 font-medium text-slate-800 dark:text-slate-100">
+                    <td className="px-5 py-4 text-sm font-bold text-slate-900 dark:text-slate-100">
                       {result.examTitle || "Unknown Exam"}
                     </td>
-                    <td className="px-6 py-4 text-slate-600 dark:text-slate-300">
+                    <td className="px-5 py-4 text-sm font-semibold text-slate-700 dark:text-slate-300">
                       {result.subject || "Unknown Subject"}
                     </td>
-                    <td className="px-6 py-4 text-slate-600 dark:text-slate-300">
+                    <td className="px-5 py-4 text-sm font-semibold text-slate-700 dark:text-slate-300">
                       {formatDate(result.submittedAt)}
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    <td className="px-5 py-4 text-sm">
+                      <span className="font-extrabold text-slate-950 dark:text-white">
                         {result.obtainedMarks ?? 0}
                       </span>
-                      <span className="text-slate-500 dark:text-slate-400">
+                      <span className="font-semibold text-slate-500 dark:text-slate-400">
                         /{result.totalMarks ?? 0}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="font-semibold text-slate-800 dark:text-slate-100">
+                    <td className="px-5 py-4 text-sm">
+                      <span className="font-extrabold text-slate-900 dark:text-slate-100">
                         {Number(result.percentage ?? 0).toFixed(2)}%
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-center">
+                    <td className="px-5 py-4 text-center">
                       <button
                         type="button"
                         onClick={() => handleViewResult(result.attemptId)}
-                        className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#0E5A7A] to-[#0891B2] px-4 py-2 text-sm font-bold text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0E5A7A]"
+                        className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#0F172A] to-[#0E7490] px-4 py-2 text-sm font-extrabold text-white shadow-xs transition hover:opacity-95"
                       >
                         <Eye size={16} />
                         View
