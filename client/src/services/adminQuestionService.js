@@ -47,11 +47,14 @@ const adminQuestionService = {
     return response;
   },
 
-  bulkImportQuestions: async (file, targetExam = "") => {
+  bulkImportQuestions: async (file, targetExam = "", replaceExisting = false) => {
     const formData = new FormData();
     formData.append("file", file);
     if (targetExam) {
       formData.append("targetExam", targetExam);
+    }
+    if (replaceExisting) {
+      formData.append("replaceExisting", "true");
     }
 
     const response = await api.post("/questions/bulk/import", formData, {

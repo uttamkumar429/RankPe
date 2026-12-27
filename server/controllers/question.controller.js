@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { normalizeTargetExam } = require("../utils/examAlias");
+const { normalizeTargetExam, buildTargetExamFilter } = require("../utils/examAlias");
 const ExcelJS = require("exceljs");
 const Question = require("../models/Question");
 
@@ -448,8 +448,37 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
     });
   }
 
+  const replaceExisting =
+    String(req.body?.replaceExisting || "").trim().toLowerCase() === "true";
+
+  let deletedCount = 0;
   let importedCount = 0;
+
   if (validDocs.length > 0) {
+    if (replaceExisting) {
+      const uniqueChapters = new Map();
+      for (const doc of validDocs) {
+        const exam = String(doc.targetExam || "").trim();
+        const subj = String(doc.subject || "").trim();
+        const chap = String(doc.chapter || "").trim();
+        if (exam && subj && chap) {
+          const key = `${exam.toLowerCase()}|||${subj.toLowerCase()}|||${chap.toLowerCase()}`;
+          if (!uniqueChapters.has(key)) {
+            uniqueChapters.set(key, { targetExam: exam, subject: subj, chapter: chap });
+          }
+        }
+      }
+
+      for (const { targetExam: ex, subject: sub, chapter: ch } of uniqueChapters.values()) {
+        const delRes = await Question.deleteMany({
+          targetExam: buildTargetExamFilter(ex),
+          subject: sub,
+          chapter: ch,
+        });
+        deletedCount += delRes?.deletedCount || 0;
+      }
+    }
+
     const inserted = await Question.insertMany(validDocs, { ordered: false });
     importedCount = inserted.length;
   }
@@ -457,9 +486,12 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
   return successResponse(
     res,
     201,
-    `Imported ${importedCount} question(s).`,
+    replaceExisting && deletedCount > 0
+      ? `Replaced ${deletedCount} old question(s) and imported ${importedCount} new question(s).`
+      : `Imported ${importedCount} question(s).`,
     {
       importedCount,
+      deletedCount,
       failedCount: errors.length,
       errors,
     }

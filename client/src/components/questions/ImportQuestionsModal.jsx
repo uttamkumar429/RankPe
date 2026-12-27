@@ -17,6 +17,7 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [targetExam, setTargetExam] = useState("");
+  const [replaceExisting, setReplaceExisting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState(null);
@@ -27,6 +28,7 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
     if (uploading) return;
     setSelectedFile(null);
     setTargetExam("");
+    setReplaceExisting(false);
     setResult(null);
     onClose?.();
   };
@@ -78,14 +80,17 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
 
       const response = await adminQuestionService.bulkImportQuestions(
         selectedFile,
-        targetExam
+        targetExam,
+        replaceExisting
       );
       const data = response?.data || {};
       setResult(data);
 
       if (data.importedCount > 0) {
         toast.success(
-          `${data.importedCount} question(s) imported successfully!`
+          data.deletedCount > 0
+            ? `Replaced ${data.deletedCount} old & imported ${data.importedCount} new question(s)!`
+            : `${data.importedCount} question(s) imported successfully!`
         );
         onSuccess?.();
       } else {
@@ -197,6 +202,25 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
             </p>
           </div>
 
+          {/* Optional Replace Existing Chapter Questions */}
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 transition hover:border-amber-300">
+            <input
+              type="checkbox"
+              checked={replaceExisting}
+              onChange={(e) => setReplaceExisting(e.target.checked)}
+              disabled={uploading}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+            />
+            <div className="text-xs leading-5">
+              <p className="font-bold text-amber-950">
+                Replace existing questions in matching chapter(s)
+              </p>
+              <p className="mt-0.5 text-amber-900/80">
+                Deletes old questions in the same Exam + Subject + Chapter before importing. Tick this for <b>Part 1</b> / full chapter replacement, and leave <b>unchecked</b> when uploading <b>Part 2</b>.
+              </p>
+            </div>
+          </label>
+
           {/* Step 3: Select File */}
           <div>
             <p className="mb-2 text-sm font-semibold text-slate-800">
@@ -239,6 +263,12 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
                   <CheckCircle2 size={16} />
                   Imported: {result.importedCount ?? 0}
                 </span>
+
+                {result.deletedCount > 0 && (
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700">
+                    Replaced Old: {result.deletedCount}
+                  </span>
+                )}
 
                 <span className="inline-flex items-center gap-1.5 font-semibold text-red-600">
                   <AlertCircle size={16} />
