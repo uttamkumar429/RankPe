@@ -51,9 +51,9 @@ function BrandLogo({
     <div
       className={`group inline-flex items-center gap-3 select-none cursor-pointer ${className}`}
     >
-      {/* Interactive RankPe emblem: upward rank arrow + gold checkmark + topper crown */}
+      {/* Unified RankPe Emblem (#1): Ascending Rank Bars + Upward Arrow + Geometric R */}
       <span
-        className={`relative inline-flex shrink-0 items-center justify-center rounded-2xl shadow-[0_6px_18px_rgba(37,99,235,0.38)] ring-2 ring-blue-500/25 transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-3 group-hover:shadow-[0_10px_26px_rgba(37,99,235,0.55)] group-hover:ring-amber-400/60 active:scale-95 ${s.icon}`}
+        className={`relative inline-flex shrink-0 items-center justify-center rounded-2xl shadow-[0_6px_18px_rgba(15,23,42,0.35)] ring-1 ring-amber-400/30 transition-all duration-300 ease-out group-hover:scale-105 group-hover:-rotate-2 group-hover:shadow-[0_10px_24px_rgba(245,158,11,0.32)] group-hover:ring-amber-400/60 active:scale-95 ${s.icon}`}
       >
         <svg
           viewBox="0 0 64 64"
@@ -64,85 +64,70 @@ function BrandLogo({
         >
           <defs>
             <linearGradient
-              id={`rpBg-${uid}`}
+              id={`rpNavy-${uid}`}
               x1="4"
               y1="4"
               x2="60"
               y2="60"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0%" stopColor="#1E1B4B" />
-              <stop offset="52%" stopColor="#1D4ED8" />
-              <stop offset="100%" stopColor="#2563EB" />
+              <stop offset="0%" stopColor="#111A30" />
+              <stop offset="100%" stopColor="#0B1324" />
             </linearGradient>
             <linearGradient
               id={`rpGold-${uid}`}
-              x1="22"
+              x1="12"
               y1="10"
               x2="52"
-              y2="52"
+              y2="54"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0%" stopColor="#FEF08A" />
-              <stop offset="55%" stopColor="#FBBF24" />
-              <stop offset="100%" stopColor="#F59E0B" />
+              <stop offset="0%" stopColor="#FBBF24" />
+              <stop offset="55%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#EA930A" />
             </linearGradient>
           </defs>
 
-          {/* Rounded Emblem Base */}
-          <rect width="64" height="64" rx="16" fill={`url(#rpBg-${uid})`} />
-
-          {/* Subtle Inner Highlight Frame */}
+          {/* Rounded Squircle Base */}
+          <rect width="64" height="64" rx="15" fill={`url(#rpNavy-${uid})`} />
           <rect
-            x="2.5"
-            y="2.5"
-            width="59"
-            height="59"
-            rx="14"
-            stroke="white"
-            strokeOpacity="0.18"
-            strokeWidth="1.2"
+            x="1.5"
+            y="1.5"
+            width="61"
+            height="61"
+            rx="13.5"
+            stroke="#38BDF8"
+            strokeOpacity="0.16"
+            strokeWidth="1"
           />
 
-          {/* Topper Crown */}
+          {/* Bar 1 (Short) + Teal Shadow Edge */}
+          <rect x="15.5" y="37" width="4.4" height="14" rx="0.8" fill="#0E7490" />
+          <rect x="13" y="37" width="4.6" height="14" rx="0.8" fill={`url(#rpGold-${uid})`} />
+
+          {/* Bar 2 (Medium) + Teal Shadow Edge */}
+          <rect x="23.5" y="29" width="4.4" height="22" rx="0.8" fill="#0E7490" />
+          <rect x="21" y="29" width="4.6" height="22" rx="0.8" fill={`url(#rpGold-${uid})`} />
+
+          {/* Bar 3 (Upward Arrow Shaft & Head) */}
           <path
-            d="M34 21L36.5 14L41.5 18L44.5 11.5L47.5 18L52.5 14L50 21H34Z"
+            d="M32.5 11.5L39.5 19.8H35.6V34.2L29.4 40.4V19.8H25.5L32.5 11.5Z"
             fill={`url(#rpGold-${uid})`}
-            className="transition-transform duration-300 ease-out origin-center group-hover:-translate-y-0.5"
           />
 
-          {/* Rising Rank Arrow */}
-          <path
-            d="M13 48L24.5 34.5L32.5 40.5L46.5 26"
-            stroke="white"
-            strokeWidth="4.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M37.5 25.5H47.5V35.5"
-            stroke="white"
-            strokeWidth="4.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          {/* Diagonal Teal Accent Slash + Bottom-Center Base */}
+          <path d="M21 51L37.5 34.5L39.5 36.5L25 51H21Z" fill="#0E7490" />
+          <path d="M24.2 51L35.6 39.6V51H24.2Z" fill={`url(#rpGold-${uid})`} />
 
-          {/* Gold Checkmark Accent */}
+          {/* Geometric R Loop + Leg (with Teal Accent Depth) */}
           <path
-            d="M27.5 46L33 51.5L48.5 36"
-            stroke={`url(#rpGold-${uid})`}
-            strokeWidth="4.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            d="M36.5 23.2H43.2C48.4 23.2 51.8 26.2 51.8 31.1C51.8 35.1 49.4 37.9 45.4 38.8L52.2 51H46.1L39.8 39.6H35.6V35.2H42.6C45.3 35.2 46.9 33.6 46.9 31.1C46.9 28.6 45.3 27.2 42.6 27.2H36.5V23.2Z"
+            fill="#0E7490"
+            transform="translate(-1.5, 0.8)"
           />
-
-          {/* Animated Spark */}
-          <circle
-            cx="15"
-            cy="16"
-            r="2.6"
-            fill="#FEF08A"
-            className="animate-pulse"
+          <path
+            d="M36.5 23.2H43.2C48.4 23.2 51.8 26.2 51.8 31.1C51.8 35.1 49.4 37.9 45.4 38.8L52.2 51H46.1L39.8 39.6H35.6V35.2H42.6C45.3 35.2 46.9 33.6 46.9 31.1C46.9 28.6 45.3 27.2 42.6 27.2H36.5V23.2Z"
+            fill={`url(#rpGold-${uid})`}
           />
         </svg>
       </span>

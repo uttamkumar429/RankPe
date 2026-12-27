@@ -1,20 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="rpBg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1E1B4B"/>
-      <stop offset="52%" stop-color="#1D4ED8"/>
-      <stop offset="100%" stop-color="#2563EB"/>
+    <linearGradient id="rpNavy" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111A30"/>
+      <stop offset="100%" stop-color="#0B1324"/>
     </linearGradient>
-    <linearGradient id="rpGold" x1="22" y1="10" x2="52" y2="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FEF08A"/>
-      <stop offset="55%" stop-color="#FBBF24"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
+    <linearGradient id="rpGold" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#EA930A"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#rpBg)"/>
-  <path d="M34 21L36.5 14L41.5 18L44.5 11.5L47.5 18L52.5 14L50 21H34Z" fill="url(#rpGold)"/>
-  <path d="M13 48L24.5 34.5L32.5 40.5L46.5 26" stroke="white" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M37.5 25.5H47.5V35.5" stroke="white" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M27.5 46L33 51.5L48.5 36" stroke="url(#rpGold)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="15" cy="16" r="2.6" fill="#FEF08A"/>
+
+  <!-- Rounded Squircle Base -->
+  <rect width="64" height="64" rx="15" fill="url(#rpNavy)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="13.5" stroke="#38BDF8" stroke-opacity="0.16" stroke-width="1"/>
+
+  <!-- Bar 1 (Short) + Teal Shadow Edge -->
+  <rect x="15.5" y="37" width="4.4" height="14" rx="0.8" fill="#0E7490"/>
+  <rect x="13" y="37" width="4.6" height="14" rx="0.8" fill="url(#rpGold)"/>
+
+  <!-- Bar 2 (Medium) + Teal Shadow Edge -->
+  <rect x="23.5" y="29" width="4.4" height="22" rx="0.8" fill="#0E7490"/>
+  <rect x="21" y="29" width="4.6" height="22" rx="0.8" fill="url(#rpGold)"/>
+
+  <!-- Bar 3 (Upward Arrow Shaft & Head) -->
+  <path d="M32.5 11.5L39.5 19.8H35.6V34.2L29.4 40.4V19.8H25.5L32.5 11.5Z" fill="url(#rpGold)"/>
+
+  <!-- Diagonal Teal Accent Slash under R + Bottom-Center Base -->
+  <path d="M21 51L37.5 34.5L39.5 36.5L25 51H21Z" fill="#0E7490"/>
+  <path d="M24.2 51L35.6 39.6V51H24.2Z" fill="url(#rpGold)"/>
+
+  <!-- Geometric R Loop + Leg (with Teal Inner/Edge Accent) -->
+  <path d="M36.5 23.2H43.2C48.4 23.2 51.8 26.2 51.8 31.1C51.8 35.1 49.4 37.9 45.4 38.8L52.2 51H46.1L39.8 39.6H35.6V35.2H42.6C45.3 35.2 46.9 33.6 46.9 31.1C46.9 28.6 45.3 27.2 42.6 27.2H36.5V23.2Z" fill="#0E7490" transform="translate(-1.5, 0.8)"/>
+  <path d="M36.5 23.2H43.2C48.4 23.2 51.8 26.2 51.8 31.1C51.8 35.1 49.4 37.9 45.4 38.8L52.2 51H46.1L39.8 39.6H35.6V35.2H42.6C45.3 35.2 46.9 33.6 46.9 31.1C46.9 28.6 45.3 27.2 42.6 27.2H36.5V23.2Z" fill="url(#rpGold)"/>
 </svg>
