@@ -39,6 +39,58 @@ const formatScore = (val = 0) => {
   return Number.isInteger(num) ? String(num) : num.toFixed(2);
 };
 
+const formatShiftLabel = (raw, year) => {
+  if (!raw) return "";
+  let out = String(raw).trim();
+  if (year) {
+    out = out.replace(new RegExp(`\\b${year}\\b`, "g"), "");
+  }
+  out = out.replace(/[•·.]\s*S(\d+)\b/gi, " Shift $1");
+  out = out.replace(/\bshift\s*[-:]?\s*(\d+)\b/gi, "Shift $1");
+  out = out.replace(/\s+/g, " ").replace(/^[•·\-\s]+|[•·\-\s]+$/g, "").trim();
+  return out;
+};
+
+const getCardTitleAndBadge = (pyq) => {
+  const rawTitle = String(pyq.paperName || "").trim();
+  let cleanTitle = rawTitle;
+  let extractedShift = "";
+
+  const parenMatch = rawTitle.match(/\s*\(([^)]*(?:shift|s\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{4})[^)]*)\)\s*$/i);
+  if (parenMatch) {
+    extractedShift = parenMatch[1].trim();
+    cleanTitle = rawTitle.slice(0, parenMatch.index).trim();
+  } else {
+    const dashMatch = rawTitle.match(/\s*[-–—|]\s*(\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[^$]*)$/i);
+    if (dashMatch) {
+      extractedShift = dashMatch[1].trim();
+      cleanTitle = rawTitle.slice(0, dashMatch.index).trim();
+    }
+  }
+
+  if (!cleanTitle) cleanTitle = rawTitle;
+
+  const shiftText = formatShiftLabel(pyq.examDateShift || extractedShift, pyq.year);
+  const tierNorm = String(pyq.tier || "").trim();
+  const titleAlreadyHasTier =
+    tierNorm &&
+    cleanTitle.toLowerCase().replace(/[-_\s]+/g, "").includes(
+      tierNorm.toLowerCase().replace(/[-_\s]+/g, "")
+    );
+
+  let baseBadge = "";
+  if (pyq.pyqType === "chapter" && pyq.chapter) {
+    baseBadge = `${pyq.subject} • ${pyq.year}`;
+  } else if (shiftText) {
+    baseBadge = `${pyq.year} • ${shiftText}`;
+  } else {
+    baseBadge = `${pyq.year} • ${pyq.subject}`;
+  }
+
+  const topBadge = tierNorm && !titleAlreadyHasTier ? `${tierNorm} • ${baseBadge}` : baseBadge;
+  return { displayTitle: cleanTitle, topBadge };
+};
+
 function PYQPage() {
   const navigate = useNavigate();
 
@@ -367,13 +419,7 @@ function PYQPage() {
             const duration = pyq.durationMinutes || Math.max(10, qCount);
             const netSc = pyq.progress?.netScore;
             const attemptDate = formatAttemptDate(pyq.progress?.lastAttemptedAt);
-            const baseBadge =
-              pyq.pyqType === "chapter" && pyq.chapter
-                ? `${pyq.subject} • ${pyq.year}`
-                : pyq.examDateShift
-                ? `${pyq.year} • ${pyq.examDateShift}`
-                : `${pyq.year} • ${pyq.subject}`;
-            const topBadge = pyq.tier ? `${pyq.tier} • ${baseBadge}` : baseBadge;
+            const { displayTitle, topBadge } = getCardTitleAndBadge(pyq);
 
             if (done) {
               return (
@@ -386,7 +432,7 @@ function PYQPage() {
                       {topBadge}
                     </span>
                     <h2 className="mt-2 line-clamp-2 text-[15px] font-extrabold leading-snug text-slate-900 dark:text-slate-100">
-                      {pyq.paperName}
+                      {displayTitle}
                     </h2>
                     <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-200/85 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900 dark:bg-amber-500/25 dark:text-amber-200">
                       <Check size={11} strokeWidth={3} />
@@ -457,7 +503,7 @@ function PYQPage() {
                     {topBadge}
                   </span>
                   <h2 className="mt-2 line-clamp-2 text-[15px] font-extrabold leading-snug text-slate-900 dark:text-slate-100">
-                    {pyq.paperName}
+                    {displayTitle}
                   </h2>
                   <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
                     <span>{qCount} Qs</span>
