@@ -28,6 +28,19 @@ exports.create = asyncHandler(async (req, res) =>
   )
 );
 
+exports.bulkImportExcel = asyncHandler(async (req, res) =>
+  successResponse(
+    res,
+    201,
+    "PYQ mock test imported from Excel successfully.",
+    await pyqService.bulkImportPYQFromExcel({
+      body: req.body,
+      file: req.file,
+      createdBy: req.user._id,
+    })
+  )
+);
+
 exports.update = asyncHandler(async (req, res) =>
   successResponse(
     res,
@@ -59,10 +72,7 @@ exports.listStudent = asyncHandler(async (req, res) =>
     res,
     200,
     "PYQs fetched successfully.",
-    await pyqService.getStudentPYQs(
-      req.user._id,
-      req.query
-    )
+    await pyqService.getStudentPYQs(req.user._id, req.query)
   )
 );
 
@@ -71,9 +81,28 @@ exports.getStudentOne = asyncHandler(async (req, res) =>
     res,
     200,
     "PYQ opened successfully.",
-    await pyqService.getStudentPYQ(
+    await pyqService.getStudentPYQ(req.user._id, req.params.id)
+  )
+);
+
+exports.completeStudentPYQ = asyncHandler(async (req, res) =>
+  successResponse(
+    res,
+    200,
+    "PYQ mock test submitted successfully.",
+    await pyqService.submitStudentPYQAttempt(
       req.user._id,
-      req.params.id
+      req.params.id,
+      req.body
     )
+  )
+);
+
+exports.reviewStudentPYQ = asyncHandler(async (req, res) =>
+  successResponse(
+    res,
+    200,
+    "PYQ review loaded successfully.",
+    await pyqService.getStudentPYQReview(req.user._id, req.params.id)
   )
 );

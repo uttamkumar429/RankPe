@@ -7,10 +7,6 @@ const { protect } = require("../middleware/auth.middleware");
 const authorize = require("../middleware/role.middleware");
 const controller = require("../controllers/pyq.controller");
 
-// =====================================
-// MULTER CONFIG
-// =====================================
-
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -18,19 +14,14 @@ const upload = multer({
   },
 });
 
-// =====================================
-// ADMIN PYQ ROUTES
-// =====================================
-
-// Get all PYQs
-router.get(
-  "/",
+router.get("/", protect, authorize("admin", "superAdmin"), controller.listAdmin);
+router.post(
+  "/bulk/import",
   protect,
   authorize("admin", "superAdmin"),
-  controller.listAdmin
+  upload.single("file"),
+  controller.bulkImportExcel
 );
-
-// Create PYQ
 router.post(
   "/",
   protect,
@@ -38,8 +29,6 @@ router.post(
   upload.single("file"),
   controller.create
 );
-
-// Update PYQ
 router.put(
   "/:id",
   protect,
@@ -47,13 +36,6 @@ router.put(
   upload.single("file"),
   controller.update
 );
-
-// Delete PYQ
-router.delete(
-  "/:id",
-  protect,
-  authorize("admin", "superAdmin"),
-  controller.remove
-);
+router.delete("/:id", protect, authorize("admin", "superAdmin"), controller.remove);
 
 module.exports = router;

@@ -1,11 +1,14 @@
-﻿const mongoose = require("mongoose");
+const mongoose = require("mongoose");
 const cloudinary = require("../config/cloudinary");
+const ExcelJS = require("exceljs");
 const PYQ = require("../models/PYQ");
+const PYQProgress = require("../models/PYQProgress");
+const { normalizeTargetExam, buildTargetExamFilter } = require("../utils/examAlias");
 const Profile = require("../models/Profile");
 const ApiError = require("../utils/ApiError");
 const { notifyStudentsByExams } = require("./notification.service");
 
-const FOLDER = "AbhyasVeda/pyq";
+const FOLDER = "testveda/pyq";
 const URL_TTL = 10 * 60;
 
 // ===============================
@@ -265,7 +268,7 @@ const createPYQ = async ({
       type: "PYQ",
       priority: "NORMAL",
       title: `New PYQ Paper: ${examName} (${year})`,
-      message: `${paperName} â€” ${subject} PDF paper${questions.length ? ` with ${questions.length} practice questions` : ""} is now live.`,
+      message: `${paperName} — ${subject} PDF paper${questions.length ? ` with ${questions.length} practice questions` : ""} is now live.`,
       relatedId: pyq._id,
       relatedModel: "PYQ",
       actionUrl: "/student/pyq",
@@ -528,12 +531,8 @@ const getStudentPYQs = async (
     };
   }
 
-  const exactExamRegex = new RegExp(
-    `^${preferredExam.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
-    "i"
-  );
   const filter = {
-    examName: exactExamRegex,
+    examName: buildTargetExamFilter(preferredExam),
   };
 
   if (String(subject).trim()) {
@@ -571,7 +570,7 @@ const getStudentPYQs = async (
 
   const pyqs = await PYQ.find(filter)
     .select(
-      "_id examName year paperName subject description pdfOriginalName questions createdAt"
+      "_id examName year paperName subject description questions createdAt"
     )
     .sort({
       year: -1,
@@ -579,10 +578,60 @@ const getStudentPYQs = async (
     })
     .lean();
 
+  const pyqIds = pyqs.map((p) => p._id);
+  const progressDocs = pyqIds.length
+    ? await PYQProgress.find({
+        student: studentId,
+        pyq: { $in: pyqIds },
+      }).lean()
+    : [];
+
+  const progressMap = new Map(
+    progressDocs.map((doc) => [String(doc.pyq), doc])
+  );
+
+  const enriched = pyqs.map((p) => {
+    const prog = progressMap.get(String(p._id));
+    const qList = Array.isArray(p.questions) ? p.questions : [];
+    const maxMarks = qList.reduce((acc, q) => acc + (Number(q.marks) || 1), 0);
+
+    return {
+      _id: p._id,
+      examName: p.examName,
+      year: p.year,
+      paperName: p.paperName,
+      subject: p.subject,
+      description: p.description || "",
+      questionCount: qList.length,
+      maxMarks,
+      createdAt: p.createdAt,
+      progress: prog
+        ? {
+            completed: true,
+            totalQuestions: prog.totalQuestions || qList.length,
+            attempted: prog.attempted ?? (prog.correct || 0) + (prog.wrong || 0),
+            correct: prog.correct || 0,
+            wrong: prog.wrong || 0,
+            skipped: prog.skipped || 0,
+            accuracy: prog.accuracy || 0,
+            correctPercent: prog.correctPercent ?? prog.accuracy ?? 0,
+            wrongPercent: prog.wrongPercent || 0,
+            scorePercent: prog.scorePercent || 0,
+            netScore: Number((prog.netScore || 0).toFixed(2)),
+            maxMarks: prog.maxMarks || maxMarks,
+            negativeDeduction: Number((prog.negativeDeduction || 0).toFixed(2)),
+            timeTakenSeconds: prog.timeTakenSeconds || 0,
+            attemptsCount: prog.attemptsCount || 1,
+            lastAttemptedAt: prog.lastAttemptedAt || prog.updatedAt || prog.createdAt,
+          }
+        : null,
+    };
+  });
+
   return {
     preferredExam,
     preferenceRequired: false,
-    pyqs,
+    pyqs: enriched,
   };
 };
 
@@ -620,10 +669,7 @@ const getStudentPYQ = async (
 
   const pyq = await PYQ.findOne({
     _id: id,
-    examName: new RegExp(
-      `^${preferredExam.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
-      "i"
-    ),
+    examName: buildTargetExamFilter(preferredExam),
   }).lean();
 
   if (!pyq) {
@@ -633,16 +679,40 @@ const getStudentPYQ = async (
     );
   }
 
+  const prog = await PYQProgress.findOne({
+    student: studentId,
+    pyq: pyq._id,
+  }).lean();
+
   return {
-    ...pyq,
-    pdfViewUrl: signedPdfUrl(
-      pyq.pdfPublicId,
-      false
-    ),
-    pdfDownloadUrl: signedPdfUrl(
-      pyq.pdfPublicId,
-      true
-    ),
+    _id: pyq._id,
+    examName: pyq.examName,
+    year: pyq.year,
+    paperName: pyq.paperName,
+    subject: pyq.subject,
+    description: pyq.description || "",
+    questions: pyq.questions || [],
+    createdAt: pyq.createdAt,
+    progress: prog
+      ? {
+          completed: true,
+          totalQuestions: prog.totalQuestions,
+          attempted: prog.attempted,
+          correct: prog.correct,
+          wrong: prog.wrong,
+          skipped: prog.skipped,
+          accuracy: prog.accuracy,
+          correctPercent: prog.correctPercent,
+          wrongPercent: prog.wrongPercent,
+          scorePercent: prog.scorePercent,
+          netScore: Number((prog.netScore || 0).toFixed(2)),
+          maxMarks: prog.maxMarks,
+          negativeDeduction: Number((prog.negativeDeduction || 0).toFixed(2)),
+          timeTakenSeconds: prog.timeTakenSeconds || 0,
+          attemptsCount: prog.attemptsCount || 1,
+          lastAttemptedAt: prog.lastAttemptedAt || prog.updatedAt || prog.createdAt,
+        }
+      : null,
   };
 };
 
@@ -682,11 +752,418 @@ const deletePYQ = async (id) => {
 // EXPORTS
 // ===============================
 
+
+// ===============================
+// COMPUTE PYQ MOCK TEST ANALYTICS & LEADERBOARD
+// ===============================
+const computePYQAnalytics = async (pyqId, studentId) => {
+  try {
+    const allDocs = await PYQProgress.find({ pyq: pyqId })
+      .populate("student", "fullName name")
+      .sort({ netScore: -1, accuracy: -1, timeTakenSeconds: 1, updatedAt: 1 })
+      .lean();
+
+    const totalParticipants = allDocs.length;
+    if (totalParticipants === 0) {
+      return {
+        rank: 1,
+        totalParticipants: 1,
+        averageScore: 0,
+        percentile: 100,
+        leaderboard: [],
+      };
+    }
+
+    let sumScore = 0;
+    let myRank = totalParticipants;
+    const myId = String(studentId);
+
+    const leaderboard = allDocs.map((doc, idx) => {
+      const score = Number((doc.netScore || 0).toFixed(2));
+      sumScore += score;
+      const rank = idx + 1;
+      const docStuId = String(doc.student?._id || doc.student || "");
+      const isCurrentUser = docStuId === myId;
+      if (isCurrentUser) myRank = rank;
+
+      return {
+        rank,
+        studentId: docStuId,
+        name: doc.student?.fullName || doc.student?.name || "Student",
+        netScore: score,
+        maxMarks: doc.maxMarks || doc.totalQuestions || 0,
+        performancePercent: doc.scorePercent ?? doc.accuracy ?? 0,
+        correctPercent: doc.correctPercent ?? doc.accuracy ?? 0,
+        timeTakenSeconds: doc.timeTakenSeconds || 0,
+        isCurrentUser,
+      };
+    });
+
+    const averageScore = Number((sumScore / totalParticipants).toFixed(2));
+    const percentile =
+      totalParticipants <= 1
+        ? 100
+        : Number(
+            (((totalParticipants - myRank + 1) / totalParticipants) * 100).toFixed(1)
+          );
+
+    return {
+      rank: myRank,
+      totalParticipants,
+      averageScore,
+      percentile,
+      leaderboard: leaderboard.slice(0, 20),
+    };
+  } catch (err) {
+    console.error("computePYQAnalytics fallback:", err?.message || err);
+    return {
+      rank: 1,
+      totalParticipants: 1,
+      averageScore: 0,
+      percentile: 100,
+      leaderboard: [],
+    };
+  }
+};
+
+// ===============================
+// STUDENT SUBMIT PYQ MOCK TEST
+// ===============================
+const submitStudentPYQAttempt = async (studentId, pyqId, payload = {}) => {
+  if (!mongoose.isValidObjectId(pyqId)) {
+    throw new ApiError(400, "Invalid PYQ ID.");
+  }
+
+  const pyq = await PYQ.findById(pyqId).lean();
+  if (!pyq) {
+    throw new ApiError(404, "PYQ paper not found.");
+  }
+
+  const questions = Array.isArray(pyq.questions) ? pyq.questions : [];
+  const submittedAnswers =
+    payload.answers && typeof payload.answers === "object" ? payload.answers : {};
+  const timeTakenSeconds = Math.max(0, Math.round(Number(payload.timeTakenSeconds) || 0));
+
+  let correct = 0;
+  let wrong = 0;
+  let skipped = 0;
+  let positiveMarks = 0;
+  let negativeDeduction = 0;
+  let maxMarks = 0;
+  const cleanAnswersMap = {};
+
+  for (const q of questions) {
+    const qid = String(q._id);
+    const qMarks = Number(q.marks) > 0 ? Number(q.marks) : 1;
+    const qNeg = Number(q.negativeMarks) >= 0 ? Number(q.negativeMarks) : 0;
+    maxMarks += qMarks;
+
+    const chosenRaw = submittedAnswers[qid];
+    const chosen = chosenRaw ? String(chosenRaw).trim().toUpperCase() : "";
+
+    if (!["A", "B", "C", "D"].includes(chosen)) {
+      skipped += 1;
+      continue;
+    }
+
+    cleanAnswersMap[qid] = chosen;
+    const correctAns = String(q.correctAnswer || "").trim().toUpperCase();
+    if (chosen === correctAns) {
+      correct += 1;
+      positiveMarks += qMarks;
+    } else {
+      wrong += 1;
+      negativeDeduction += qNeg;
+    }
+  }
+
+  const totalQuestions = questions.length;
+  const attempted = correct + wrong;
+  const netScore = Number((positiveMarks - negativeDeduction).toFixed(2));
+  const correctPercent =
+    totalQuestions > 0 ? Number(((correct / totalQuestions) * 100).toFixed(1)) : 0;
+  const wrongPercent =
+    totalQuestions > 0 ? Number(((wrong / totalQuestions) * 100).toFixed(1)) : 0;
+  const accuracy =
+    attempted > 0 ? Number(((correct / attempted) * 100).toFixed(1)) : 0;
+  const scorePercent =
+    maxMarks > 0 ? Number(((netScore / maxMarks) * 100).toFixed(1)) : 0;
+
+  const existing = await PYQProgress.findOne({ student: studentId, pyq: pyq._id });
+  const now = new Date();
+  let saved;
+
+  if (existing) {
+    existing.totalQuestions = totalQuestions;
+    existing.attempted = attempted;
+    existing.correct = correct;
+    existing.wrong = wrong;
+    existing.skipped = skipped;
+    existing.accuracy = accuracy;
+    existing.correctPercent = correctPercent;
+    existing.wrongPercent = wrongPercent;
+    existing.scorePercent = scorePercent;
+    existing.netScore = netScore;
+    existing.maxMarks = maxMarks;
+    existing.negativeDeduction = Number(negativeDeduction.toFixed(2));
+    existing.timeTakenSeconds = timeTakenSeconds;
+    existing.answers = cleanAnswersMap;
+    existing.attemptsCount = (existing.attemptsCount || 0) + 1;
+    existing.lastAttemptedAt = now;
+    saved = await existing.save();
+  } else {
+    saved = await PYQProgress.create({
+      student: studentId,
+      pyq: pyq._id,
+      totalQuestions,
+      attempted,
+      correct,
+      wrong,
+      skipped,
+      accuracy,
+      correctPercent,
+      wrongPercent,
+      scorePercent,
+      netScore,
+      maxMarks,
+      negativeDeduction: Number(negativeDeduction.toFixed(2)),
+      timeTakenSeconds,
+      answers: cleanAnswersMap,
+      attemptsCount: 1,
+      lastAttemptedAt: now,
+    });
+  }
+
+  const analytics = await computePYQAnalytics(pyq._id, studentId);
+
+  return {
+    progress: {
+      completed: true,
+      totalQuestions: saved.totalQuestions,
+      attempted: saved.attempted,
+      correct: saved.correct,
+      wrong: saved.wrong,
+      skipped: saved.skipped,
+      accuracy: saved.accuracy,
+      correctPercent: saved.correctPercent,
+      wrongPercent: saved.wrongPercent,
+      scorePercent: saved.scorePercent,
+      netScore: saved.netScore,
+      maxMarks: saved.maxMarks,
+      negativeDeduction: saved.negativeDeduction,
+      timeTakenSeconds: saved.timeTakenSeconds,
+      attemptsCount: saved.attemptsCount,
+      lastAttemptedAt: saved.lastAttemptedAt,
+    },
+    answers: cleanAnswersMap,
+    analytics,
+  };
+};
+
+// ===============================
+// STUDENT PYQ REVIEW (SOLUTION + ANALYSIS + LEADERBOARD)
+// ===============================
+const getStudentPYQReview = async (studentId, pyqId) => {
+  if (!mongoose.isValidObjectId(pyqId)) {
+    throw new ApiError(400, "Invalid PYQ ID.");
+  }
+
+  const pyq = await PYQ.findById(pyqId).lean();
+  if (!pyq) {
+    throw new ApiError(404, "PYQ paper not found.");
+  }
+
+  const prog = await PYQProgress.findOne({ student: studentId, pyq: pyq._id }).lean();
+  const analytics = await computePYQAnalytics(pyq._id, studentId);
+
+  const savedAnswers =
+    prog?.answers && typeof prog.answers === "object"
+      ? prog.answers instanceof Map
+        ? Object.fromEntries(prog.answers)
+        : prog.answers
+      : {};
+
+  return {
+    pyq: {
+      _id: pyq._id,
+      examName: pyq.examName,
+      year: pyq.year,
+      paperName: pyq.paperName,
+      subject: pyq.subject,
+      description: pyq.description || "",
+      questions: pyq.questions || [],
+    },
+    questions: pyq.questions || [],
+    answers: savedAnswers,
+    progress: prog
+      ? {
+          completed: true,
+          totalQuestions: prog.totalQuestions,
+          attempted: prog.attempted ?? (prog.correct || 0) + (prog.wrong || 0),
+          correct: prog.correct || 0,
+          wrong: prog.wrong || 0,
+          skipped: prog.skipped || 0,
+          accuracy: prog.accuracy || 0,
+          correctPercent: prog.correctPercent ?? prog.accuracy ?? 0,
+          wrongPercent: prog.wrongPercent || 0,
+          scorePercent: prog.scorePercent || 0,
+          netScore: Number((prog.netScore || 0).toFixed(2)),
+          maxMarks: prog.maxMarks || (pyq.questions?.length || 0),
+          negativeDeduction: Number((prog.negativeDeduction || 0).toFixed(2)),
+          timeTakenSeconds: prog.timeTakenSeconds || 0,
+          attemptsCount: prog.attemptsCount || 1,
+          lastAttemptedAt: prog.lastAttemptedAt || prog.updatedAt || prog.createdAt,
+        }
+      : null,
+    analytics,
+  };
+};
+
+// ===============================
+// ADMIN BULK EXCEL IMPORT FOR PYQ (SAME 19-COLUMN FORMAT)
+// ===============================
+const cellToStr = (val) => {
+  if (val === null || val === undefined) return "";
+  if (typeof val === "object") {
+    if (Array.isArray(val.richText)) {
+      return val.richText.map((r) => r.text || "").join("").trim();
+    }
+    if (val.text !== undefined) return String(val.text).trim();
+    if (val.result !== undefined) return String(val.result).trim();
+  }
+  return String(val).trim();
+};
+
+const bulkImportPYQFromExcel = async ({ body = {}, file, createdBy }) => {
+  if (!file?.buffer) {
+    throw new ApiError(400, "Please upload an Excel (.xlsx) file.");
+  }
+
+  const rawExam = String(body.examName || body.targetExam || "").trim();
+  const paperName = String(body.paperName || "").trim();
+  const subject = String(body.subject || "All Subjects").trim();
+  const year = Number(body.year || new Date().getFullYear());
+  const replaceExisting =
+    String(body.replaceExisting || "").trim().toLowerCase() === "true";
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(file.buffer);
+  const sheet = workbook.worksheets[0];
+  if (!sheet) {
+    throw new ApiError(400, "Uploaded Excel workbook has no sheets.");
+  }
+
+  const headers = {};
+  sheet.getRow(1).eachCell((cell, colNumber) => {
+    const key = cellToStr(cell.value);
+    if (key) headers[key] = colNumber;
+  });
+
+  const getVal = (row, key) => {
+    const col = headers[key];
+    return col ? cellToStr(row.getCell(col).value) : "";
+  };
+
+  const questions = [];
+  let inferredExam = rawExam;
+
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return;
+    const question = getVal(row, "question");
+    const optionA = getVal(row, "optionA");
+    const optionB = getVal(row, "optionB");
+    const optionC = getVal(row, "optionC");
+    const optionD = getVal(row, "optionD");
+    const correctAnswer = getVal(row, "correctAnswer").toUpperCase();
+
+    if (!question || !optionA || !optionB || !optionC || !optionD) return;
+    if (!["A", "B", "C", "D"].includes(correctAnswer)) return;
+
+    if (!inferredExam) {
+      inferredExam = getVal(row, "targetExam") || getVal(row, "examName");
+    }
+
+    const marks = Math.max(1, Number(getVal(row, "marks") || 1));
+    const negativeMarks = Math.max(0, Number(getVal(row, "negativeMarks") || 0));
+
+    questions.push({
+      question,
+      optionA,
+      optionB,
+      optionC,
+      optionD,
+      correctAnswer,
+      explanation: getVal(row, "explanation"),
+      questionHindi: getVal(row, "questionHindi"),
+      optionAHindi: getVal(row, "optionAHindi"),
+      optionBHindi: getVal(row, "optionBHindi"),
+      optionCHindi: getVal(row, "optionCHindi"),
+      optionDHindi: getVal(row, "optionDHindi"),
+      explanationHindi: getVal(row, "explanationHindi"),
+      marks: Number.isFinite(marks) ? marks : 1,
+      negativeMarks: Number.isFinite(negativeMarks) ? negativeMarks : 0,
+    });
+  });
+
+  if (questions.length === 0) {
+    throw new ApiError(400, "No valid questions found in the Excel file.");
+  }
+
+  const finalExamName = normalizeTargetExam(inferredExam);
+  const finalPaperName = paperName || file.originalname.replace(/\.xlsx$/i, "").replace(/_/g, " ").trim();
+
+  if (!finalExamName) {
+    throw new ApiError(400, "Target Exam name is required.");
+  }
+
+  let existing = await PYQ.findOne({
+    examName: buildTargetExamFilter(finalExamName),
+    year,
+    paperName: finalPaperName,
+  });
+
+  if (existing) {
+    if (replaceExisting) {
+      existing.questions = questions;
+    } else {
+      existing.questions = [...(existing.questions || []), ...questions];
+    }
+    existing.subject = subject || existing.subject;
+    await existing.save();
+    return {
+      pyq: existing.toObject(),
+      importedCount: questions.length,
+      totalQuestions: existing.questions.length,
+      replaced: replaceExisting,
+    };
+  }
+
+  const created = await PYQ.create({
+    examName: finalExamName,
+    year,
+    paperName: finalPaperName,
+    subject,
+    description: String(body.description || "").trim(),
+    questions,
+    createdBy,
+  });
+
+  return {
+    pyq: created.toObject(),
+    importedCount: questions.length,
+    totalQuestions: questions.length,
+    replaced: false,
+  };
+};
+
 module.exports = {
   createPYQ,
   updatePYQ,
   getAdminPYQs,
   getStudentPYQs,
   getStudentPYQ,
+  submitStudentPYQAttempt,
+  getStudentPYQReview,
+  bulkImportPYQFromExcel,
   deletePYQ,
 };
