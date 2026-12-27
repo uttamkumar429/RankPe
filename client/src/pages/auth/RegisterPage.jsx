@@ -508,9 +508,9 @@ function RegisterPage() {
               <div>
                 <label
                   htmlFor="mobile-otp"
-                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
+                  className="mb-1.5 block text-xs font-bold text-slate-700"
                 >
-                  Enter OTP
+                  Enter 6 Digit OTP
                 </label>
                 <div className="flex items-center rounded-2xl border-2 border-slate-200 bg-slate-50/70 px-4 transition focus-within:border-cyan-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-cyan-500/15">
                   <ShieldCheck size={20} className="shrink-0 text-cyan-600" />
@@ -526,8 +526,8 @@ function RegisterPage() {
                         e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH)
                       )
                     }
-                    placeholder="• • • • • •"
-                    className="w-full bg-transparent px-4 py-3.5 text-center text-xl font-extrabold tracking-[0.45em] text-slate-900 outline-none placeholder:tracking-[0.35em] placeholder:text-slate-300"
+                    placeholder="Enter 6 Digit OTP"
+                    className="w-full bg-transparent px-4 py-3.5 text-center text-xl font-extrabold tracking-[0.35em] text-slate-900 outline-none placeholder:text-base placeholder:font-semibold placeholder:tracking-normal placeholder:text-slate-400"
                   />
                 </div>
               </div>
