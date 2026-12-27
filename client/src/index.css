@@ -2,6 +2,38 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* =====================================================================
+   RANKPE GLOBAL MIDNIGHT CYAN DESIGN SYSTEM
+   Remaps every blue-* and indigo-* token across the entire web & PWA app
+   to Midnight Navy + Ocean Teal + Electric Cyan so zero flat blue appears
+   anywhere on any page, modal, button, badge, or link.
+   ===================================================================== */
+@theme {
+  --color-blue-50: #ecfeff;
+  --color-blue-100: #cffafe;
+  --color-blue-200: #a5f3fc;
+  --color-blue-300: #67e8f9;
+  --color-blue-400: #22d3ee;
+  --color-blue-500: #06b6d4;
+  --color-blue-600: #0e7490;
+  --color-blue-700: #155e75;
+  --color-blue-800: #0e4b68;
+  --color-blue-900: #0b2545;
+  --color-blue-950: #0b162c;
+
+  --color-indigo-50: #f0fdfa;
+  --color-indigo-100: #ccfbf1;
+  --color-indigo-200: #99f6e4;
+  --color-indigo-300: #5eead4;
+  --color-indigo-400: #2dd4bf;
+  --color-indigo-500: #14b8a6;
+  --color-indigo-600: #0f766e;
+  --color-indigo-700: #115e59;
+  --color-indigo-800: #134e4a;
+  --color-indigo-900: #0f2942;
+  --color-indigo-950: #071324;
+}
+
 /* Global mobile ergonomics & zero horizontal overflow */
 html,
 body {

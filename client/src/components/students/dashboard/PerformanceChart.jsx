@@ -136,10 +136,10 @@ function PerformanceChart({ data = [] }) {
               <Line
                 type="monotone"
                 dataKey="score"
-                stroke="#2563EB"
+                stroke="#0891B2"
                 strokeWidth={3}
-                dot={{ r: 5 }}
-                activeDot={{ r: 8 }}
+                dot={{ r: 5, fill: "#06B6D4", stroke: "#0B162C", strokeWidth: 2 }}
+                activeDot={{ r: 7, fill: "#22D3EE", stroke: "#0B162C", strokeWidth: 2 }}
               />
 
             </LineChart>
