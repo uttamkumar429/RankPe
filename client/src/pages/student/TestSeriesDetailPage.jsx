@@ -138,7 +138,7 @@ function TestSeriesDetailPage() {
         <button
           type="button"
           onClick={() => navigate("/student/test-series")}
-          className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className="mt-4 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2 text-sm font-medium text-white hover:from-[#0B162C] hover:to-[#0891B2]"
         >
           Back to Test Series
         </button>
@@ -153,14 +153,14 @@ function TestSeriesDetailPage() {
       <button
         type="button"
         onClick={() => navigate("/student/test-series")}
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 transition hover:text-blue-600"
+        className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 transition hover:text-[#0E4B68]"
       >
         <ArrowLeft size={16} />
         <span>Back to All Test Series</span>
       </button>
 
       {/* Series Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 p-6 text-white shadow-sm sm:p-8">
+      <div className="rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-6 text-white shadow-lg shadow-cyan-950/20 sm:p-8">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-lg bg-white/15 px-3 py-1 text-xs font-semibold">
             {series.examCategory}
@@ -243,7 +243,7 @@ function TestSeriesDetailPage() {
               onClick={() => setTypeFilter(f)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
                 typeFilter === f
-                  ? "bg-blue-600 text-white shadow-xs"
+                  ? "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] text-white shadow-xs"
                   : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
               }`}
             >
@@ -267,14 +267,14 @@ function TestSeriesDetailPage() {
             return (
               <div
                 key={`${exam._id}-${idx}`}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-blue-200 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-[#0891B2]/40 sm:flex-row sm:items-center"
               >
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
                       #{item.order}
                     </span>
-                    <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                    <span className="rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-semibold text-[#0E4B68]">
                       {item.testType}
                     </span>
                     {!exam.isPaid ? (
@@ -296,7 +296,7 @@ function TestSeriesDetailPage() {
                   </div>
 
                   <h3 className="text-base font-bold text-slate-900">
-                    {item.label ? `${item.label} — ${exam.title}` : exam.title}
+                    {exam.title}
                   </h3>
 
                   <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
@@ -370,7 +370,7 @@ function TestSeriesDetailPage() {
                     <button
                       type="button"
                       onClick={() => handleAction(item)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 sm:w-auto"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2.5 text-sm font-semibold text-white transition hover:from-[#0B162C] hover:to-[#0891B2] sm:w-auto"
                     >
                       <PlayCircle size={16} />
                       <span>{isFreeDemo ? "Start Free Demo" : "Start Mock Test"}</span>
