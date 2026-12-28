@@ -12,43 +12,67 @@ const sanitizeSvg = (rawSvg = "") => {
     .replace(/(?:href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, "");
 };
 
-// Detect explanation section markers (even when flattened onto one line in Excel/DB)
+// Detect English & Hindi explanation section markers (even flattened on 1 line with | or /)
 const SECTION_LABEL_REGEX =
-  /(?:^|[\n\r]+|\s*[|•—–-]\s*|\s+)(Solution|Explanation|Concept|Ranker'?s?\s*Points?|Ranker'?s?\s*Tip|Shortcut|Trick|Formula|Key\s*Point|व्याख्या|हल|सिद्धांत|अवधारणा|रैंकर\s*पॉइंट|शॉर्टकट|ट्रिक|सूत्र)\s*[:：\-–—]\s*/gi;
+  /(?:^|[\n\r]+|\s*[|•]\s*|\s+)(Solution|Explanation|Concept|Ranker'?s?\s*Points?|Ranker'?s?\s*Tips?|Ranker'?s?\s*Notes?|Shortcut\s*\/\s*Trick|Shortcut|Trick|Formula|Key\s*Facts?|Key\s*Points?|Important\s*Facts?|Bonus\s*Fact|Trap\s*Alert|Common\s*Trap|Exam\s*Alert|Mistake\s*Alert|Caution|Warning|Exam\s*Tip|Pro\s*Tip|Quick\s*Tip|Memory\s*Trick|Memory\s*Hook|Note|व्याख्या|हल|सिद्धांत|अवधारणा|रैंकर\s*पॉइंट|मुख्य\s*तथ्य|महत्वपूर्ण\s*तथ्य|शॉर्टकट\s*\/\s*ट्रिक|शॉर्टकट|ट्रिक|सूत्र|सावधानी|ध्यान\s*दें|परीक्षा\s*टिप|नोट)\s*[:：]\s*/gi;
 
 const classifySection = (rawLabel = "") => {
   const norm = rawLabel.trim().toLowerCase();
+
   if (/ranker|रैंकर/.test(norm)) {
     return {
       title: "Ranker's Point",
       boxClass:
-        "rounded-lg border border-amber-200/90 bg-amber-50/80 px-3 py-2 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100",
+        "rounded-lg border border-amber-200/90 bg-amber-50/85 px-3 py-2 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100",
       badgeClass:
         "text-[11px] font-extrabold uppercase tracking-wide text-amber-800 dark:text-amber-300",
     };
   }
+
   if (/concept|सिद्धांत|अवधारणा/.test(norm)) {
     return {
       title: "Concept",
       boxClass:
-        "rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-slate-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-slate-100",
+        "rounded-lg border border-sky-200/80 bg-sky-50/75 px-3 py-2 text-slate-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-slate-100",
       badgeClass:
         "text-[11px] font-extrabold uppercase tracking-wide text-sky-800 dark:text-sky-300",
     };
   }
+
   if (/shortcut|trick|formula|शॉर्टकट|ट्रिक|सूत्र/.test(norm)) {
     return {
-      title: rawLabel.trim(),
+      title: /शॉर्टकट|ट्रिक|सूत्र/.test(norm) ? rawLabel.trim() : "Shortcut / Trick",
       boxClass:
-        "rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100",
+        "rounded-lg border border-emerald-200/80 bg-emerald-50/75 px-3 py-2 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100",
       badgeClass:
         "text-[11px] font-extrabold uppercase tracking-wide text-emerald-800 dark:text-emerald-300",
     };
   }
+
+  if (/key\s*fact|key\s*point|important\s*fact|bonus\s*fact|मुख्य\s*तथ्य|महत्वपूर्ण\s*तथ्य|exam\s*tip|pro\s*tip|quick\s*tip|परीक्षा\s*टिप/.test(norm)) {
+    return {
+      title: rawLabel.trim(),
+      boxClass:
+        "rounded-lg border border-indigo-200/80 bg-indigo-50/70 px-3 py-2 text-indigo-950 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-100",
+      badgeClass:
+        "text-[11px] font-extrabold uppercase tracking-wide text-indigo-800 dark:text-indigo-300",
+    };
+  }
+
+  if (/trap|alert|caution|warning|सावधानी|ध्यान\s*दें/.test(norm)) {
+    return {
+      title: rawLabel.trim(),
+      boxClass:
+        "rounded-lg border border-rose-200/80 bg-rose-50/75 px-3 py-2 text-rose-950 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-100",
+      badgeClass:
+        "text-[11px] font-extrabold uppercase tracking-wide text-rose-800 dark:text-rose-300",
+    };
+  }
+
   return {
-    title: /व्याख्या|हल/.test(norm) ? rawLabel.trim() : "Solution",
+    title: /व्याख्या|हल|नोट/.test(norm) ? rawLabel.trim() : "Solution",
     boxClass:
-      "rounded-lg border border-slate-200/80 bg-white/80 px-3 py-2 text-slate-800 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100",
+      "rounded-lg border border-slate-200/80 bg-white/85 px-3 py-2 text-slate-800 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100",
     badgeClass:
       "text-[11px] font-extrabold uppercase tracking-wide text-[#0E4B68] dark:text-cyan-300",
   };
@@ -58,14 +82,15 @@ const parseExplanationSections = (text = "") => {
   const matches = [...text.matchAll(SECTION_LABEL_REGEX)];
   if (matches.length === 0) return null;
 
-  // Trigger structured cards only when at least one explanation-specific marker is present
   const hasRichMarker = matches.some((m) =>
-    /ranker|concept|solution|explanation|shortcut|trick|व्याख्या|रैंकर/i.test(m[1])
+    /ranker|concept|solution|explanation|shortcut|trick|fact|trap|alert|caution|warning|tip|bonus|hook|व्याख्या|अवधारणा|रैंकर|मुख्य\s*तथ्य|शॉर्टकट|ट्रिक|सावधानी/i.test(
+      m[1]
+    )
   );
   if (!hasRichMarker) return null;
 
   const sections = [];
-  const leading = text.slice(0, matches[0].index).trim();
+  const leading = text.slice(0, matches[0].index).replace(/[|•\s]+$/g, "").trim();
   if (leading) {
     sections.push({
       ...classifySection("Solution"),
@@ -77,7 +102,7 @@ const parseExplanationSections = (text = "") => {
     const label = matches[i][1];
     const bodyStart = matches[i].index + matches[i][0].length;
     const bodyEnd = i + 1 < matches.length ? matches[i + 1].index : text.length;
-    const body = text.slice(bodyStart, bodyEnd).trim();
+    const body = text.slice(bodyStart, bodyEnd).replace(/[|•\s]+$/g, "").trim();
     if (!body) continue;
     sections.push({
       ...classifySection(label),
@@ -116,7 +141,6 @@ function RichQuestionContent({ content = "", className = "", svgClassName = "" }
   const text = typeof content === "string" ? content : String(content ?? "");
   if (!text) return null;
 
-  // Fast path: plain text with no <svg> tags
   if (!/<svg\b/i.test(text)) {
     return renderTextBlock(text, "plain", className);
   }
