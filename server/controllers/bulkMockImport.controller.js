@@ -1,0 +1,322 @@
+const ExcelJS = require("exceljs");
+const multer = require("multer");
+const asyncHandler = require("../middleware/asyncHandler");
+const ApiError = require("../utils/ApiError");
+const { successResponse } = require("../utils/response");
+const Question = require("../models/Question");
+const Test = require("../models/Test");
+const TestSnapshot = require("../models/TestSnapshot");
+
+// Multer memory storage (max 15 MB Excel file)
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok =
+      file.originalname.toLowerCase().endsWith(".xlsx") ||
+      file.mimetype ===
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    if (!ok) {
+      return cb(new ApiError(400, "Only .xlsx Excel files are allowed."));
+    }
+    cb(null, true);
+  },
+});
+
+exports.uploadExcelMiddleware = upload.single("file");
+
+const cellToText = (val) => {
+  if (val === null || val === undefined) return "";
+  if (typeof val === "object") {
+    if (Array.isArray(val.richText)) {
+      return val.richText.map((r) => r.text || "").join("").trim();
+    }
+    if (val.result !== undefined && val.result !== null) {
+      return String(val.result).trim();
+    }
+    if (val.text !== undefined && val.text !== null) {
+      return String(val.text).trim();
+    }
+  }
+  return String(val).trim();
+};
+
+const normalizeDifficulty = (val) => {
+  const s = cellToText(val).toLowerCase();
+  if (s === "easy") return "Easy";
+  if (s === "hard") return "Hard";
+  return "Medium";
+};
+
+const normalizeAnswer = (val) => {
+  const s = cellToText(val).toUpperCase().replace(/^OPTION\s*/i, "").trim();
+  if (["A", "B", "C", "D"].includes(s)) return s;
+  return "";
+};
+
+const normalizeKey = (h) =>
+  cellToText(h)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+const escapeRegex = (text) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * POST /api/tests/bulk-auto-split
+ * Uploads a single 19-column RankPe Excel (.xlsx) and automatically splits
+ * questions into multiple Mock Tests (e.g. 700 Qs / 100 = 7 Mock Tests).
+ */
+exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
+  if (!req.file || !req.file.buffer) {
+    throw new ApiError(400, "Please upload an Excel (.xlsx) file.");
+  }
+
+  const baseTitle = cellToText(req.body.baseTitle || "Mock Test");
+  const questionsPerMock = Math.max(
+    1,
+    Math.min(300, parseInt(req.body.questionsPerMock, 10) || 100)
+  );
+  const startNumber = Math.max(1, parseInt(req.body.startNumber, 10) || 1);
+  const duration = Math.max(1, Math.min(360, parseInt(req.body.duration, 10) || 90));
+  const subjectOverride = cellToText(req.body.subject);
+  const targetExamOverride = cellToText(req.body.targetExam);
+  const description = cellToText(req.body.description);
+  const autoPublish =
+    String(req.body.autoPublish ?? "true").toLowerCase() !== "false";
+  const mockFormat = cellToText(req.body.mockFormat);
+
+  // Load Excel workbook safely
+  const workbook = new ExcelJS.Workbook();
+  try {
+    await workbook.xlsx.load(req.file.buffer);
+  } catch (err) {
+    const msg = String(err?.message || "");
+    if (msg.includes("anchors")) {
+      throw new ApiError(
+        400,
+        "Excel file contains embedded charts/drawings which crash ExcelJS. Please remove chart sheets and re-upload."
+      );
+    }
+    throw new ApiError(400, `Could not read Excel file: ${msg}`);
+  }
+
+  const ws = workbook.worksheets[0];
+  if (!ws || ws.rowCount < 2) {
+    throw new ApiError(400, "Excel sheet is empty or missing data rows.");
+  }
+
+  // Map header columns (flexible case/space matching)
+  const headerMap = {};
+  ws.getRow(1).eachCell((cell, colNumber) => {
+    const key = normalizeKey(cell.value);
+    if (key) headerMap[key] = colNumber;
+  });
+
+  const getVal = (row, aliases) => {
+    for (const a of aliases) {
+      const col = headerMap[a];
+      if (col) return cellToText(row.getCell(col).value);
+    }
+    return "";
+  };
+
+  const parsedQuestions = [];
+  const skippedRows = [];
+
+  for (let r = 2; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    const qEn = getVal(row, ["question", "questionen", "questionenglish"]);
+    const qHi = getVal(row, ["questionhindi", "questionhi"]);
+
+    if (!qEn && !qHi) continue;
+
+    const optionA = getVal(row, ["optiona", "opta"]);
+    const optionB = getVal(row, ["optionb", "optb"]);
+    const optionC = getVal(row, ["optionc", "optc"]);
+    const optionD = getVal(row, ["optiond", "optd"]);
+
+    const optionAHindi = getVal(row, ["optionahindi", "optionahi"]) || optionA;
+    const optionBHindi = getVal(row, ["optionbhindi", "optionbhi"]) || optionB;
+    const optionCHindi = getVal(row, ["optionchindi", "optionchi"]) || optionC;
+    const optionDHindi = getVal(row, ["optiondhindi", "optiondhi"]) || optionD;
+
+    const correctAnswer = normalizeAnswer(
+      getVal(row, ["correctanswer", "correctoption", "answer", "correct"])
+    );
+
+    const finalQEn = qEn || qHi;
+    const finalQHi = qHi || qEn;
+
+    if (!finalQEn || !optionA || !optionB || !optionC || !optionD || !correctAnswer) {
+      skippedRows.push(r);
+      continue;
+    }
+
+    const rowSubject =
+      subjectOverride || getVal(row, ["subject"]) || "General";
+    const rowChapter = getVal(row, ["chapter", "topic"]) || "Mixed Full Syllabus";
+    const rowTargetExam =
+      targetExamOverride || getVal(row, ["targetexam", "exam"]) || "";
+    const rowMarks = Number(getVal(row, ["marks", "mark"]));
+    const marks = Number.isFinite(rowMarks) && rowMarks >= 1 ? rowMarks : 1;
+    const rowNeg = Number(
+      getVal(row, ["negativemarks", "negative", "negmark"])
+    );
+    const negativeMarks =
+      Number.isFinite(rowNeg) && rowNeg >= 0 ? rowNeg : 0;
+
+    const doc = {
+      subject: rowSubject,
+      chapter: rowChapter,
+      difficulty: normalizeDifficulty(getVal(row, ["difficulty", "level"])),
+      question: finalQEn,
+      optionA,
+      optionB,
+      optionC,
+      optionD,
+      correctAnswer,
+      explanation: getVal(row, ["explanation", "solution", "explanationen"]),
+      questionHindi: finalQHi,
+      optionAHindi,
+      optionBHindi,
+      optionCHindi,
+      optionDHindi,
+      explanationHindi: getVal(row, ["explanationhindi", "solutionhindi", "explanationhi"]),
+      marks,
+      negativeMarks,
+      createdBy: req.user?._id,
+    };
+
+    if (rowTargetExam && Question.schema.path("targetExam")) {
+      doc.targetExam = rowTargetExam;
+    }
+
+    parsedQuestions.push(doc);
+  }
+
+  if (parsedQuestions.length === 0) {
+    throw new ApiError(
+      400,
+      "No valid questions found in Excel. Please use the standard 19-column RankPe template."
+    );
+  }
+
+  // Insert all questions in one fast batch
+  const insertedQuestions = await Question.insertMany(parsedQuestions, {
+    ordered: true,
+  });
+
+  // Chunk inserted questions into groups of `questionsPerMock`
+  const chunks = [];
+  for (let i = 0; i < insertedQuestions.length; i += questionsPerMock) {
+    chunks.push(insertedQuestions.slice(i, i + questionsPerMock));
+  }
+
+  const createdTests = [];
+  const startTime = new Date();
+  const endTime = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+
+  for (let idx = 0; idx < chunks.length; idx++) {
+    const chunk = chunks[idx];
+    const mockNum = startNumber + idx;
+    let title = `${baseTitle} ${mockNum}`.trim();
+
+    // Avoid 409 title collision if a test with that exact name exists
+    const exists = await Test.findOne({
+      title: { $regex: `^${escapeRegex(title)}$`, $options: "i" },
+    }).lean();
+    if (exists) {
+      title = `${title} (${Date.now().toString().slice(-4)})`;
+    }
+
+    const totalMarks = chunk.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
+    const chunkSubject = subjectOverride || chunk[0].subject || "General";
+    const chunkTargetExam = targetExamOverride || chunk[0].targetExam || "";
+
+    const testPayload = {
+      title,
+      subject: chunkSubject,
+      description:
+        description ||
+        `${title} — ${chunk.length} bilingual questions (${totalMarks} marks).`,
+      isPaid: false,
+      price: 0,
+      duration,
+      questions: chunk.map((q) => q._id),
+      totalQuestions: chunk.length,
+      totalMarks,
+      createdBy: req.user?._id,
+      startTime,
+      endTime,
+      status: autoPublish ? "published" : "draft",
+    };
+
+    if (chunkTargetExam && Test.schema.path("targetExam")) {
+      testPayload.targetExam = chunkTargetExam;
+    }
+    if (mockFormat && Test.schema.path("mockFormat")) {
+      testPayload.mockFormat = mockFormat;
+    }
+
+    const createdTest = await Test.create(testPayload);
+
+    if (autoPublish) {
+      await TestSnapshot.create({
+        testId: createdTest._id,
+        title: createdTest.title,
+        subject: createdTest.subject,
+        isPaid: createdTest.isPaid,
+        price: createdTest.price,
+        materials: createdTest.materials || [],
+        duration: createdTest.duration,
+        totalMarks: createdTest.totalMarks,
+        totalQuestions: createdTest.totalQuestions,
+        startTime: createdTest.startTime,
+        endTime: createdTest.endTime,
+        questions: chunk.map((q) => ({
+          questionId: q._id,
+          subject: q.subject,
+          chapter: q.chapter,
+          difficulty: q.difficulty,
+          question: q.question,
+          optionA: q.optionA,
+          optionB: q.optionB,
+          optionC: q.optionC,
+          optionD: q.optionD,
+          correctAnswer: q.correctAnswer,
+          explanation: q.explanation,
+          questionHindi: q.questionHindi,
+          optionAHindi: q.optionAHindi,
+          optionBHindi: q.optionBHindi,
+          optionCHindi: q.optionCHindi,
+          optionDHindi: q.optionDHindi,
+          explanationHindi: q.explanationHindi,
+          marks: q.marks,
+          negativeMarks: q.negativeMarks || 0,
+        })),
+      });
+    }
+
+    createdTests.push({
+      _id: createdTest._id,
+      title: createdTest.title,
+      totalQuestions: createdTest.totalQuestions,
+      totalMarks: createdTest.totalMarks,
+      status: createdTest.status,
+    });
+  }
+
+  return successResponse(
+    res,
+    201,
+    `Successfully imported ${insertedQuestions.length} questions and created ${createdTests.length} mock tests.`,
+    {
+      totalQuestionsImported: insertedQuestions.length,
+      skippedRowsCount: skippedRows.length,
+      skippedRows,
+      totalTestsCreated: createdTests.length,
+      tests: createdTests,
+    }
+  );
+});

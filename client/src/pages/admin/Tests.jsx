@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -12,6 +13,7 @@ import TestTable from "../../components/tests/TestTable";
 import TestSkeleton from "../../components/tests/TestSkeleton";
 import TestEmpty from "../../components/tests/TestEmpty";
 import Pagination from "../../components/common/Pagination";
+import BulkMockImportModal from "../../components/tests/BulkMockImportModal";
 
 import {
   fetchTests,
@@ -38,6 +40,7 @@ function Tests() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const [showBulkModal, setShowBulkModal] = useState(false);
 
   const tests = useSelector(selectTests);
 
@@ -247,6 +250,16 @@ useEffect(() => {
 
       <div className="space-y-6">
 
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setShowBulkModal(true)}
+            className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+          >
+            Bulk Auto-Split Mock Import
+          </button>
+        </div>
+
         <TestToolbar
           filters={filters}
           onFilterChange={
@@ -293,6 +306,12 @@ useEffect(() => {
           )}
 
       </div>
+
+          <BulkMockImportModal
+        isOpen={showBulkModal}
+        onClose={() => setShowBulkModal(false)}
+        onSuccess={() => dispatch(fetchTests(getFetchParams()))}
+      />
 
     </DashboardLayout>
   );

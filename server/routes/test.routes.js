@@ -6,6 +6,10 @@ const { protect } = require("../middleware/auth.middleware");
 const authorize = require("../middleware/role.middleware");
 
 const testController = require("../controllers/test.controller");
+const {
+  uploadExcelMiddleware,
+  bulkAutoSplitMocks,
+} = require("../controllers/bulkMockImport.controller");
 const validate = require("../middleware/validation.middleware");
 const {
   validateCreateTest,
@@ -93,6 +97,15 @@ router.get(
  *       404:
  *         description: Test not found.
  */
+// Bulk Auto-Split Mock Test Import
+router.post(
+  "/bulk-auto-split",
+  protect,
+  authorize("admin", "superAdmin"),
+  uploadExcelMiddleware,
+  bulkAutoSplitMocks
+);
+
 // Get Test By ID
 router.get(
   "/:id",
