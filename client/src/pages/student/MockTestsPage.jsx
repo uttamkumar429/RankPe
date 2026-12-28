@@ -34,6 +34,7 @@ import {
 import paymentService from "../../services/paymentService";
 
 const RAZORPAY_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
+const makeMockPaymentId = () => `mock_payment_${Date.now()}`;
 
 const loadRazorpay = () =>
   new Promise((resolve, reject) => {
@@ -154,7 +155,8 @@ function MockTestsPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const exams = useSelector(selectAvailableExams) || [];
+  const rawExams = useSelector(selectAvailableExams);
+  const exams = useMemo(() => (Array.isArray(rawExams) ? rawExams : []), [rawExams]);
   const profile = useSelector((state) => state.studentProfile?.profile);
   const loading = useSelector(selectExamLoading);
 
@@ -332,7 +334,7 @@ function MockTestsPage() {
         await paymentService.verify({
           snapshotId: exam._id,
           razorpay_order_id: data.orderId,
-          razorpay_payment_id: `mock_payment_${Date.now()}`,
+          razorpay_payment_id: makeMockPaymentId(),
           razorpay_signature: "mock_signature",
         });
         toast.success("Payment successful! Mock test unlocked.");

@@ -114,6 +114,7 @@ function ExamPage() {
     useState(0);
   const [confidenceMap, setConfidenceMap] = useState({});
   const initialTotalTimeRef = useRef(0);
+  const [initialTotalTime, setInitialTotalTime] = useState(0);
   const [elapsedExamSeconds, setElapsedExamSeconds] = useState(0);
   const getCurrentQuestionTimeSpent =
     useCallback(() => {
@@ -159,7 +160,10 @@ function ExamPage() {
     if (remainingTime > 0 && initialTotalTimeRef.current === 0) {
       initialTotalTimeRef.current = remainingTime;
       liveRemainingRef.current = remainingTime;
+      const t = setTimeout(() => setInitialTotalTime(remainingTime), 0);
+      return () => clearTimeout(t);
     }
+    return undefined;
   }, [remainingTime]);
 
   useEffect(() => {
@@ -238,7 +242,7 @@ function ExamPage() {
       (answer) => answer !== null && answer !== undefined
     ).length;
 
-  const totalExamSeconds = initialTotalTimeRef.current || remainingTime || 0;
+  const totalExamSeconds = initialTotalTime || remainingTime || 0;
   const idealSecondsPerQuestion =
     examQuestions.length > 0 && totalExamSeconds > 0
       ? totalExamSeconds / examQuestions.length
@@ -1020,7 +1024,8 @@ function ExamPage() {
         ? Math.min(Math.floor(saved), MAX_TAB_WARNINGS)
         : 0;
     warningCountRef.current = validSaved;
-    setWarningCount(validSaved);
+    const t = setTimeout(() => setWarningCount(validSaved), 0);
+    return () => clearTimeout(t);
   }, [activeAttemptId]);
 
   const supportsFullscreen =
