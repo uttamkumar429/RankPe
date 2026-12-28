@@ -65,36 +65,36 @@ function QuestionSelector({
   //
   // ==========================================
 
-const [
-  selectedQuestionMap,
-  setSelectedQuestionMap,
-] = useState(() => {
-  if (
-    !Array.isArray(
-      selectedQuestionDetails
-    )
-  ) {
-    return {};
-  }
-
-  const map = {};
-
-  for (
-    const question of
-      selectedQuestionDetails
-  ) {
+  const [
+    selectedQuestionMap,
+    setSelectedQuestionMap,
+  ] = useState(() => {
     if (
-      question &&
-      typeof question === "object" &&
-      question._id
+      !Array.isArray(
+        selectedQuestionDetails
+      )
     ) {
-      map[question._id] =
-        question;
+      return {};
     }
-  }
 
-  return map;
-});
+    const map = {};
+
+    for (
+      const question of
+        selectedQuestionDetails
+    ) {
+      if (
+        question &&
+        typeof question === "object" &&
+        question._id
+      ) {
+        map[question._id] =
+          question;
+      }
+    }
+
+    return map;
+  });
 
   // ==========================================
   // FETCH FIRST PAGE
@@ -120,7 +120,7 @@ const [
             subject,
             difficulty,
 
-            // Stable default ordering.
+            // Stable default ordering (latest uploaded on top).
             sortBy: "createdAt",
             order: "desc",
           })
@@ -157,12 +157,6 @@ const [
         setHasMore(
           currentPage < totalPages
         );
-
-        // ------------------------------------
-        // Preserve question details for
-        // currently selected questions.
-        // ------------------------------------
-
       } catch (requestError) {
         if (!isActive) {
           return;
@@ -243,10 +237,6 @@ const [
       const totalPages =
         Number(data.totalPages) || 1;
 
-      // ------------------------------------
-      // Append without duplicates
-      // ------------------------------------
-
       setQuestions(
         (previousQuestions) => {
           const existingIds =
@@ -279,10 +269,6 @@ const [
       setHasMore(
         currentPage < totalPages
       );
-
-      // ------------------------------------
-      // Store selected question details
-      // ------------------------------------
 
       setSelectedQuestionMap(
         (previous) => {
@@ -321,79 +307,71 @@ const [
   // TOGGLE QUESTION
   // ==========================================
 
-const toggleQuestion = (
-  questionOrId
-) => {
-  const questionId =
-    typeof questionOrId === "string"
-      ? questionOrId
-      : questionOrId?._id;
+  const toggleQuestion = (
+    questionOrId
+  ) => {
+    const questionId =
+      typeof questionOrId === "string"
+        ? questionOrId
+        : questionOrId?._id;
 
-  if (!questionId) {
-    return;
-  }
+    if (!questionId) {
+      return;
+    }
 
-  const question =
-    typeof questionOrId === "object"
-      ? questionOrId
-      : questions.find(
-          (item) =>
-            item._id === questionId
-        );
+    const question =
+      typeof questionOrId === "object"
+        ? questionOrId
+        : questions.find(
+            (item) =>
+              item._id === questionId
+          );
 
-  const isSelected =
-    selectedQuestions.includes(
-      questionId
-    );
+    const isSelected =
+      selectedQuestions.includes(
+        questionId
+      );
 
-  // ========================================
-  // UNSELECT
-  // ========================================
+    if (isSelected) {
+      setSelectedQuestions(
+        selectedQuestions.filter(
+          (selectedId) =>
+            selectedId !== questionId
+        )
+      );
 
-  if (isSelected) {
+      setSelectedQuestionMap(
+        (previous) => {
+          const next = {
+            ...previous,
+          };
+
+          delete next[questionId];
+
+          return next;
+        }
+      );
+
+      return;
+    }
+
     setSelectedQuestions(
-      selectedQuestions.filter(
-        (selectedId) =>
-          selectedId !== questionId
-      )
-    );
-
-    setSelectedQuestionMap(
-      (previous) => {
-        const next = {
-          ...previous,
-        };
-
-        delete next[questionId];
-
-        return next;
-      }
-    );
-
-    return;
-  }
-
-  // ========================================
-  // SELECT
-  // ========================================
-
-  setSelectedQuestions(
-    (previous) => [
-      ...previous,
-      questionId,
-    ]
-  );
-
-  if (question) {
-    setSelectedQuestionMap(
-      (previous) => ({
+      (previous) => [
         ...previous,
-        [questionId]:
-          question,
-      })
+        questionId,
+      ]
     );
-  }
-};
+
+    if (question) {
+      setSelectedQuestionMap(
+        (previous) => ({
+          ...previous,
+          [questionId]:
+            question,
+        })
+      );
+    }
+  };
 
   // ==========================================
   // SELECT ALL CURRENT PAGE
@@ -415,8 +393,6 @@ const toggleQuestion = (
       ...currentPageIds,
     ];
 
-    // Remove duplicates while
-    // preserving insertion order.
     const uniqueIds = [
       ...new Set(mergedIds),
     ];
@@ -441,6 +417,43 @@ const toggleQuestion = (
         return next;
       }
     );
+  };
+
+  // ==========================================
+  // SELECT TOP N LATEST QUESTIONS
+  // ==========================================
+
+  const handleSelectTopN = (count) => {
+    const parsedCount = parseInt(count, 10);
+
+    if (
+      !Number.isFinite(parsedCount) ||
+      parsedCount <= 0 ||
+      !questions.length
+    ) {
+      return;
+    }
+
+    const limitedQuestions =
+      questions.slice(
+        0,
+        Math.min(parsedCount, questions.length)
+      );
+
+    const nextIds =
+      limitedQuestions.map(
+        (question) =>
+          question._id
+      );
+
+    const nextMap = {};
+
+    for (const question of limitedQuestions) {
+      nextMap[question._id] = question;
+    }
+
+    setSelectedQuestions(nextIds);
+    setSelectedQuestionMap(nextMap);
   };
 
   // ==========================================
@@ -548,8 +561,12 @@ const toggleQuestion = (
             )
           ),
         ]}
+        loadedCount={questions.length}
         onSelectAll={
           handleSelectAll
+        }
+        onSelectTopN={
+          handleSelectTopN
         }
         onClearSelection={
           handleClearSelection
@@ -579,7 +596,7 @@ const toggleQuestion = (
             <span className="font-semibold">
               {totalQuestions}
             </span>{" "}
-            matching questions.
+            matching questions (newest uploaded first).
           </p>
         </div>
 

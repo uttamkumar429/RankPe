@@ -1,8 +1,12 @@
+import { useState } from "react";
 import {
   Search,
   CheckSquare,
   Square,
+  ListChecks,
 } from "lucide-react";
+
+const QUICK_PRESETS = [25, 50, 75, 100];
 
 function QuestionSelectorToolbar({
   search,
@@ -12,11 +16,26 @@ function QuestionSelectorToolbar({
   difficulty,
   onDifficultyChange,
   subjects = [],
+  loadedCount = 0,
   onSelectAll,
+  onSelectTopN,
   onClearSelection,
 }) {
+  const [topCount, setTopCount] = useState("75");
+
+  const applyTopN = (value = topCount) => {
+    const parsed = parseInt(value, 10);
+
+    if (!Number.isFinite(parsed) || parsed <= 0 || !onSelectTopN) {
+      return;
+    }
+
+    setTopCount(String(parsed));
+    onSelectTopN(parsed);
+  };
+
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="grid gap-4 lg:grid-cols-4">
         {/* =================================
             Search
@@ -123,6 +142,62 @@ function QuestionSelectorToolbar({
             Clear
           </button>
         </div>
+      </div>
+
+      {/* =================================
+          Quick Select Latest N Questions
+      ================================= */}
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
+        <span className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+          <ListChecks size={18} className="text-blue-600" />
+          Select Latest:
+        </span>
+
+        <input
+          type="number"
+          min="1"
+          max={loadedCount > 0 ? loadedCount : 500}
+          value={topCount}
+          onChange={(event) => setTopCount(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              applyTopN();
+            }
+          }}
+          placeholder="75"
+          className="w-24 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+        />
+
+        <button
+          type="button"
+          disabled={!loadedCount}
+          onClick={() => applyTopN()}
+          className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Select Top {topCount || "N"}
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {QUICK_PRESETS.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              disabled={!loadedCount}
+              onClick={() => applyTopN(preset)}
+              className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Top {preset}
+            </button>
+          ))}
+        </div>
+
+        {loadedCount > 0 && parseInt(topCount, 10) > loadedCount && (
+          <span className="text-xs text-amber-600">
+            Currently {loadedCount} loaded — click &quot;Load More Questions&quot; below to select more.
+          </span>
+        )}
       </div>
     </section>
   );
