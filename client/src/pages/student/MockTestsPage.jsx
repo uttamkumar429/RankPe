@@ -83,6 +83,33 @@ const MOCK_TYPE_META = {
   },
 };
 
+const STAGE_META = {
+  CBT_1: {
+    label: "CBT 1",
+    cls: "bg-teal-50 text-teal-700 border-teal-200",
+  },
+  CBT_2: {
+    label: "CBT 2",
+    cls: "bg-violet-50 text-violet-700 border-violet-200",
+  },
+  TIER_1: {
+    label: "Tier 1",
+    cls: "bg-sky-50 text-sky-700 border-sky-200",
+  },
+  TIER_2: {
+    label: "Tier 2",
+    cls: "bg-rose-50 text-rose-700 border-rose-200",
+  },
+};
+
+const detectMockStage = (exam = {}) => {
+  const hay = `${exam.title || ""} ${exam.description || ""} ${exam.stage || ""} ${exam.tier || ""}`;
+  if (/\bcbt\s*[-–]?\s*1\b/i.test(hay)) return "CBT_1";
+  if (/\bcbt\s*[-–]?\s*2\b/i.test(hay)) return "CBT_2";
+  if (/\btier\s*[-–]?\s*1\b/i.test(hay)) return "TIER_1";
+  if (/\btier\s*[-–]?\s*2\b/i.test(hay)) return "TIER_2";
+  return "";
+};
 
 const ALLOWED_MOCK_TYPES = new Set(["FULL_LENGTH", "HALF_LENGTH", "SECTIONAL"]);
 
@@ -104,7 +131,6 @@ const normalizeSubjectName = (raw = "") => {
   return s;
 };
 
-
 const formatRemainingBadge = (seconds) => {
   if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) {
     return "";
@@ -121,7 +147,7 @@ const isMixedExam = (exam = {}) => {
   if (!ALLOWED_MOCK_TYPES.has(mt)) return true;
   const subj = String(exam.subject || "").toLowerCase();
   const title = String(exam.title || "").toLowerCase();
-  return subj.startsWith("mixed") || /mix(ed)?\s*test/.test(title);
+  return subj.startsWith("mixed") || /mix(ed)?\s*test/.test(title);
 };
 
 function MockTestsPage() {
@@ -133,6 +159,7 @@ function MockTestsPage() {
   const loading = useSelector(selectExamLoading);
 
   const [lengthFilter, setLengthFilter] = useState("ALL");
+  const [stageFilter, setStageFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [selectedStream, setSelectedStream] = useState(() => getSavedBsebStream());
   const [selectedSubject, setSelectedSubject] = useState("All");
@@ -151,6 +178,7 @@ function MockTestsPage() {
   const handleStreamChange = (val) => {
     setSelectedStream(val);
     setSelectedSubject("All");
+    setStageFilter("ALL");
     saveBsebStream(val);
   };
 
@@ -173,9 +201,51 @@ function MockTestsPage() {
     [exams, showStreamFilter, selectedStream]
   );
 
+  const stageTabs = useMemo(() => {
+    const lowExam = preferredExam.toLowerCase();
+    const isRailway = lowExam.includes("railway") || lowExam.includes("ntpc") || lowExam.includes("alp");
+    const isSscTiered =
+      lowExam.includes("cgl") || lowExam.includes("chsl") || lowExam.includes("cpo");
+
+    const stageCounts = { CBT_1: 0, CBT_2: 0, TIER_1: 0, TIER_2: 0 };
+    freeMocks.forEach((e) => {
+      const st = detectMockStage(e);
+      if (st && st in stageCounts) stageCounts[st] += 1;
+    });
+
+    if (isRailway || stageCounts.CBT_1 > 0 || stageCounts.CBT_2 > 0) {
+      return {
+        label: "Exam Stage:",
+        tabs: [
+          { id: "ALL", label: "All Stages", count: freeMocks.length },
+          { id: "CBT_1", label: "CBT 1", count: stageCounts.CBT_1 },
+          { id: "CBT_2", label: "CBT 2", count: stageCounts.CBT_2 },
+        ],
+      };
+    }
+
+    if (isSscTiered || stageCounts.TIER_1 > 0 || stageCounts.TIER_2 > 0) {
+      return {
+        label: "Exam Tier:",
+        tabs: [
+          { id: "ALL", label: "All Tiers", count: freeMocks.length },
+          { id: "TIER_1", label: "Tier 1", count: stageCounts.TIER_1 },
+          { id: "TIER_2", label: "Tier 2", count: stageCounts.TIER_2 },
+        ],
+      };
+    }
+
+    return null;
+  }, [freeMocks, preferredExam]);
+
+  const stageScopedMocks = useMemo(() => {
+    if (!stageTabs || stageFilter === "ALL") return freeMocks;
+    return freeMocks.filter((exam) => detectMockStage(exam) === stageFilter);
+  }, [freeMocks, stageTabs, stageFilter]);
+
   const subjectOptions = useMemo(() => {
     const uniq = new Set();
-    freeMocks.forEach((e) => {
+    stageScopedMocks.forEach((e) => {
       const s = normalizeSubjectName(e.subject);
       if (s) uniq.add(s);
     });
@@ -187,14 +257,14 @@ function MockTestsPage() {
       if (ib !== -1) return 1;
       return a.localeCompare(b);
     });
-  }, [freeMocks]);
+  }, [stageScopedMocks]);
 
   const subjectScopedMocks = useMemo(() => {
-    if (selectedSubject === "All") return freeMocks;
-    return freeMocks.filter(
+    if (selectedSubject === "All") return stageScopedMocks;
+    return stageScopedMocks.filter(
       (exam) => normalizeSubjectName(exam.subject) === selectedSubject
     );
-  }, [freeMocks, selectedSubject]);
+  }, [stageScopedMocks, selectedSubject]);
 
   const counts = useMemo(() => {
     const c = {
@@ -388,7 +458,7 @@ function MockTestsPage() {
         </div>
       </div>
 
-      {/* Filter Row: Free Badge + Target Exam + Subject-Wise Tabs */}
+      {/* Filter Row: Free Badge + Target Exam + Stage/Tier Tabs + Subject-Wise Tabs */}
       <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -397,45 +467,83 @@ function MockTestsPage() {
             </span>
           </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {preferredExam ? (
-            <>
-              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                <Sparkles size={12} /> {preferredExam}
-              </span>
-              {showStreamFilter && (
-                <select
-                  value={selectedStream}
-                  onChange={(e) => handleStreamChange(e.target.value)}
-                  aria-label="Select 12th Board Stream"
-                  className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 outline-none focus:ring-2 focus:ring-indigo-400"
+          <div className="flex flex-wrap items-center gap-2">
+            {preferredExam ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                  <Sparkles size={12} /> {preferredExam}
+                </span>
+                {showStreamFilter && (
+                  <select
+                    value={selectedStream}
+                    onChange={(e) => handleStreamChange(e.target.value)}
+                    aria-label="Select 12th Board Stream"
+                    className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 outline-none focus:ring-2 focus:ring-indigo-400"
+                  >
+                    {BSEB_STREAM_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigate("/student/profile")}
+                  className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
                 >
-                  {BSEB_STREAM_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              )}
+                  Change Exam
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 onClick={() => navigate("/student/profile")}
-                className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
+                className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-600"
               >
-                Change Exam
+                Set Exam Preference
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => navigate("/student/profile")}
-              className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-600"
-            >
-              Set Exam Preference
-            </button>
-          )}
+            )}
           </div>
         </div>
+
+        {/* CBT 1 / CBT 2 (Railway) or Tier 1 / Tier 2 (SSC) Filter */}
+        {stageTabs && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-400">
+              {stageTabs.label}
+            </span>
+            {stageTabs.tabs.map((tab) => {
+              const active = stageFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setStageFilter(tab.id);
+                    setSelectedSubject("All");
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] text-white shadow-xs"
+                      : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-white text-slate-600"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {subjectOptions.length > 0 && (
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -497,6 +605,8 @@ function MockTestsPage() {
             const mtMeta =
               MOCK_TYPE_META[exam.mockType || "FULL_LENGTH"] ||
               MOCK_TYPE_META.FULL_LENGTH;
+            const stageKey = detectMockStage(exam);
+            const stageBadge = stageKey ? STAGE_META[stageKey] : null;
             const isLocked = exam.isPaid && !exam.isPurchased;
             const isBusy = paymentExamId === exam._id;
 
@@ -514,6 +624,13 @@ function MockTestsPage() {
                       >
                         {mtMeta.label}
                       </span>
+                      {stageBadge && (
+                        <span
+                          className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${stageBadge.cls}`}
+                        >
+                          {stageBadge.label}
+                        </span>
+                      )}
                       {exam.targetExam && (
                         <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
                           {exam.targetExam}
