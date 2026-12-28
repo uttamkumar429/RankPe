@@ -3,6 +3,22 @@ import { X, Upload, Layers, CheckCircle2 } from "lucide-react";
 import api from "../../services/api";
 import { toastService } from "../../lib/toast";
 
+const TARGET_EXAM_OPTIONS = [
+  "Railway - NTPC",
+  "Railway - Group D",
+  "Railway - ALP",
+  "SSC - CGL",
+  "SSC - CHSL",
+  "SSC - GD",
+  "SSC - MTS",
+  "SSC - CPO",
+  "Class 12th (Board Exam)",
+  "Class 10th (Board Exam)",
+  "Bihar Police",
+  "Bihar Police SI",
+  "BPSC",
+];
+
 function BulkMockImportModal({ isOpen, onClose, onSuccess }) {
   const [file, setFile] = useState(null);
   const [baseTitle, setBaseTitle] = useState("Mock Test");
@@ -123,7 +139,7 @@ function BulkMockImportModal({ isOpen, onClose, onSuccess }) {
                 type="text"
                 value={baseTitle}
                 onChange={(e) => setBaseTitle(e.target.value)}
-                placeholder="e.g. SSC GD Mock Test"
+                placeholder="e.g. Railway NTPC CBT 1 Mock Test"
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
               />
               <p className="mt-1 text-xs text-slate-500">
@@ -188,15 +204,23 @@ function BulkMockImportModal({ isOpen, onClose, onSuccess }) {
 
             <div className="sm:col-span-2">
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Target Exam (Optional)
+                Target Exam (Student Mock Tests Filter)
               </label>
-              <input
-                type="text"
+              <select
                 value={targetExam}
                 onChange={(e) => setTargetExam(e.target.value)}
-                placeholder="Auto-detect from Excel (e.g. Class 12th (Board Exam))"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-              />
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+              >
+                <option value="">Auto-detect &amp; Normalize from Excel</option>
+                {TARGET_EXAM_OPTIONS.map((exam) => (
+                  <option key={exam} value={exam}>
+                    {exam}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-slate-500">
+                Exact category choose karein taki student portal par sahi exam ke andar turant dikhe.
+              </p>
             </div>
 
             <div className="sm:col-span-2">
@@ -232,7 +256,7 @@ function BulkMockImportModal({ isOpen, onClose, onSuccess }) {
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
                 {(result.tests || []).map((t) => (
                   <li key={t._id}>
-                    <strong>{t.title}</strong> — {t.totalQuestions} Qs ({t.totalMarks} marks, {t.status})
+                    <strong>{t.title}</strong> [{t.targetExam}] — {t.totalQuestions} Qs ({t.totalMarks} marks, {t.status})
                   </li>
                 ))}
               </ul>

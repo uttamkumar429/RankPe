@@ -59,13 +59,40 @@ const normalizeKey = (h) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 
+const normalizeTargetExam = (raw) => {
+  const s = cellToText(raw);
+  if (!s) return "";
+  const lower = s.toLowerCase();
+
+  if (lower.includes("ntpc")) return "Railway - NTPC";
+  if (lower.includes("group d") || lower.includes("group-d")) return "Railway - Group D";
+  if (lower.includes("alp")) return "Railway - ALP";
+  if (lower.includes("ssc") && lower.includes("gd")) return "SSC - GD";
+  if (lower.includes("ssc") && lower.includes("cgl")) return "SSC - CGL";
+  if (lower.includes("ssc") && lower.includes("chsl")) return "SSC - CHSL";
+  if (lower.includes("ssc") && lower.includes("mts")) return "SSC - MTS";
+  if (lower.includes("ssc") && lower.includes("cpo")) return "SSC - CPO";
+  if (lower.includes("12th") || lower.includes("class 12") || lower.includes("inter")) {
+    return "Class 12th (Board Exam)";
+  }
+  if (lower.includes("10th") || lower.includes("class 10") || lower.includes("matric")) {
+    return "Class 10th (Board Exam)";
+  }
+  if (lower.includes("daroga") || lower.includes("si")) return "Bihar Police SI";
+  if (lower.includes("bihar police")) return "Bihar Police";
+  if (lower.includes("bpsc")) return "BPSC";
+
+  return s;
+};
+
 const escapeRegex = (text) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * POST /api/tests/bulk-auto-split
  * Uploads a single 19-column RankPe Excel (.xlsx) and automatically splits
- * questions into multiple Mock Tests (e.g. 700 Qs / 100 = 7 Mock Tests).
+ * questions into multiple Mock Tests (e.g. 500 Qs / 100 = 5 Mock Tests).
+ * Automatically normalizes targetExam (e.g. "RRB NTPC CBT-1..." -> "Railway - NTPC").
  */
 exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   if (!req.file || !req.file.buffer) {
@@ -80,13 +107,12 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   const startNumber = Math.max(1, parseInt(req.body.startNumber, 10) || 1);
   const duration = Math.max(1, Math.min(360, parseInt(req.body.duration, 10) || 90));
   const subjectOverride = cellToText(req.body.subject);
-  const targetExamOverride = cellToText(req.body.targetExam);
+  const targetExamOverride = normalizeTargetExam(req.body.targetExam);
   const description = cellToText(req.body.description);
   const autoPublish =
     String(req.body.autoPublish ?? "true").toLowerCase() !== "false";
   const mockFormat = cellToText(req.body.mockFormat);
 
-  // Load Excel workbook safely
   const workbook = new ExcelJS.Workbook();
   try {
     await workbook.xlsx.load(req.file.buffer);
@@ -106,7 +132,6 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Excel sheet is empty or missing data rows.");
   }
 
-  // Map header columns (flexible case/space matching)
   const headerMap = {};
   ws.getRow(1).eachCell((cell, colNumber) => {
     const key = normalizeKey(cell.value);
@@ -157,7 +182,8 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
       subjectOverride || getVal(row, ["subject"]) || "General";
     const rowChapter = getVal(row, ["chapter", "topic"]) || "Mixed Full Syllabus";
     const rowTargetExam =
-      targetExamOverride || getVal(row, ["targetexam", "exam"]) || "";
+      targetExamOverride ||
+      normalizeTargetExam(getVal(row, ["targetexam", "exam"]));
     const rowMarks = Number(getVal(row, ["marks", "mark"]));
     const marks = Number.isFinite(rowMarks) && rowMarks >= 1 ? rowMarks : 1;
     const rowNeg = Number(
@@ -202,12 +228,10 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
     );
   }
 
-  // Insert all questions in one fast batch
   const insertedQuestions = await Question.insertMany(parsedQuestions, {
     ordered: true,
   });
 
-  // Chunk inserted questions into groups of `questionsPerMock`
   const chunks = [];
   for (let i = 0; i < insertedQuestions.length; i += questionsPerMock) {
     chunks.push(insertedQuestions.slice(i, i + questionsPerMock));
@@ -222,7 +246,6 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
     const mockNum = startNumber + idx;
     let title = `${baseTitle} ${mockNum}`.trim();
 
-    // Avoid 409 title collision if a test with that exact name exists
     const exists = await Test.findOne({
       title: { $regex: `^${escapeRegex(title)}$`, $options: "i" },
     }).lean();
@@ -232,7 +255,10 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
 
     const totalMarks = chunk.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
     const chunkSubject = subjectOverride || chunk[0].subject || "General";
-    const chunkTargetExam = targetExamOverride || chunk[0].targetExam || "";
+    const chunkTargetExam =
+      targetExamOverride ||
+      normalizeTargetExam(chunk[0].targetExam || "") ||
+      "";
 
     const testPayload = {
       title,
@@ -262,7 +288,7 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
     const createdTest = await Test.create(testPayload);
 
     if (autoPublish) {
-      await TestSnapshot.create({
+      const snapPayload = {
         testId: createdTest._id,
         title: createdTest.title,
         subject: createdTest.subject,
@@ -295,12 +321,19 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
           marks: q.marks,
           negativeMarks: q.negativeMarks || 0,
         })),
-      });
+      };
+
+      if (chunkTargetExam && TestSnapshot.schema.path("targetExam")) {
+        snapPayload.targetExam = chunkTargetExam;
+      }
+
+      await TestSnapshot.create(snapPayload);
     }
 
     createdTests.push({
       _id: createdTest._id,
       title: createdTest.title,
+      targetExam: chunkTargetExam || "All Exams",
       totalQuestions: createdTest.totalQuestions,
       totalMarks: createdTest.totalMarks,
       status: createdTest.status,
