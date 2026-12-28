@@ -308,7 +308,7 @@ function MistakeNotebookPage() {
           <button
             type="button"
             onClick={exitPractice}
-            className="mt-7 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white shadow-md transition hover:bg-blue-700"
+            className="mt-7 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-6 py-3 font-semibold text-white shadow-md transition hover:from-[#0B162C] hover:to-[#0891B2]"
           >
             <ArrowLeft size={18} />
             Back to Mistake Notebook
@@ -353,7 +353,7 @@ function MistakeNotebookPage() {
         {/* Progress Bar */}
         <div className="mb-5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-300"
+            className="h-full rounded-full bg-gradient-to-r from-[#0E4B68] to-[#06B6D4] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -448,7 +448,7 @@ function MistakeNotebookPage() {
                 <button
                   type="button"
                   onClick={handleNextQuestion}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-blue-700"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-6 py-3 text-sm font-semibold text-white shadow-md transition hover:from-[#0B162C] hover:to-[#0891B2]"
                 >
                   {currentIdx + 1 >= practiceQueue.length ? "Finish Revision" : "Next Question"}
                   <ChevronRight size={18} />
@@ -467,7 +467,7 @@ function MistakeNotebookPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
       {/* Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 p-6 text-white shadow-lg sm:p-8">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-6 text-white shadow-lg shadow-cyan-950/20 sm:p-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-xs">
@@ -541,7 +541,7 @@ function MistakeNotebookPage() {
               onClick={() => setTab("ACTIVE")}
               className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
                 tab === "ACTIVE"
-                  ? "bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400"
+                  ? "bg-white text-[#0E4B68] shadow-xs dark:bg-slate-900 dark:text-cyan-400"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-400"
               }`}
             >
@@ -585,7 +585,7 @@ function MistakeNotebookPage() {
               <button
                 type="button"
                 onClick={() => startPractice(filteredItems)}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:from-[#0B162C] hover:to-[#0891B2]"
               >
                 <Play size={16} />
                 Re-test My Mistakes ({Math.min(filteredItems.length, 25)})
@@ -606,7 +606,7 @@ function MistakeNotebookPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search question, subject, or chapter..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none focus:border-[#0891B2] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
@@ -616,7 +616,7 @@ function MistakeNotebookPage() {
               setSelectedSubject(e.target.value);
               setSelectedChapter("All");
             }}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-[#0891B2] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="All">All Subjects</option>
             {subjects.map((subj) => (
@@ -629,7 +629,7 @@ function MistakeNotebookPage() {
           <select
             value={selectedChapter}
             onChange={(e) => setSelectedChapter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-[#0891B2] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="All">All Chapters</option>
             {availableChapters.map((c) => (
@@ -776,7 +776,7 @@ function MistakeNotebookPage() {
                 <button
                   type="button"
                   onClick={() => toggleExpand(item.questionId)}
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#0E4B68] hover:text-[#0891B2] dark:text-cyan-400"
                 >
                   {isExpanded ? "Hide Answer & Explanation" : "View Answer & Formula"}
                   {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}

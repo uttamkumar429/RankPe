@@ -225,7 +225,7 @@ function HelpCentrePage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-10">
       {/* Hero Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 p-6 text-white shadow-sm sm:p-8">
+      <div className="rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-6 text-white shadow-lg shadow-cyan-950/20 sm:p-8">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-xs">
@@ -267,7 +267,7 @@ function HelpCentrePage() {
             onClick={() => setActiveTab("faq")}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
               activeTab === "faq"
-                ? "bg-white text-blue-700 shadow-xs"
+                ? "bg-white text-[#0E4B68] shadow-xs"
                 : "bg-white/15 text-white hover:bg-white/25"
             }`}
           >
@@ -280,7 +280,7 @@ function HelpCentrePage() {
             onClick={() => setActiveTab("new")}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
               activeTab === "new"
-                ? "bg-white text-blue-700 shadow-xs"
+                ? "bg-white text-[#0E4B68] shadow-xs"
                 : "bg-white/15 text-white hover:bg-white/25"
             }`}
           >
@@ -293,7 +293,7 @@ function HelpCentrePage() {
             onClick={() => setActiveTab("tickets")}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
               activeTab === "tickets"
-                ? "bg-white text-blue-700 shadow-xs"
+                ? "bg-white text-[#0E4B68] shadow-xs"
                 : "bg-white/15 text-white hover:bg-white/25"
             }`}
           >
@@ -324,7 +324,7 @@ function HelpCentrePage() {
             href={gmailComposeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-blue-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0891B2]"
           >
             <Mail size={15} />
             <span>Send via Gmail</span>
@@ -361,7 +361,7 @@ function HelpCentrePage() {
                 onClick={() => setFaqCategory(cat)}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition sm:text-sm ${
                   faqCategory === cat
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] text-white shadow-xs"
                     : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >
@@ -378,7 +378,7 @@ function HelpCentrePage() {
               <button
                 type="button"
                 onClick={() => setActiveTab("new")}
-                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2 text-sm font-medium text-white hover:from-[#0B162C] hover:to-[#0891B2]"
               >
                 <Send size={15} />
                 <span>Raise a Support Ticket Instead</span>
@@ -399,7 +399,7 @@ function HelpCentrePage() {
                       className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left hover:bg-slate-50"
                     >
                       <div className="space-y-1">
-                        <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                        <span className="inline-block rounded-md bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-[#0E4B68]">
                           {item.category}
                         </span>
                         <h3 className="text-sm font-semibold text-slate-900 sm:text-base">
@@ -424,7 +424,7 @@ function HelpCentrePage() {
           )}
 
           {/* Bottom CTA */}
-          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-cyan-100 bg-cyan-50/50 p-5 sm:flex-row sm:items-center">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
                 Still have a doubt or facing an issue?
@@ -436,7 +436,7 @@ function HelpCentrePage() {
             <button
               type="button"
               onClick={() => setActiveTab("new")}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-blue-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0891B2]"
             >
               <Send size={15} />
               <span>Raise a Ticket</span>
@@ -466,7 +466,7 @@ function HelpCentrePage() {
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, category: e.target.value }))
                   }
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#0891B2] focus:ring-2 focus:ring-cyan-100"
                 >
                   {TICKET_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -485,7 +485,7 @@ function HelpCentrePage() {
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, priority: e.target.value }))
                   }
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#0891B2] focus:ring-2 focus:ring-cyan-100"
                 >
                   <option value="low">Low — General query</option>
                   <option value="normal">Normal — Standard issue</option>
@@ -506,7 +506,7 @@ function HelpCentrePage() {
                   setForm((prev) => ({ ...prev, subject: e.target.value }))
                 }
                 placeholder="e.g., Payment deducted for Pro Plan / Wrong answer in GK Mock Test 1"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#0891B2] focus:ring-2 focus:ring-cyan-100"
                 required
               />
             </div>
@@ -523,7 +523,7 @@ function HelpCentrePage() {
                   setForm((prev) => ({ ...prev, message: e.target.value }))
                 }
                 placeholder="Include test name, question number, or payment reference ID if applicable..."
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#0891B2] focus:ring-2 focus:ring-cyan-100"
                 required
               />
               <p className="mt-1 text-right text-xs text-slate-400">
@@ -535,7 +535,7 @@ function HelpCentrePage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0891B2] disabled:opacity-60"
               >
                 <Send size={16} />
                 <span>{submitting ? "Submitting..." : "Submit Ticket"}</span>
@@ -564,7 +564,7 @@ function HelpCentrePage() {
               <button
                 type="button"
                 onClick={() => setActiveTab("new")}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2 text-sm font-medium text-white hover:from-[#0B162C] hover:to-[#0891B2]"
               >
                 <Send size={15} />
                 <span>Raise Your First Ticket</span>
@@ -585,7 +585,7 @@ function HelpCentrePage() {
                         <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
                           {ticket.ticketCode}
                         </span>
-                        <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+                        <span className="rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-medium text-[#0E4B68]">
                           {ticket.category}
                         </span>
                         <span className="text-xs text-slate-400">

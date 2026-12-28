@@ -78,7 +78,7 @@ function CurrentAffairsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 p-6 text-white shadow-sm sm:p-7">
+      <div className="rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-6 text-white shadow-lg shadow-cyan-950/20 sm:p-7">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold sm:text-3xl">
@@ -99,7 +99,7 @@ function CurrentAffairsPage() {
                 onClick={() => handleGlobalLangChange("en")}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                   globalLang === "en"
-                    ? "bg-white text-indigo-700 shadow-xs"
+                    ? "bg-white text-[#0E4B68] shadow-xs"
                     : "text-white hover:bg-white/10"
                 }`}
               >
@@ -111,7 +111,7 @@ function CurrentAffairsPage() {
                 onClick={() => handleGlobalLangChange("hi")}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                   globalLang === "hi"
-                    ? "bg-orange-500 text-white shadow-xs"
+                    ? "bg-white text-[#0E4B68] shadow-xs"
                     : "text-white hover:bg-white/10"
                 }`}
               >
@@ -145,7 +145,7 @@ function CurrentAffairsPage() {
             onClick={() => setCategory(cat.key)}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
               category === cat.key
-                ? "bg-indigo-600 text-white shadow-xs"
+                ? "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] text-white shadow-xs"
                 : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
             }`}
           >
@@ -157,7 +157,7 @@ function CurrentAffairsPage() {
       {/* Content */}
       {loading ? (
         <div className="flex h-60 items-center justify-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#0891B2] border-t-transparent" />
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
@@ -222,7 +222,7 @@ function CurrentAffairsPage() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                    <span className="rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-[#0E4B68]">
                       {showHi && catObj ? catObj.hi : item.category}
                     </span>
 
@@ -239,7 +239,7 @@ function CurrentAffairsPage() {
                           }
                           className={`rounded-full px-2.5 py-0.5 transition ${
                             !showHi
-                              ? "bg-emerald-600 text-white"
+                              ? "bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] text-white"
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
@@ -255,7 +255,7 @@ function CurrentAffairsPage() {
                           }
                           className={`rounded-full px-2.5 py-0.5 transition ${
                             showHi
-                              ? "bg-orange-500 text-white"
+                              ? "bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] text-white"
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
@@ -284,8 +284,8 @@ function CurrentAffairsPage() {
 
                 {/* Interactive Quick Quiz */}
                 {hasQuiz && (
-                  <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-blue-700">
+                  <div className="mt-5 rounded-xl border border-cyan-100 bg-cyan-50/40 p-4">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#0E4B68]">
                       <HelpCircle size={15} />
                       {showHi
                         ? "त्वरित अभ्यास प्रश्न"
@@ -300,7 +300,7 @@ function CurrentAffairsPage() {
                         const isPicked = selectedIdx === idx;
                         const isRight = idx === Number(item.quizAnswerIndex);
                         let cls =
-                          "border-slate-200 bg-white text-slate-800 hover:border-blue-400";
+                          "border-slate-200 bg-white text-slate-800 hover:border-[#0891B2]";
                         if (selectedIdx !== undefined) {
                           if (isRight) {
                             cls =

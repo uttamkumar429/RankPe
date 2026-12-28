@@ -322,7 +322,7 @@ function SubscriptionPage() {
         Back
       </button>
 
-      <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-6 sm:p-8 shadow-sm">
+      <div className="rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] text-white p-6 sm:p-8 shadow-lg shadow-cyan-950/20">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold mb-3">
           <Sparkles className="w-3.5 h-3.5" />
           One-Time Payment • No Monthly Auto-Debit
@@ -343,7 +343,7 @@ function SubscriptionPage() {
             onClick={() => setActiveTab("BOARD")}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
               activeTab === "BOARD"
-                ? "bg-white text-blue-700 shadow-sm"
+                ? "bg-white text-[#0E4B68] shadow-sm"
                 : "text-white hover:bg-white/10"
             }`}
           >
@@ -355,7 +355,7 @@ function SubscriptionPage() {
             onClick={() => setActiveTab("GOVT")}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
               activeTab === "GOVT"
-                ? "bg-white text-blue-700 shadow-sm"
+                ? "bg-white text-[#0E4B68] shadow-sm"
                 : "text-white hover:bg-white/10"
             }`}
           >
@@ -398,13 +398,13 @@ function SubscriptionPage() {
                 key={plan.code}
                 className={`rounded-2xl border p-6 bg-white flex flex-col justify-between transition ${
                   isBestValue
-                    ? "border-blue-500 ring-1 ring-blue-500 shadow-md"
+                    ? "border-[#0891B2] ring-1 ring-[#0891B2] shadow-md"
                     : "border-slate-200 shadow-sm"
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0E4B68]">
                       <Award className="w-4 h-4" />
                       {plan.name}
                     </span>
@@ -432,7 +432,7 @@ function SubscriptionPage() {
                     {currentMeta.features.map((feat, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         {idx === currentMeta.features.length - 1 ? (
-                          <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                          <ShieldCheck className="w-4 h-4 text-[#0891B2] shrink-0 mt-0.5" />
                         ) : (
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                         )}
@@ -448,8 +448,8 @@ function SubscriptionPage() {
                   onClick={() => handleBuyPass(plan.code)}
                   className={`mt-6 w-full py-3 rounded-xl font-semibold text-sm transition ${
                     isBestValue
-                      ? "bg-blue-600 text-white hover:bg-blue-700"
-                      : "bg-slate-900 text-white hover:bg-slate-800"
+                      ? "bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] text-white hover:from-[#0B162C] hover:to-[#0891B2]"
+                      : "bg-[#0B162C] text-white hover:bg-[#0E4B68]"
                   } disabled:opacity-60`}
                 >
                   {paymentLoading && isSelected

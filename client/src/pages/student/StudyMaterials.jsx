@@ -116,19 +116,19 @@ function StudyMaterials() {
   return (
     <div className="space-y-6">
       {/* HERO / EXAM IDENTITY BANNER */}
-      <div className="rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50/80 via-white to-blue-50/60 p-6 shadow-sm dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
+      <div className="rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-6 text-white shadow-lg shadow-cyan-950/20">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-orange-600 shadow-xs dark:border-orange-900/40 dark:bg-slate-950 dark:text-orange-400">
-              <GraduationCap size={15} />
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/15 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white backdrop-blur-xs">
+              <GraduationCap size=15 />
               {preferredExam ? `Target Exam: ${preferredExam}` : "Exam Preference Not Set"}
             </div>
 
-            <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Study <span className="text-orange-500">Notes</span>
+            <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white">
+              Study <span className="text-cyan-300">Notes</span>
             </h1>
 
-            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+            <p className="mt-1.5 text-sm text-blue-100">
               {preferredExam
                 ? `Chapter-wise concepts, formulas & exam notes tailored for ${preferredExam} — in English and Hindi.`
                 : "Set your Target Exam in Profile to unlock exam-specific chapter notes in English and Hindi."}
@@ -136,28 +136,28 @@ function StudyMaterials() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-xs dark:border-slate-700 dark:bg-slate-950">
-              <p className="text-lg font-extrabold text-slate-900 dark:text-white">
+            <div className="rounded-xl border border-white/20 bg-white/15 px-4 py-2.5 text-center backdrop-blur-xs">
+              <p className="text-lg font-extrabold text-white">
                 {subjectGroups.length}
               </p>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
                 Subjects
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-xs dark:border-slate-700 dark:bg-slate-950">
-              <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
+            <div className="rounded-xl border border-white/20 bg-white/15 px-4 py-2.5 text-center backdrop-blur-xs">
+              <p className="text-lg font-extrabold text-cyan-200">
                 {materials.length}
               </p>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
                 Chapters
               </p>
             </div>
             <button
               type="button"
               onClick={() => navigate("/student/profile")}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-orange-300 hover:text-orange-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0E4B68] shadow-xs transition hover:bg-cyan-50"
             >
-              <Settings2 size={14} />
+              <Settings2 size=14 />
               Change Exam
             </button>
           </div>
@@ -176,7 +176,7 @@ function StudyMaterials() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search chapter, subject or topic..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:focus:ring-orange-900/30"
+            className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[#0891B2] focus:ring-2 focus:ring-cyan-100 dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:focus:ring-cyan-900/30"
           />
         </div>
 
@@ -187,7 +187,7 @@ function StudyMaterials() {
               onClick={() => setActiveSubject("ALL")}
               className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
                 activeSubject === "ALL"
-                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                  ? "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] text-white shadow-xs"
                   : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
               }`}
             >
@@ -200,8 +200,8 @@ function StudyMaterials() {
                 onClick={() => setActiveSubject(subj)}
                 className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
                   activeSubject === subj
-                    ? "bg-orange-500 text-white"
-                    : "border border-slate-200 bg-white text-slate-600 hover:border-orange-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                    ? "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] text-white shadow-xs"
+                    : "border border-slate-200 bg-white text-slate-600 hover:border-[#0891B2] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                 }`}
               >
                 {subj}
@@ -258,7 +258,7 @@ function StudyMaterials() {
             <button
               type="button"
               onClick={() => navigate("/student/profile")}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] text-white hover:from-[#0B162C] hover:to-[#0891B2] px-5 py-2.5 text-sm font-semibold transition"
             >
               <GraduationCap size={16} />
               Select Exam Preference
@@ -284,7 +284,7 @@ function StudyMaterials() {
                 <button
                   type="button"
                   onClick={() => toggleSubject(group.subjectName)}
-                  className="flex w-full items-center justify-between gap-4 bg-orange-50/60 px-5 py-4 text-left transition hover:bg-orange-50 dark:bg-slate-800/70 dark:hover:bg-slate-800"
+                  className="flex w-full items-center justify-between gap-4 bg-slate-50/80 px-5 py-4 text-left transition hover:bg-cyan-50/50 dark:bg-slate-800/70 dark:hover:bg-slate-800"
                 >
                   <div className="flex items-center gap-3">
                     <div className={`rounded-xl p-2.5 ${accentClass}`}>
@@ -324,16 +324,16 @@ function StudyMaterials() {
                       return (
                         <div
                           key={material._id}
-                          className="flex flex-col gap-3 px-5 py-4 transition hover:bg-emerald-50/40 dark:hover:bg-slate-800/40 sm:flex-row sm:items-center sm:justify-between"
+                          className="flex flex-col gap-3 px-5 py-4 transition hover:bg-cyan-50/40 dark:hover:bg-slate-800/40 sm:flex-row sm:items-center sm:justify-between"
                         >
                           {/* LEFT: CHAPTER TITLE + META */}
                           <div className="flex min-w-0 items-start gap-3">
-                            <div className="mt-0.5 shrink-0 rounded-lg bg-slate-100 p-2 text-emerald-600 dark:bg-slate-800 dark:text-emerald-400">
+                            <div className="mt-0.5 shrink-0 rounded-lg bg-cyan-50 p-2 text-[#0E4B68] dark:bg-slate-800 dark:text-cyan-400">
                               <FileText size={16} />
                             </div>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="text-base font-bold text-emerald-700 dark:text-emerald-400">
+                                <h3 className="text-base font-bold text-[#0E4B68] dark:text-cyan-300">
                                   {material.chapter || material.title}
                                 </h3>
                                 {material.isPaid ? (
@@ -375,7 +375,7 @@ function StudyMaterials() {
                                   <button
                                     type="button"
                                     onClick={() => handleOpen(material, "en")}
-                                    className="rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
+                                    className="rounded-full bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] text-white hover:from-[#0B162C] hover:to-[#0891B2] px-4 py-1.5 text-xs font-bold shadow-xs transition active:scale-95"
                                   >
                                     English
                                   </button>
@@ -384,7 +384,7 @@ function StudyMaterials() {
                                   <button
                                     type="button"
                                     onClick={() => handleOpen(material, "hi")}
-                                    className="rounded-full border border-orange-400 bg-white px-4 py-1.5 text-xs font-bold text-orange-600 transition hover:bg-orange-500 hover:text-white active:scale-95 dark:bg-slate-900 dark:text-orange-400 dark:hover:bg-orange-500 dark:hover:text-white"
+                                    className="rounded-full border border-[#0891B2] bg-white px-4 py-1.5 text-xs font-bold text-[#0E4B68] transition hover:bg-[#0E4B68] hover:text-white active:scale-95 dark:bg-slate-900 dark:text-cyan-300 dark:hover:bg-[#0891B2] dark:hover:text-white"
                                   >
                                     हिंदी
                                   </button>
