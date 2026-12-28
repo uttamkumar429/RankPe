@@ -120,7 +120,7 @@ function StudyMaterials() {
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/15 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white backdrop-blur-xs">
-              <GraduationCap size=15 />
+              <GraduationCap size={15} />
               {preferredExam ? `Target Exam: ${preferredExam}` : "Exam Preference Not Set"}
             </div>
 
@@ -157,7 +157,7 @@ function StudyMaterials() {
               onClick={() => navigate("/student/profile")}
               className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0E4B68] shadow-xs transition hover:bg-cyan-50"
             >
-              <Settings2 size=14 />
+              <Settings2 size={14} />
               Change Exam
             </button>
           </div>
