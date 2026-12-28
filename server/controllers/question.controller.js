@@ -497,3 +497,55 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
     }
   );
 });
+
+// ======================================
+// MERGE DUPLICATE CHAPTERS (SAFE — KEEPS ALL TESTS INTACT)
+// ======================================
+exports.mergeChapters = asyncHandler(async (req, res) => {
+  const subject = String(req.body?.subject || "").trim();
+  const sourceChapter = String(req.body?.sourceChapter || "").trim();
+  const targetChapter = String(req.body?.targetChapter || "").trim();
+  const targetExam = String(req.body?.targetExam || "").trim();
+
+  if (!subject || !sourceChapter || !targetChapter) {
+    throw new ApiError(
+      400,
+      "Subject, Source Chapter, and Target Chapter are all required."
+    );
+  }
+
+  if (sourceChapter === targetChapter) {
+    throw new ApiError(
+      400,
+      "Source Chapter and Target Chapter cannot be the same."
+    );
+  }
+
+  const filter = {
+    subject,
+    chapter: sourceChapter,
+  };
+  if (targetExam) {
+    filter.targetExam = buildTargetExamFilter(targetExam);
+  }
+
+  const result = await Question.updateMany(filter, {
+    $set: { chapter: targetChapter },
+  });
+
+  const modifiedCount = result?.modifiedCount ?? result?.nModified ?? 0;
+
+  return successResponse(
+    res,
+    200,
+    modifiedCount > 0
+      ? `Merged ${modifiedCount} question(s) into "${targetChapter}".`
+      : "No matching questions found in the selected source chapter.",
+    {
+      subject,
+      sourceChapter,
+      targetChapter,
+      modifiedCount,
+    }
+  );
+});

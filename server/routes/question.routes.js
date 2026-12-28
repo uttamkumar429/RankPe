@@ -200,6 +200,13 @@ router.post(
  */
 
 // Get Question By Id
+router.post(
+  "/merge-chapters",
+  protect,
+  authorize("admin", "superAdmin"),
+  questionController.mergeChapters
+);
+
 router.get(
   "/:id",
   protect,
