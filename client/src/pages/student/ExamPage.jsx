@@ -23,7 +23,7 @@ import SubmitModal from "../../components/students/exam/SubmitModal";
 import QuestionCard from "../../components/students/exam/QuestionCard";
 import QuestionPalette from "../../components/students/exam/QuestionPalette";
 import ExamNavigation from "../../components/students/exam/ExamNavigation";
-import { Maximize2, Send, ShieldCheck, X } from "lucide-react";
+import { Languages, Maximize2, Send, ShieldCheck, X } from "lucide-react";
 import ExamHeader from "../../components/students/exam/ExamHeader";
 import AntiCheatWarningModal from "../../components/students/exam/AntiCheatWarningModal";
 import studentExamService from "../../services/studentExamService";
@@ -49,8 +49,9 @@ function ExamPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-const selectedLanguage =
-  location.state?.language || "english";
+  const [selectedLanguage, setSelectedLanguage] = useState(
+    () => location.state?.language || "english"
+  );
   // const { attemptId } = useParams();
   const { attemptId: routeAttemptId } =
     useParams();
@@ -110,7 +111,7 @@ const selectedLanguage =
     []
   );
   const [currentQuestionTime, setCurrentQuestionTime] =
-  useState(0);
+    useState(0);
   const [confidenceMap, setConfidenceMap] = useState({});
   const initialTotalTimeRef = useRef(0);
   const [elapsedExamSeconds, setElapsedExamSeconds] = useState(0);
@@ -129,8 +130,6 @@ const selectedLanguage =
       return Math.max(timeSpent, 0);
     }, []);
   const {
-
-    
     title,
     subject,
     questions,
@@ -141,27 +140,12 @@ const selectedLanguage =
     remainingTime,
     loading,
     error,
-    
   } = useSelector(
     (state) => state.studentExam
   );
 
-  // ======================================
-  // ROUTE ATTEMPT ID
-  // ======================================
-  //
-  // Route ID is the source of truth.
-  // Redux attemptId is only used as fallback
-  // after exam data has been loaded.
-  //
-  // ======================================
-
   const activeAttemptId =
     routeAttemptId;
-
-  // ======================================
-  // SAFE QUESTIONS ARRAY
-  // ======================================
 
   const examQuestions = useMemo(
     () =>
@@ -207,7 +191,6 @@ const selectedLanguage =
     return () => clearInterval(intervalId);
   }, [examQuestions.length]);
 
-  // Periodic 15-second checkpoint + unmount auto-pause so time & progress are always preserved
   useEffect(() => {
     if (!activeAttemptId || !examQuestions.length) return;
 
@@ -244,24 +227,16 @@ const selectedLanguage =
     };
   }, [activeAttemptId, examQuestions.length]);
 
-  // ======================================
-  // SAFE ANSWERS MAP
-  // ======================================
+  const answers =
+    selectedAnswers &&
+    typeof selectedAnswers === "object"
+      ? selectedAnswers
+      : EMPTY_ANSWERS;
 
-const answers =
-  selectedAnswers &&
-  typeof selectedAnswers === "object"
-    ? selectedAnswers
-    : EMPTY_ANSWERS;
-
-  // ======================================
-  // ANSWERED QUESTIONS
-  // ======================================
-
-const answeredQuestions =
-  Object.values(answers).filter(
-    (answer) => answer !== null && answer !== undefined
-  ).length;
+  const answeredQuestions =
+    Object.values(answers).filter(
+      (answer) => answer !== null && answer !== undefined
+    ).length;
 
   const totalExamSeconds = initialTotalTimeRef.current || remainingTime || 0;
   const idealSecondsPerQuestion =
@@ -343,202 +318,170 @@ const answeredQuestions =
     }
   };
 
-  // ======================================
-  // CURRENT QUESTION
-  // ======================================
-
   const currentQuestion =
     examQuestions[
       currentQuestionIndex
     ] || null;
 
-const currentQuestionForCard =
-  currentQuestion
-    ? {
-        ...currentQuestion,
+  const hasHindiOption = Boolean(
+    currentQuestion &&
+      (currentQuestion.questionHindi ||
+        currentQuestion.optionAHindi ||
+        currentQuestion.optionBHindi ||
+        currentQuestion.optionCHindi ||
+        currentQuestion.optionDHindi)
+  );
 
-        questionText:
-          selectedLanguage === "hindi" &&
-          currentQuestion.questionHindi
-            ? currentQuestion.questionHindi
-            : currentQuestion.questionText,
+  const currentQuestionForCard =
+    currentQuestion
+      ? {
+          ...currentQuestion,
 
-        options: [
-          {
-            value: "A",
-            text:
-              selectedLanguage === "hindi" &&
-              currentQuestion.optionAHindi
-                ? currentQuestion.optionAHindi
-                : currentQuestion.optionA,
-          },
-          {
-            value: "B",
-            text:
-              selectedLanguage === "hindi" &&
-              currentQuestion.optionBHindi
-                ? currentQuestion.optionBHindi
-                : currentQuestion.optionB,
-          },
-          {
-            value: "C",
-            text:
-              selectedLanguage === "hindi" &&
-              currentQuestion.optionCHindi
-                ? currentQuestion.optionCHindi
-                : currentQuestion.optionC,
-          },
-          {
-            value: "D",
-            text:
-              selectedLanguage === "hindi" &&
-              currentQuestion.optionDHindi
-                ? currentQuestion.optionDHindi
-                : currentQuestion.optionD,
-          },
-        ],
-      }
-    : null;
-  // ======================================
-  // QUESTION ID
-  // ======================================
-  //
-  // IMPORTANT:
-  // questionId is the only valid
-  // question identifier.
-  //
-  // ======================================
+          questionText:
+            selectedLanguage === "hindi" &&
+            currentQuestion.questionHindi
+              ? currentQuestion.questionHindi
+              : currentQuestion.questionText,
+
+          options: [
+            {
+              value: "A",
+              text:
+                selectedLanguage === "hindi" &&
+                currentQuestion.optionAHindi
+                  ? currentQuestion.optionAHindi
+                  : currentQuestion.optionA,
+            },
+            {
+              value: "B",
+              text:
+                selectedLanguage === "hindi" &&
+                currentQuestion.optionBHindi
+                  ? currentQuestion.optionBHindi
+                  : currentQuestion.optionB,
+            },
+            {
+              value: "C",
+              text:
+                selectedLanguage === "hindi" &&
+                currentQuestion.optionCHindi
+                  ? currentQuestion.optionCHindi
+                  : currentQuestion.optionC,
+            },
+            {
+              value: "D",
+              text:
+                selectedLanguage === "hindi" &&
+                currentQuestion.optionDHindi
+                  ? currentQuestion.optionDHindi
+                  : currentQuestion.optionD,
+            },
+          ],
+        }
+      : null;
 
   const currentQuestionId =
     currentQuestion?.questionId || null;
-// ======================================
-// QUESTION TIME TRACKING
-// ======================================
-useEffect(() => {
-  if (!currentQuestionId || !activeAttemptId) {
-    questionStartTimeRef.current = null;
-    questionStoredTimeRef.current = 0;
-    
-    return undefined;
-  }
-
-  const storageKey =
-    `testveda:question-time:${activeAttemptId}:${currentQuestionId}`;
-
-  const storedTime = Number(
-    window.localStorage.getItem(storageKey)
-  );
-
-  const baseTime =
-    Number.isFinite(storedTime) && storedTime >= 0
-      ? Math.floor(storedTime)
-      : 0;
-
-  questionStoredTimeRef.current = baseTime;
-  questionStartTimeRef.current = Date.now();
-
-  const updateQuestionTime = () => {
-    const elapsed = Math.max(
-      0,
-      Math.floor(
-        (Date.now() -
-          questionStartTimeRef.current) /
-          1000
-      )
-    );
-
-    const totalTime =
-      questionStoredTimeRef.current +
-      elapsed;
-
-    setCurrentQuestionTime(totalTime);
-
-    window.localStorage.setItem(
-      storageKey,
-      String(totalTime)
-    );
-  };
-
-  // Show saved time immediately.
-
-
-  // Update every second.
-  const interval = setInterval(
-    updateQuestionTime,
-    1000
-  );
-
-  return () => {
-    clearInterval(interval);
-
-    // Save the latest value before leaving the question.
-    updateQuestionTime();
-
-    questionStartTimeRef.current = null;
-  };
-}, [
-  currentQuestionId,
-  activeAttemptId,
-]);
-  // ======================================
-  // FETCH EXAM QUESTIONS
-  // ======================================
 
   useEffect(() => {
-  if (!routeAttemptId) {
-    toast.error(
-      "Invalid exam attempt."
+    if (!currentQuestionId || !activeAttemptId) {
+      questionStartTimeRef.current = null;
+      questionStoredTimeRef.current = 0;
+
+      return undefined;
+    }
+
+    const storageKey =
+      `testveda:question-time:${activeAttemptId}:${currentQuestionId}`;
+
+    const storedTime = Number(
+      window.localStorage.getItem(storageKey)
     );
 
-    navigate(
-      "/student/exams",
-      {
-        replace: true,
-      }
+    const baseTime =
+      Number.isFinite(storedTime) && storedTime >= 0
+        ? Math.floor(storedTime)
+        : 0;
+
+    questionStoredTimeRef.current = baseTime;
+    questionStartTimeRef.current = Date.now();
+
+    const updateQuestionTime = () => {
+      const elapsed = Math.max(
+        0,
+        Math.floor(
+          (Date.now() -
+            questionStartTimeRef.current) /
+            1000
+        )
+      );
+
+      const totalTime =
+        questionStoredTimeRef.current +
+        elapsed;
+
+      setCurrentQuestionTime(totalTime);
+
+      window.localStorage.setItem(
+        storageKey,
+        String(totalTime)
+      );
+    };
+
+    const interval = setInterval(
+      updateQuestionTime,
+      1000
     );
 
-    return;
-  }
+    return () => {
+      clearInterval(interval);
 
-  // --------------------------------------
-  // Reset hydration state
-  // --------------------------------------
+      updateQuestionTime();
 
-  isExamHydratedRef.current = false;
+      questionStartTimeRef.current = null;
+    };
+  }, [
+    currentQuestionId,
+    activeAttemptId,
+  ]);
 
-  // --------------------------------------
-  // Clear old exam state
-  // --------------------------------------
+  useEffect(() => {
+    if (!routeAttemptId) {
+      toast.error(
+        "Invalid exam attempt."
+      );
 
-  dispatch(resetExam());
+      navigate(
+        "/student/exams",
+        {
+          replace: true,
+        }
+      );
 
-  // --------------------------------------
-  // Load current attempt
-  // --------------------------------------
+      return;
+    }
 
-  dispatch(
-    fetchExamQuestions(
-      routeAttemptId
+    isExamHydratedRef.current = false;
+
+    dispatch(resetExam());
+
+    dispatch(
+      fetchExamQuestions(
+        routeAttemptId
+      )
     )
-  )
-    .unwrap()
-    .then(() => {
-      // Server state is now hydrated
-      isExamHydratedRef.current = true;
-    })
-    .catch(() => {
-      // Keep hydration disabled
-      isExamHydratedRef.current = false;
-    });
-}, [
-  dispatch,
-  routeAttemptId,
-  navigate,
-]);
-
-  // ======================================
-  // MARK CURRENT QUESTION AS VISITED
-  // ======================================
+      .unwrap()
+      .then(() => {
+        isExamHydratedRef.current = true;
+      })
+      .catch(() => {
+        isExamHydratedRef.current = false;
+      });
+  }, [
+    dispatch,
+    routeAttemptId,
+    navigate,
+  ]);
 
   useEffect(() => {
     if (!currentQuestionId) {
@@ -554,79 +497,72 @@ useEffect(() => {
     dispatch,
     currentQuestionId,
   ]);
-// ======================================
-// PERSIST EXAM PROGRESS
-// ======================================
 
-useEffect(() => {
-  if (!isExamHydratedRef.current) {
-    return;
-  }
+  useEffect(() => {
+    if (!isExamHydratedRef.current) {
+      return;
+    }
 
-  if (!activeAttemptId) {
-    return;
-  }
+    if (!activeAttemptId) {
+      return;
+    }
 
-  if (
-    !Number.isInteger(
-      currentQuestionIndex
-    )
-  ) {
-    return;
-  }
+    if (
+      !Number.isInteger(
+        currentQuestionIndex
+      )
+    ) {
+      return;
+    }
 
-  const progressPayload = {
-    attemptId: activeAttemptId,
+    const progressPayload = {
+      attemptId: activeAttemptId,
 
+      currentQuestionIndex,
+
+      visitedQuestions:
+        Array.isArray(visitedQuestions)
+          ? visitedQuestions
+          : Object.keys(visitedQuestions || {}),
+
+      reviewQuestions:
+        Array.isArray(reviewQuestions)
+          ? reviewQuestions
+          : Object.keys(reviewQuestions || {}),
+      ...(liveRemainingRef.current > 0
+        ? { remainingSeconds: liveRemainingRef.current }
+        : {}),
+    };
+
+    const timer = setTimeout(() => {
+      enqueueServerWrite(() =>
+        dispatch(
+          updateExamProgress(
+            progressPayload
+          )
+        ).unwrap()
+      ).catch((error) => {
+        console.error(
+          "Progress save failed:",
+          error
+        );
+      });
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [
+    dispatch,
+    enqueueServerWrite,
+    activeAttemptId,
     currentQuestionIndex,
-
-    visitedQuestions:
-      Array.isArray(visitedQuestions)
-        ? visitedQuestions
-        : Object.keys(visitedQuestions || {}),
-
-    reviewQuestions:
-      Array.isArray(reviewQuestions)
-        ? reviewQuestions
-        : Object.keys(reviewQuestions || {}),
-    ...(liveRemainingRef.current > 0
-      ? { remainingSeconds: liveRemainingRef.current }
-      : {}),
-  };
-
-  const timer = setTimeout(() => {
-    enqueueServerWrite(() =>
-      dispatch(
-        updateExamProgress(
-          progressPayload
-        )
-      ).unwrap()
-    ).catch((error) => {
-      console.error(
-        "Progress save failed:",
-        error
-      );
-    });
-  }, 300);
-
-  return () => {
-    clearTimeout(timer);
-  };
-}, [
-  dispatch,
-  enqueueServerWrite,
-  activeAttemptId,
-  currentQuestionIndex,
-  visitedQuestions,
-  reviewQuestions,
-]);
-// ======================================
-// HANDLE OPTION SELECT
-// ======================================
+    visitedQuestions,
+    reviewQuestions,
+  ]);
 
   const handleOptionSelect = useCallback(
     async (selectedOption) => {
-
       const timeSpent = Math.max(
         0,
         Math.floor(
@@ -636,309 +572,256 @@ useEffect(() => {
         )
       );
 
-      console.log(
-        "SELECTED OPTION RECEIVED:",
-        selectedOption,
-        typeof selectedOption
-      );
+      if (!currentQuestionId || !activeAttemptId) {
+        return;
+      }
 
-    if (!currentQuestionId || !activeAttemptId) {
-      return;
-    }
+      const validAnswers = ["A", "B", "C", "D"];
 
-    // ----------------------------------
-    // Validate answer
-    // ----------------------------------
-
-    const validAnswers = ["A", "B", "C", "D"];
-
-    if (
-      selectedOption !== null &&
-      !validAnswers.includes(selectedOption)
-    ) {
-      toast.error("Invalid answer selected.");
-      return;
-    }
-
-    // ----------------------------------
-    // Instant UI update
-    // ----------------------------------
-
-    if (selectedOption === null) {
-      dispatch(
-        clearSelectedAnswer({
-          questionId: currentQuestionId,
-        })
-      );
-    } else {
-      dispatch(
-        saveSelectedAnswer({
-          questionId: currentQuestionId,
-          answer: selectedOption,
-        })
-      );
-    }
-
-    // ----------------------------------
-    // Persist answer on server
-    // IMPORTANT: null must also reach API
-    // ----------------------------------
-
-    try {
-      console.log(
-        "SAVING ANSWER TO SERVER:",
-        selectedOption
-      );
-
-const totalQuestionTime =
-  questionStoredTimeRef.current +
-  timeSpent;
-
-questionStoredTimeRef.current =
-  totalQuestionTime;
-
-window.localStorage.setItem(
-  `testveda:question-time:${activeAttemptId}:${currentQuestionId}`,
-  String(totalQuestionTime)
-);
-
-setCurrentQuestionTime(
-  totalQuestionTime
-);
-
-questionStartTimeRef.current =
-  Date.now();
-
-const qIdSnapshot = currentQuestionId;
-const qIdxSnapshot = currentQuestionIndex;
-const confSnapshot = confidenceMap[qIdSnapshot] || "SURE";
-
-await enqueueServerWrite(() =>
-  dispatch(
-    saveAnswer({
-      attemptId: activeAttemptId,
-
-      payload: {
-        questionId: qIdSnapshot,
-
-        selectedAnswer: selectedOption,
-
-        currentQuestionIndex: qIdxSnapshot,
-
-        timeSpent: totalQuestionTime,
-
-        confidence: confSnapshot,
-      },
-    })
-  ).unwrap()
-);
-
-console.log(
-  "ANSWER SAVED SUCCESSFULLY:",
-  selectedOption
-);
-    } catch (error) {
-      console.error(
-        "Save answer failed:",
-        error
-      );
-
-      toast.error(
-        error || "Failed to save your answer."
-      );
-
-      dispatch(
-        fetchExamQuestions(
-          activeAttemptId
-        )
-      );
-    }
-  },
-  [
-    dispatch,
-    enqueueServerWrite,
-    currentQuestionId,
-    activeAttemptId,
-    currentQuestionIndex,
-  ]
-);
-// ======================================
-// SAVE CURRENT QUESTION TIME
-// ======================================
-
-const saveCurrentQuestionTime =
-  useCallback((options = {}) => {
-    const { force = false } = options;
-    const currentQuestion =
-      examQuestions[currentQuestionIndex];
-
-    if (!currentQuestion || !activeAttemptId) {
-      return Promise.resolve();
-    }
-
-    const questionId =
-      currentQuestion.questionId ||
-      currentQuestion._id;
-
-    if (!questionId) {
-      return Promise.resolve();
-    }
-
-    const storageKey =
-      `testveda:question-time:${activeAttemptId}:${questionId}`;
-
-    const elapsed = Math.max(
-      0,
-      getCurrentQuestionTimeSpent()
-    );
-
-    // Skip redundant network write when 0s elapsed since last sync unless forced (e.g. pause/submit)
-    if (!force && elapsed < 1) {
-      return Promise.resolve();
-    }
-
-    const timeSpent =
-      questionStoredTimeRef.current +
-      elapsed;
-
-    // Update local time state immediately so instant navigation never double-counts time
-    questionStoredTimeRef.current =
-      timeSpent;
-
-    window.localStorage.setItem(
-      storageKey,
-      String(timeSpent)
-    );
-
-    setCurrentQuestionTime(
-      timeSpent
-    );
-
-    questionStartTimeRef.current =
-      Date.now();
-
-    const answerSnapshot = answers[questionId] ?? null;
-    const indexSnapshot = currentQuestionIndex;
-
-    // Queue server persistence in the background (non-blocking for Next/Prev/Palette clicks)
-    return enqueueServerWrite(() =>
-      studentExamService.saveAnswer(
-        activeAttemptId,
-        {
-          questionId,
-          selectedAnswer: answerSnapshot,
-          currentQuestionIndex: indexSnapshot,
-          timeSpent,
-        }
-      )
-    ).catch((error) => {
-      console.error(
-        "Failed to save question time:",
-        error
-      );
-    });
-  }, [
-    activeAttemptId,
-    examQuestions,
-    currentQuestionIndex,
-    answers,
-    getCurrentQuestionTimeSpent,
-    enqueueServerWrite,
-  ]);
-
-  // ======================================
-  // PREVIOUS QUESTION
-  // ======================================
-
-const handlePrevious =
-  useCallback(() => {
-    if (
-      currentQuestionIndex <= 0
-    ) {
-      return;
-    }
-
-    // Fire background time sync without blocking UI transition
-    saveCurrentQuestionTime();
-
-    dispatch(
-      setCurrentQuestion(
-        currentQuestionIndex - 1
-      )
-    );
-  }, [
-    dispatch,
-    currentQuestionIndex,
-    saveCurrentQuestionTime,
-  ]);
-
-  // ======================================
-  // NEXT QUESTION
-  // ======================================
-
-const handleNext =
-  useCallback(() => {
-    if (
-      currentQuestionIndex >=
-      examQuestions.length - 1
-    ) {
-      return;
-    }
-
-    // Fire background time sync without blocking UI transition
-    saveCurrentQuestionTime();
-
-    dispatch(
-      setCurrentQuestion(
-        currentQuestionIndex + 1
-      )
-    );
-  }, [
-    dispatch,
-    currentQuestionIndex,
-    examQuestions.length,
-    saveCurrentQuestionTime,
-  ]);
-
-  // ======================================
-  // QUESTION PALETTE
-  // ======================================
-
-const handleQuestionClick =
-  useCallback(
-    (index) => {
       if (
-        index < 0 ||
-        index >= examQuestions.length ||
-        index === currentQuestionIndex
+        selectedOption !== null &&
+        !validAnswers.includes(selectedOption)
+      ) {
+        toast.error("Invalid answer selected.");
+        return;
+      }
+
+      if (selectedOption === null) {
+        dispatch(
+          clearSelectedAnswer({
+            questionId: currentQuestionId,
+          })
+        );
+      } else {
+        dispatch(
+          saveSelectedAnswer({
+            questionId: currentQuestionId,
+            answer: selectedOption,
+          })
+        );
+      }
+
+      try {
+        const totalQuestionTime =
+          questionStoredTimeRef.current +
+          timeSpent;
+
+        questionStoredTimeRef.current =
+          totalQuestionTime;
+
+        window.localStorage.setItem(
+          `testveda:question-time:${activeAttemptId}:${currentQuestionId}`,
+          String(totalQuestionTime)
+        );
+
+        setCurrentQuestionTime(
+          totalQuestionTime
+        );
+
+        questionStartTimeRef.current =
+          Date.now();
+
+        const qIdSnapshot = currentQuestionId;
+        const qIdxSnapshot = currentQuestionIndex;
+        const confSnapshot = confidenceMap[qIdSnapshot] || "SURE";
+
+        await enqueueServerWrite(() =>
+          dispatch(
+            saveAnswer({
+              attemptId: activeAttemptId,
+
+              payload: {
+                questionId: qIdSnapshot,
+
+                selectedAnswer: selectedOption,
+
+                currentQuestionIndex: qIdxSnapshot,
+
+                timeSpent: totalQuestionTime,
+
+                confidence: confSnapshot,
+              },
+            })
+          ).unwrap()
+        );
+      } catch (error) {
+        console.error(
+          "Save answer failed:",
+          error
+        );
+
+        toast.error(
+          error || "Failed to save your answer."
+        );
+
+        dispatch(
+          fetchExamQuestions(
+            activeAttemptId
+          )
+        );
+      }
+    },
+    [
+      dispatch,
+      enqueueServerWrite,
+      currentQuestionId,
+      activeAttemptId,
+      currentQuestionIndex,
+      confidenceMap,
+    ]
+  );
+
+  const saveCurrentQuestionTime =
+    useCallback((options = {}) => {
+      const { force = false } = options;
+      const currentQuestion =
+        examQuestions[currentQuestionIndex];
+
+      if (!currentQuestion || !activeAttemptId) {
+        return Promise.resolve();
+      }
+
+      const questionId =
+        currentQuestion.questionId ||
+        currentQuestion._id;
+
+      if (!questionId) {
+        return Promise.resolve();
+      }
+
+      const storageKey =
+        `testveda:question-time:${activeAttemptId}:${questionId}`;
+
+      const elapsed = Math.max(
+        0,
+        getCurrentQuestionTimeSpent()
+      );
+
+      if (!force && elapsed < 1) {
+        return Promise.resolve();
+      }
+
+      const timeSpent =
+        questionStoredTimeRef.current +
+        elapsed;
+
+      questionStoredTimeRef.current =
+        timeSpent;
+
+      window.localStorage.setItem(
+        storageKey,
+        String(timeSpent)
+      );
+
+      setCurrentQuestionTime(
+        timeSpent
+      );
+
+      questionStartTimeRef.current =
+        Date.now();
+
+      const answerSnapshot = answers[questionId] ?? null;
+      const indexSnapshot = currentQuestionIndex;
+
+      return enqueueServerWrite(() =>
+        studentExamService.saveAnswer(
+          activeAttemptId,
+          {
+            questionId,
+            selectedAnswer: answerSnapshot,
+            currentQuestionIndex: indexSnapshot,
+            timeSpent,
+          }
+        )
+      ).catch((error) => {
+        console.error(
+          "Failed to save question time:",
+          error
+        );
+      });
+    }, [
+      activeAttemptId,
+      examQuestions,
+      currentQuestionIndex,
+      answers,
+      getCurrentQuestionTimeSpent,
+      enqueueServerWrite,
+    ]);
+
+  const handlePrevious =
+    useCallback(() => {
+      if (
+        currentQuestionIndex <= 0
       ) {
         return;
       }
 
-      // Fire background time sync without blocking UI transition
       saveCurrentQuestionTime();
 
       dispatch(
-        setCurrentQuestion(index)
+        setCurrentQuestion(
+          currentQuestionIndex - 1
+        )
       );
-    },
-    [
+    }, [
       dispatch,
-      examQuestions.length,
       currentQuestionIndex,
       saveCurrentQuestionTime,
-    ]
-  );
-  // ======================================
-  // TOGGLE REVIEW
-  // ======================================
+    ]);
+
+  const handleNext =
+    useCallback(() => {
+      if (
+        currentQuestionIndex >=
+        examQuestions.length - 1
+      ) {
+        return;
+      }
+
+      saveCurrentQuestionTime();
+
+      dispatch(
+        setCurrentQuestion(
+          currentQuestionIndex + 1
+        )
+      );
+    }, [
+      dispatch,
+      currentQuestionIndex,
+      examQuestions.length,
+      saveCurrentQuestionTime,
+    ]);
+
+  const handleQuestionClick =
+    useCallback(
+      (index) => {
+        if (
+          index < 0 ||
+          index >= examQuestions.length ||
+          index === currentQuestionIndex
+        ) {
+          return;
+        }
+
+        saveCurrentQuestionTime();
+
+        dispatch(
+          setCurrentQuestion(index)
+        );
+      },
+      [
+        dispatch,
+        examQuestions.length,
+        currentQuestionIndex,
+        saveCurrentQuestionTime,
+      ]
+    );
 
   const handleToggleReview =
     useCallback(() => {
       if (!currentQuestionId) {
         return;
       }
-
 
       dispatch(
         toggleReviewQuestion(
@@ -949,10 +832,6 @@ const handleQuestionClick =
       dispatch,
       currentQuestionId,
     ]);
-
-  // ======================================
-  // OPEN SUBMIT MODAL
-  // ======================================
 
   const handleOpenSubmitModal =
     useCallback(() => {
@@ -966,10 +845,6 @@ const handleQuestionClick =
       setIsSubmitModalOpen(true);
     }, [submitting]);
 
-  // ======================================
-  // CLOSE SUBMIT MODAL
-  // ======================================
-
   const handleCloseSubmitModal =
     useCallback(() => {
       if (submitting) {
@@ -978,14 +853,6 @@ const handleQuestionClick =
 
       setIsSubmitModalOpen(false);
     }, [submitting]);
-
-  // ======================================
-  // SUBMIT EXAM
-  // ======================================
-
-  // ======================================
-  // PAUSE & EXIT EXAM (PRESERVE TIME + ANSWERS)
-  // ======================================
 
   const handlePauseExam = useCallback(async () => {
     if (!activeAttemptId || submittingRef.current || pausingRef.current) {
@@ -996,7 +863,6 @@ const handleQuestionClick =
     setPausing(true);
 
     try {
-      // Flush any in-flight answer/time writes before pausing
       await saveCurrentQuestionTime({ force: true });
       await serverWriteQueueRef.current;
 
@@ -1021,14 +887,10 @@ const handleQuestionClick =
       pausingRef.current = false;
       setPausing(false);
     }
-  }, [activeAttemptId, navigate]);
+  }, [activeAttemptId, navigate, saveCurrentQuestionTime]);
 
   const handleSubmitExam =
     useCallback(async () => {
-      // ----------------------------------
-      // Prevent duplicate submission
-      // ----------------------------------
-
       if (
         !activeAttemptId ||
         submittingRef.current
@@ -1040,7 +902,6 @@ const handleQuestionClick =
       setSubmitting(true);
 
       try {
-        // Flush any pending background answer/time writes before final scoring
         await saveCurrentQuestionTime({ force: true });
         await serverWriteQueueRef.current;
 
@@ -1050,19 +911,11 @@ const handleQuestionClick =
           )
         ).unwrap();
 
-        // --------------------------------
-        // Close modal
-        // --------------------------------
-
         setIsSubmitModalOpen(false);
         window.sessionStorage.removeItem(`testveda:exam-warnings:${activeAttemptId}`);
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
         }
-
-        // --------------------------------
-        // Navigate to result
-        // --------------------------------
 
         navigate(
           `/student/result/${activeAttemptId}`,
@@ -1088,18 +941,11 @@ const handleQuestionClick =
       dispatch,
       activeAttemptId,
       navigate,
+      saveCurrentQuestionTime,
     ]);
-
-  // ======================================
-  // AUTO SUBMIT
-  // ======================================
 
   const handleAutoSubmit =
     useCallback(async () => {
-      // ----------------------------------
-      // Prevent duplicate submission
-      // ----------------------------------
-
       if (
         !activeAttemptId ||
         submittingRef.current
@@ -1111,16 +957,8 @@ const handleQuestionClick =
       setSubmitting(true);
 
       try {
-        // --------------------------------
-        // SAVE CURRENT QUESTION TIME
-        // --------------------------------
-
         await saveCurrentQuestionTime({ force: true });
         await serverWriteQueueRef.current;
-
-        // --------------------------------
-        // SUBMIT EXAM
-        // --------------------------------
 
         await dispatch(
           submitExam(
@@ -1132,10 +970,6 @@ const handleQuestionClick =
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
         }
-
-        // --------------------------------
-        // Navigate to result
-        // --------------------------------
 
         navigate(
           `/student/result/${activeAttemptId}`,
@@ -1164,10 +998,6 @@ const handleQuestionClick =
       saveCurrentQuestionTime,
     ]);
 
-  // ======================================
-  // ANTI-CHEAT / PROCTORING PROTECTION
-  // ======================================
-
   useEffect(() => {
     handleAutoSubmitRef.current = handleAutoSubmit;
   }, [handleAutoSubmit]);
@@ -1180,7 +1010,6 @@ const handleQuestionClick =
       !submitting
   );
 
-  // Restore saved warnings for this attempt so page refresh does not reset count
   useEffect(() => {
     if (!activeAttemptId) return;
     const saved = Number(
@@ -1227,7 +1056,6 @@ const handleQuestionClick =
     }
   }, [supportsFullscreen]);
 
-  // Track fullscreen state and exit cleanly on unmount
   useEffect(() => {
     const onFullscreenChange = () => {
       const active = Boolean(document.fullscreenElement);
@@ -1246,7 +1074,6 @@ const handleQuestionClick =
     };
   }, []);
 
-  // Tab switch / window blur detection + copy/paste/right-click block
   useEffect(() => {
     if (!isExamActive) return undefined;
 
@@ -1377,10 +1204,6 @@ const handleQuestionClick =
     };
   }, [isExamActive, activeAttemptId]);
 
-  // ======================================
-  // LOADING
-  // ======================================
-
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center px-6">
@@ -1402,10 +1225,6 @@ const handleQuestionClick =
       </div>
     );
   }
-
-  // ======================================
-  // ERROR
-  // ======================================
 
   if (error) {
     return (
@@ -1440,10 +1259,6 @@ const handleQuestionClick =
     );
   }
 
-  // ======================================
-  // NO QUESTIONS
-  // ======================================
-
   if (!examQuestions.length) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center px-6">
@@ -1477,10 +1292,6 @@ const handleQuestionClick =
     );
   }
 
-  // ======================================
-  // INVALID CURRENT QUESTION
-  // ======================================
-
   if (!currentQuestion) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center px-6">
@@ -1513,16 +1324,8 @@ const handleQuestionClick =
     );
   }
 
-  // ======================================
-  // EXAM UI
-  // ======================================
-
   return (
     <div className="min-h-screen select-none bg-gray-100 p-3 sm:p-5 lg:p-6">
-
-      {/* ====================================
-          HEADER
-      ==================================== */}
 
       <ExamHeader
         title={title}
@@ -1553,10 +1356,6 @@ const handleQuestionClick =
         pausing={pausing}
       />
 
-      {/* ====================================
-          FULLSCREEN & PROCTORING BANNER
-      ==================================== */}
-
       {supportsFullscreen && !isFullscreen && showFullscreenPrompt && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900 sm:text-sm">
           <div className="flex items-center gap-2">
@@ -1586,15 +1385,41 @@ const handleQuestionClick =
         </div>
       )}
 
-      {/* ====================================
-          MAIN EXAM AREA
-      ==================================== */}
+      {/* Live Language Switcher (English / Hindi) */}
+      {hasHindiOption && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 shadow-xs">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 sm:text-sm">
+            <Languages size={16} className="text-blue-600" />
+            Question Language:
+          </span>
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+            <button
+              type="button"
+              onClick={() => setSelectedLanguage("english")}
+              className={`rounded-md px-3.5 py-1.5 text-xs font-bold transition sm:text-sm ${
+                selectedLanguage === "english"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedLanguage("hindi")}
+              className={`rounded-md px-3.5 py-1.5 text-xs font-bold transition sm:text-sm ${
+                selectedLanguage === "hindi"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              हिंदी
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-4">
-
-        {/* ==================================
-            QUESTION
-        ================================== */}
 
         <div className="lg:col-span-3">
           <QuestionCard
@@ -1629,7 +1454,6 @@ const handleQuestionClick =
             }
           />
 
-          {/* Previous / Review / Next placed directly below QuestionCard */}
           <div className="mt-4">
             <ExamNavigation
               currentQuestionIndex={
@@ -1669,7 +1493,6 @@ const handleQuestionClick =
             />
           </div>
 
-          {/* Mobile Submit button below navigation */}
           <div className="mt-3 lg:hidden">
             <button
               type="button"
@@ -1682,10 +1505,6 @@ const handleQuestionClick =
             </button>
           </div>
         </div>
-
-        {/* ==================================
-            QUESTION PALETTE (Desktop Sidebar)
-        ================================== */}
 
         <div className="hidden lg:block">
           <QuestionPalette
@@ -1709,7 +1528,6 @@ const handleQuestionClick =
             }
           />
 
-          {/* Submit button safely placed right below Question Palette */}
           <button
             type="button"
             onClick={handleOpenSubmitModal}
@@ -1722,10 +1540,6 @@ const handleQuestionClick =
         </div>
 
       </div>
-
-      {/* ====================================
-          MOBILE QUESTION PALETTE DRAWER
-      ==================================== */}
 
       {isPaletteOpen && (
         <div
@@ -1761,10 +1575,6 @@ const handleQuestionClick =
         </div>
       )}
 
-      {/* ====================================
-          SUBMIT MODAL
-      ==================================== */}
-
       <SubmitModal
         isOpen={
           isSubmitModalOpen
@@ -1783,10 +1593,6 @@ const handleQuestionClick =
         }
         loading={submitting}
       />
-
-      {/* ====================================
-          ANTI-CHEAT WARNING MODAL
-      ==================================== */}
 
       <AntiCheatWarningModal
         isOpen={isWarningModalOpen}

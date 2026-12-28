@@ -239,7 +239,7 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
 
   const createdTests = [];
   const startTime = new Date();
-  const endTime = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  const endTime = new Date("2030-12-31T23:59:59.000Z");
 
   for (let idx = 0; idx < chunks.length; idx++) {
     const chunk = chunks[idx];
