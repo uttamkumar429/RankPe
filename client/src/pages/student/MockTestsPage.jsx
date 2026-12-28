@@ -400,17 +400,17 @@ function MockTestsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+    <div className="mx-auto max-w-7xl space-y-4 pb-8">
       {/* Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-6 text-white shadow-lg shadow-cyan-950/20 sm:p-8">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#06B6D4] p-4 text-white shadow-md shadow-cyan-950/20 sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-xs">
               <FileCheck2 size={14} />
               <span>Full Length &amp; Half Length Mock Tests</span>
             </div>
-            <h1 className="text-2xl font-bold sm:text-3xl">Mock Tests</h1>
-            <p className="max-w-xl text-sm text-blue-100 sm:text-base">
+            <h1 className="text-xl font-bold sm:text-2xl">Mock Tests</h1>
+            <p className="max-w-xl text-xs text-blue-100 sm:text-sm">
               Practice 100% free exam-oriented Full Length, Half Length and Sectional mock tests — or explore exclusive paid bundles in Test Series.
             </p>
           </div>
@@ -426,20 +426,20 @@ function MockTestsPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search SSC CGL, Railway, Bihar Police, Full Mock..."
-                className="w-full rounded-xl border-0 bg-white py-3 pr-4 pl-10 text-sm text-slate-900 shadow-sm outline-none focus:ring-2 focus:ring-white/60"
+                className="w-full rounded-xl border-0 bg-white py-2 pr-3 pl-9 text-xs text-slate-900 shadow-sm outline-none focus:ring-2 focus:ring-white/60 sm:text-sm"
               />
             </div>
           </div>
         </div>
 
         {/* Length Tabs */}
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div className="mt-3.5 flex flex-wrap gap-1.5">
           {LENGTH_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setLengthFilter(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 lengthFilter === tab.id
                   ? "bg-white text-blue-700 shadow-xs"
                   : "bg-white/15 text-white hover:bg-white/25"
@@ -461,7 +461,7 @@ function MockTestsPage() {
       </div>
 
       {/* Filter Row: Free Badge + Target Exam + Stage/Tier Tabs + Subject-Wise Tabs */}
-      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
@@ -572,11 +572,11 @@ function MockTestsPage() {
 
       {/* Mock Tests Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((n) => (
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
             <div
               key={n}
-              className="h-56 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+              className="h-40 animate-pulse rounded-xl border border-slate-200 bg-white p-3.5"
             />
           ))}
         </div>
@@ -602,7 +602,7 @@ function MockTestsPage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredMocks.map((exam) => {
             const mtMeta =
               MOCK_TYPE_META[exam.mockType || "FULL_LENGTH"] ||
@@ -615,26 +615,26 @@ function MockTestsPage() {
             return (
               <div
                 key={exam._id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
+                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
               >
                 <div>
                   {/* Top Badges */}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1">
                       <span
-                        className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${mtMeta.cls}`}
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${mtMeta.cls}`}
                       >
                         {mtMeta.label}
                       </span>
                       {stageBadge && (
                         <span
-                          className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${stageBadge.cls}`}
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${stageBadge.cls}`}
                         >
                           {stageBadge.label}
                         </span>
                       )}
                       {exam.targetExam && (
-                        <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                        <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
                           {exam.targetExam}
                         </span>
                       )}
@@ -654,7 +654,7 @@ function MockTestsPage() {
                     </div>
 
                     {!exam.isPaid ? (
-                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                         FREE
                       </span>
                     ) : exam.isPurchased ? (
@@ -668,39 +668,32 @@ function MockTestsPage() {
                     )}
                   </div>
 
-                  <h3 className="mt-3 text-base font-bold text-slate-900 line-clamp-2">
+                  <h3 className="mt-2 text-sm font-bold leading-snug text-slate-900 line-clamp-2">
                     {exam.title}
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500">{exam.subject}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 truncate">{exam.subject}</p>
 
-                  {/* Stats */}
-                  <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center text-xs">
-                    <div>
-                      <p className="flex items-center justify-center gap-1 font-bold text-slate-800">
-                        <BookOpen size={12} className="text-blue-600" />
-                        {exam.totalQuestions || 0}
-                      </p>
-                      <p className="text-[10px] text-slate-500">Questions</p>
-                    </div>
-                    <div>
-                      <p className="flex items-center justify-center gap-1 font-bold text-slate-800">
-                        <Award size={12} className="text-indigo-600" />
-                        {exam.totalMarks || 0}
-                      </p>
-                      <p className="text-[10px] text-slate-500">Marks</p>
-                    </div>
-                    <div>
-                      <p className="flex items-center justify-center gap-1 font-bold text-slate-800">
-                        <Clock size={12} className="text-cyan-600" />
-                        {exam.duration || 0}m
-                      </p>
-                      <p className="text-[10px] text-slate-500">Duration</p>
-                    </div>
+                  {/* Compact Single-Row Stats */}
+                  <div className="mt-2.5 flex items-center justify-between gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700">
+                    <span className="inline-flex items-center gap-1">
+                      <BookOpen size={12} className="text-blue-600" />
+                      {exam.totalQuestions || 0} Qs
+                    </span>
+                    <span className="text-slate-300">•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Award size={12} className="text-indigo-600" />
+                      {exam.totalMarks || 0} Marks
+                    </span>
+                    <span className="text-slate-300">•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={12} className="text-cyan-600" />
+                      {exam.duration || 0}m
+                    </span>
                   </div>
                 </div>
 
                 {/* Action Button */}
-                <div className="mt-5">
+                <div className="mt-3">
                   {exam.status === "UPCOMING" ? (
                     <div className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-700">
                       <CalendarClock size={14} />
@@ -721,7 +714,7 @@ function MockTestsPage() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleStartOrUnlock(exam)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-600 disabled:opacity-60"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-600 disabled:opacity-60"
                     >
                       <Lock size={15} />
                       <span>
@@ -737,9 +730,9 @@ function MockTestsPage() {
                       <button
                         type="button"
                         onClick={() => handleStartOrUnlock(exam)}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-amber-600"
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-amber-600"
                       >
-                        <RotateCcw size={16} />
+                        <RotateCcw size={14} />
                         <span>Resume Mock Test</span>
                       </button>
                     </div>
@@ -747,9 +740,9 @@ function MockTestsPage() {
                     <button
                       type="button"
                       onClick={() => handleStartOrUnlock(exam)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-4 py-2.5 text-sm font-bold text-white hover:from-[#0B162C] hover:to-[#0891B2] shadow-xs transition hover:bg-blue-700"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0891B2]"
                     >
-                      <PlayCircle size={16} />
+                      <PlayCircle size={14} />
                       <span>Start Mock Test</span>
                     </button>
                   )}
