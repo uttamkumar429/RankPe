@@ -6,6 +6,7 @@ const { successResponse } = require("../utils/response");
 
 const Question = require("../models/Question");
 const ExamAttempt = require("../models/ExamAttempt");
+const Test = require("../models/Test");
 const TestSnapshot = require("../models/TestSnapshot");
 const Profile = require("../models/Profile");
 const User = require("../models/User");
@@ -33,29 +34,99 @@ const getStudentPreferredExam = async (studentId) => {
 
 const CHAPTER_TEST_SET_SIZE = 25;
 
-// Normalize subject aliases so "Elementary Mathematics" merges cleanly into "Mathematics"
-const MATH_SUBJECT_ALIASES = [
-  /^elementary\s*mathematics$/i,
-  /^elementary\s*math(s)?$/i,
-  /^mathematics$/i,
-  /^math(s)?$/i,
+// Canonical subject groups so duplicate official variants NEVER appear as separate tabs
+// (e.g. "Mathematical Abilities" + "Quantitative Aptitude" + "Mathematics" -> "Mathematics")
+const SUBJECT_ALIAS_GROUPS = [
+  {
+    canonical: "Mathematics",
+    patterns: [
+      /^elementary\s*math(ematics|s)?$/i,
+      /^math(ematics|ematical\s*abilities|s)?$/i,
+      /^quantitative\s*aptitude$/i,
+      /^numerical\s*(and|&)\s*mathematical\s*ability$/i,
+      /^quant$/i,
+    ],
+  },
+  {
+    canonical: "English",
+    patterns: [
+      /^english$/i,
+      /^english\s*language$/i,
+      /^english\s*comprehension$/i,
+      /^english\s*language\s*(&|and)\s*comprehension$/i,
+      /^general\s*english$/i,
+    ],
+  },
+  {
+    canonical: "Reasoning",
+    patterns: [
+      /^reasoning$/i,
+      /^general\s*intelligence$/i,
+      /^general\s*intelligence\s*(&|and)\s*reasoning$/i,
+      /^reasoning\s*(&|and)\s*general\s*intelligence$/i,
+      /^reasoning\s*ability$/i,
+    ],
+  },
+  {
+    canonical: "General Awareness",
+    patterns: [
+      /^general\s*awareness$/i,
+      /^general\s*knowledge$/i,
+      /^general\s*knowledge\s*(&|and)\s*general\s*awareness$/i,
+      /^general\s*awareness\s*(&|and)\s*general\s*knowledge$/i,
+      /^gk$/i,
+      /^ga$/i,
+    ],
+  },
+  {
+    canonical: "Computer",
+    patterns: [
+      /^computer$/i,
+      /^computer\s*knowledge$/i,
+      /^computer\s*proficiency$/i,
+      /^basics?\s*of\s*computers?(\s*(&|and)\s*applications?)?$/i,
+    ],
+  },
 ];
 
 const normalizeChapterSubject = (raw = "") => {
-  const s = String(raw || "").trim();
+  const s = String(raw || "").replace(/\s+/g, " ").trim();
   if (!s) return "";
-  if (MATH_SUBJECT_ALIASES.some((re) => re.test(s))) {
-    return "Mathematics";
+  for (const group of SUBJECT_ALIAS_GROUPS) {
+    if (group.patterns.some((re) => re.test(s))) {
+      return group.canonical;
+    }
   }
   return s;
 };
 
 const buildSubjectMatchFilter = (subject = "") => {
   const clean = normalizeChapterSubject(subject);
-  if (clean === "Mathematics") {
-    return { $in: MATH_SUBJECT_ALIASES };
+  const group = SUBJECT_ALIAS_GROUPS.find((g) => g.canonical === clean);
+  if (group) {
+    return { $in: group.patterns };
   }
   return clean;
+};
+
+// Permanently exclude questions that belong to Full-Length Mock Tests / Test Series
+// so uploading a Mock Test Excel NEVER leaks random 15-25 Q fragments into Chapter Tests.
+const getMockTestQuestionIds = async () => {
+  const [testQIds, snapQIds] = await Promise.all([
+    Test.distinct("questions"),
+    TestSnapshot.distinct("questions.questionId"),
+  ]);
+  const seen = new Set();
+  const merged = [];
+  for (const id of [...(testQIds || []), ...(snapQIds || [])]) {
+    if (!id) continue;
+    const key = String(id);
+    if (!seen.has(key) && mongoose.Types.ObjectId.isValid(key)) {
+      seen.add(key);
+      merged.push(new mongoose.Types.ObjectId(key));
+    }
+  }
+  return merged;
 };
 
 // Deterministic partitioning of a chapter's questions into Test 1, Test 2, Test 3...
@@ -118,14 +189,20 @@ exports.getChapters = asyncHandler(async (req, res) => {
   }
 
   const examFilter = buildTargetExamFilter(preferredExam);
+  const excludedMockQuestionIds = await getMockTestQuestionIds();
+
+  const chapterMatch = {
+    targetExam: examFilter,
+    subject: { $exists: true, $ne: "" },
+    chapter: { $exists: true, $ne: "" },
+    ...(excludedMockQuestionIds.length > 0
+      ? { _id: { $nin: excludedMockQuestionIds } }
+      : {}),
+  };
 
   const rawChapters = await Question.aggregate([
     {
-      $match: {
-        targetExam: examFilter,
-        subject: { $exists: true, $ne: "" },
-        chapter: { $exists: true, $ne: "" },
-      },
+      $match: chapterMatch,
     },
     {
       $group: {
@@ -311,10 +388,14 @@ exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
   }
 
   const examFilter = buildExactChapterExamFilter(requestedTargetExam, preferredExam);
+  const excludedMockQuestionIds = await getMockTestQuestionIds();
   const matchQuery = {
     targetExam: examFilter,
     subject: buildSubjectMatchFilter(subject),
     chapter: String(chapter).trim(),
+    ...(excludedMockQuestionIds.length > 0
+      ? { _id: { $nin: excludedMockQuestionIds } }
+      : {}),
   };
 
   const totalCount = await Question.countDocuments(matchQuery);
@@ -652,10 +733,14 @@ exports.getChapterTestReview = asyncHandler(async (req, res) => {
   }
 
   const examFilter = buildExactChapterExamFilter(requestedTargetExam, preferredExam);
+  const excludedMockQuestionIds = await getMockTestQuestionIds();
   const matchQuery = {
     targetExam: examFilter,
     subject: buildSubjectMatchFilter(cleanSubject),
     chapter: cleanChapter,
+    ...(excludedMockQuestionIds.length > 0
+      ? { _id: { $nin: excludedMockQuestionIds } }
+      : {}),
   };
 
   const totalCount = await Question.countDocuments(matchQuery);
