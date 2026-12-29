@@ -26,7 +26,9 @@ export const EXAM_PREFERENCE_GROUPS = [
     options: [
       "Railway - NTPC",
       "Railway - Group D",
-      "Railway - ALP & Technician",
+      "Railway - ALP",
+      "Railway - Technician Grade I Signal",
+      "Railway - Technician Grade III",
       "Railway - RPF (Constable / SI)",
       "Railway - JE",
       "Railway - Station Master",
@@ -89,7 +91,7 @@ export const GOAL_HUB_OPTIONS = [
     value: "Railway Exams",
     label: "Railway Exams",
     shortLabel: "Railway Exams",
-    subtitle: "NTPC • Group D • ALP • RPF • JE",
+    subtitle: "NTPC • Group D • ALP • Tech Gr. I & III • RPF • JE",
     badge: "Hub",
   },
   {
@@ -150,7 +152,23 @@ export const SUB_EXAM_HUBS = {
     pills: [
       { id: "NTPC", label: "NTPC", patterns: [/\bntpc\b/i] },
       { id: "GROUP_D", label: "Group D", patterns: [/group\s*d/i] },
-      { id: "ALP", label: "ALP & Tech", patterns: [/\balp\b/i] },
+      { id: "ALP", label: "ALP", patterns: [/\balp\b/i] },
+      {
+        id: "TECH_GR1",
+        label: "Tech Gr. I Signal",
+        patterns: [
+          /tech(nician)?.*?(gr(ade)?\.?\s*(1|i)\b|signal)/i,
+          /\btechnician\b(?!.*gr(ade)?\.?\s*(3|iii)\b)/i,
+        ],
+      },
+      {
+        id: "TECH_GR3",
+        label: "Tech Gr. III",
+        patterns: [
+          /tech(nician)?.*?gr(ade)?\.?\s*(3|iii)\b/i,
+          /\btechnician\b(?!.*(gr(ade)?\.?\s*(1|i)\b|signal))/i,
+        ],
+      },
       { id: "RPF", label: "RPF", patterns: [/\brpf\b/i] },
       { id: "STATION_MASTER", label: "Station Master", patterns: [/station\s*master/i] },
       { id: "RRB_JE", label: "RRB JE", patterns: [/\b(rrb|railway)\s*[-–]?\s*je\b/i] },

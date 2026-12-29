@@ -22,11 +22,35 @@ const EXAM_ALIAS_RULES = [
     ],
   },
   {
+    canonical: "Railway - Technician Grade I Signal",
+    patterns: [
+      /^railway\s*[-–—]?\s*tech(nician)?.*?(gr(ade)?\.?\s*(1|i)\b|signal)/i,
+      /^rrb\s*[-–—]?\s*tech(nician)?.*?(gr(ade)?\.?\s*(1|i)\b|signal)/i,
+      /^tech(nician)?\s*[-–—]?\s*(gr(ade)?\.?\s*(1|i)\b|signal)/i,
+    ],
+  },
+  {
+    canonical: "Railway - Technician Grade III",
+    patterns: [
+      /^railway\s*[-–—]?\s*tech(nician)?.*?gr(ade)?\.?\s*(3|iii)\b/i,
+      /^rrb\s*[-–—]?\s*tech(nician)?.*?gr(ade)?\.?\s*(3|iii)\b/i,
+      /^tech(nician)?\s*[-–—]?\s*gr(ade)?\.?\s*(3|iii)\b/i,
+    ],
+  },
+  {
+    canonical: "Railway - ALP",
+    patterns: [
+      /^railway\s*[-–—]?\s*alp(\s*(cbt|exam).*)?$/i,
+      /^rrb\s*[-–—]?\s*alp(\s*(cbt|exam).*)?$/i,
+      /^alp(\s*(cbt|exam).*)?$/i,
+    ],
+  },
+  {
     canonical: "Railway - ALP & Technician",
     patterns: [
-      /^railway\s*[-–—]?\s*alp/i,
-      /^rrb\s*[-–—]?\s*alp/i,
-      /^alp\s*(&|and)?\s*tech/i,
+      /^railway\s*[-–—]?\s*alp\s*(&|and|\/)\s*tech/i,
+      /^rrb\s*[-–—]?\s*alp\s*(&|and|\/)\s*tech/i,
+      /^alp\s*(&|and|\/)\s*tech/i,
     ],
   },
   {
@@ -173,12 +197,15 @@ const EXAM_CATEGORY_GROUPS = [
     members: [
       "Railway - NTPC",
       "Railway - Group D",
+      "Railway - ALP",
+      "Railway - Technician Grade I Signal",
+      "Railway - Technician Grade III",
       "Railway - ALP & Technician",
       "Railway - RPF (Constable / SI)",
       "Railway - Station Master",
       "Railway - JE",
     ],
-    extraPatterns: [/^railway\b/i, /^rr[bc]\b/i],
+    extraPatterns: [/^railway\b/i, /^rr[bc]\b/i, /^tech(nician)?\b/i, /^alp\b/i],
   },
   {
     hub: "Banking Exams",
@@ -219,6 +246,7 @@ const MULTI_EXAM_TOKEN_PATTERNS = [
   /\bntpc\b/i,
   /group\s*d/i,
   /\balp\b/i,
+  /\btech(nician)?\b/i,
   /\brpf\b/i,
   /station\s*master/i,
 ];
