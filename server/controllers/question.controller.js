@@ -499,35 +499,107 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
 });
 
 // ======================================
-// MERGE DUPLICATE CHAPTERS (SAFE — KEEPS ALL TESTS INTACT)
+// EXAM-SCOPED CHAPTER MERGE METADATA (Exam -> Subject -> Chapters + Counts)
+// ======================================
+exports.getMergeMetadata = asyncHandler(async (req, res) => {
+  const rows = await Question.aggregate([
+    {
+      $match: {
+        targetExam: { $exists: true, $ne: "" },
+        subject: { $exists: true, $ne: "" },
+        chapter: { $exists: true, $ne: "" },
+      },
+    },
+    {
+      $group: {
+        _id: {
+          targetExam: "$targetExam",
+          subject: "$subject",
+          chapter: "$chapter",
+        },
+        count: { $sum: 1 },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        targetExam: "$_id.targetExam",
+        subject: "$_id.subject",
+        chapter: "$_id.chapter",
+        count: 1,
+      },
+    },
+    { $sort: { targetExam: 1, subject: 1, chapter: 1 } },
+  ]);
+
+  const tree = {};
+  const examTotals = {};
+
+  for (const row of rows) {
+    const exam = String(row.targetExam || "").trim();
+    const subj = String(row.subject || "").trim();
+    const chap = String(row.chapter || "").trim();
+    if (!exam || !subj || !chap) continue;
+
+    if (!tree[exam]) tree[exam] = {};
+    if (!tree[exam][subj]) tree[exam][subj] = [];
+    tree[exam][subj].push({ chapter: chap, count: row.count || 0 });
+    examTotals[exam] = (examTotals[exam] || 0) + (row.count || 0);
+  }
+
+  const exams = Object.keys(tree)
+    .sort((a, b) => a.localeCompare(b))
+    .map((exam) => ({
+      targetExam: exam,
+      totalQuestions: examTotals[exam] || 0,
+      subjectCount: Object.keys(tree[exam]).length,
+    }));
+
+  return successResponse(res, 200, "Merge metadata fetched successfully.", {
+    exams,
+    tree,
+  });
+});
+
+// ======================================
+// MERGE DUPLICATE CHAPTERS (STRICTLY EXAM + SUBJECT SCOPED, SAFE FOR ALL TESTS)
 // ======================================
 exports.mergeChapters = asyncHandler(async (req, res) => {
-  const subject = String(req.body?.subject || "").trim();
-  const sourceChapter = String(req.body?.sourceChapter || "").trim();
-  const targetChapter = String(req.body?.targetChapter || "").trim();
   const targetExam = String(req.body?.targetExam || "").trim();
+  const subject = String(req.body?.subject || "").trim();
+  const targetChapter = String(req.body?.targetChapter || "").trim();
 
-  if (!subject || !sourceChapter || !targetChapter) {
+  const rawSources = Array.isArray(req.body?.sourceChapters)
+    ? req.body.sourceChapters
+    : [req.body?.sourceChapter];
+  const sourceChapters = Array.from(
+    new Set(
+      rawSources
+        .map((c) => String(c || "").trim())
+        .filter((c) => c && c !== targetChapter)
+    )
+  );
+
+  if (!targetExam || !subject || sourceChapters.length === 0 || !targetChapter) {
     throw new ApiError(
       400,
-      "Subject, Source Chapter, and Target Chapter are all required."
+      "Exam Preference, Subject, Source Chapter, and Target Chapter are all required."
     );
   }
 
-  if (sourceChapter === targetChapter) {
-    throw new ApiError(
-      400,
-      "Source Chapter and Target Chapter cannot be the same."
-    );
-  }
+  // Strictly match ONLY the exact selected targetExam (never cross-contaminate other exams)
+  const escapeExact = (val) =>
+    String(val).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const exactExamRegex = new RegExp(`^${escapeExact(targetExam)}$`, "i");
 
   const filter = {
+    targetExam: exactExamRegex,
     subject,
-    chapter: sourceChapter,
+    chapter:
+      sourceChapters.length === 1
+        ? sourceChapters[0]
+        : { $in: sourceChapters },
   };
-  if (targetExam) {
-    filter.targetExam = buildTargetExamFilter(targetExam);
-  }
 
   const result = await Question.updateMany(filter, {
     $set: { chapter: targetChapter },
@@ -539,11 +611,13 @@ exports.mergeChapters = asyncHandler(async (req, res) => {
     res,
     200,
     modifiedCount > 0
-      ? `Merged ${modifiedCount} question(s) into "${targetChapter}".`
-      : "No matching questions found in the selected source chapter.",
+      ? `Merged ${modifiedCount} question(s) into "${targetChapter}" (${targetExam} → ${subject}).`
+      : "No matching questions found in the selected Exam & Subject.",
     {
+      targetExam,
       subject,
-      sourceChapter,
+      sourceChapters,
+      sourceChapter: sourceChapters[0],
       targetChapter,
       modifiedCount,
     }

@@ -200,6 +200,13 @@ router.post(
  */
 
 // Get Question By Id
+router.get(
+  "/merge-metadata",
+  protect,
+  authorize("admin", "superAdmin"),
+  questionController.getMergeMetadata
+);
+
 router.post(
   "/merge-chapters",
   protect,

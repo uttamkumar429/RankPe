@@ -89,16 +89,59 @@ function Questions() {
 
   const [mergeOpen, setMergeOpen] = useState(false);
   const [merging, setMerging] = useState(false);
+  const [mergeMetaLoading, setMergeMetaLoading] = useState(false);
+  const [mergeMeta, setMergeMeta] = useState({ exams: [], tree: {} });
+  const [mergeExam, setMergeExam] = useState("");
   const [mergeSubject, setMergeSubject] = useState("");
   const [mergeSource, setMergeSource] = useState("");
   const [mergeTarget, setMergeTarget] = useState("");
 
-  const mergeChapterOptions = (mergeSubject && chaptersBySubject?.[mergeSubject]) || [];
+  const loadMergeMeta = async () => {
+    try {
+      setMergeMetaLoading(true);
+      const res = await api.get("/questions/merge-metadata");
+      const data = res?.data?.data || { exams: [], tree: {} };
+      setMergeMeta({
+        exams: Array.isArray(data.exams) ? data.exams : [],
+        tree: data.tree || {},
+      });
+    } catch {
+      toast.error("Could not load exam-wise chapter list for merge tool.");
+    } finally {
+      setMergeMetaLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (mergeOpen) {
+      loadMergeMeta();
+    }
+  }, [mergeOpen]);
+
+  const mergeSubjectOptions = mergeExam
+    ? Object.keys(mergeMeta.tree?.[mergeExam] || {}).sort((a, b) =>
+        a.localeCompare(b)
+      )
+    : [];
+
+  const mergeChapterOptions =
+    mergeExam && mergeSubject
+      ? mergeMeta.tree?.[mergeExam]?.[mergeSubject] || []
+      : [];
+
+  const selectedSourceObj = mergeChapterOptions.find(
+    (c) => c.chapter === mergeSource
+  );
+  const selectedTargetObj = mergeChapterOptions.find(
+    (c) => c.chapter === mergeTarget
+  );
 
   const handleMergeChapters = async (e) => {
     e.preventDefault();
-    if (!mergeSubject || !mergeSource || !mergeTarget) {
-      toast.error("Please select Subject, Duplicate Chapter, and Target Chapter.");
+    if (!mergeExam || !mergeSubject || !mergeSource || !mergeTarget) {
+      toast.error(
+        "Please select Exam Preference, Subject, Duplicate Chapter, and Target Chapter."
+      );
       return;
     }
     if (mergeSource === mergeTarget) {
@@ -108,12 +151,14 @@ function Questions() {
     try {
       setMerging(true);
       const res = await api.post("/questions/merge-chapters", {
+        targetExam: mergeExam,
         subject: mergeSubject,
         sourceChapter: mergeSource,
         targetChapter: mergeTarget,
       });
       toast.success(res.data?.message || "Chapters merged successfully!");
       setMergeSource("");
+      await loadMergeMeta();
       dispatch(fetchQuestionMetadata());
       dispatch(
         fetchQuestions({
@@ -291,7 +336,7 @@ const handleAddQuestion = () => {
                   Merge Duplicate Chapters
                 </h3>
                 <p className="text-xs font-medium text-slate-600">
-                  Combine duplicate chapter names into one without breaking any existing Mock Test.
+                  Strictly scoped to one Exam + Subject — merges duplicate chapter names safely without touching other exams or Mock Tests.
                 </p>
               </div>
             </div>
@@ -305,79 +350,132 @@ const handleAddQuestion = () => {
           </div>
 
           {mergeOpen && (
-            <form
-              onSubmit={handleMergeChapters}
-              className="mt-4 grid grid-cols-1 gap-3 border-t border-amber-200/70 pt-4 md:grid-cols-4 md:items-end"
-            >
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Subject *
-                </label>
-                <select
-                  value={mergeSubject}
-                  onChange={(e) => {
-                    setMergeSubject(e.target.value);
-                    setMergeSource("");
-                    setMergeTarget("");
-                  }}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-cyan-600"
-                >
-                  <option value="">Select Subject...</option>
-                  {(subjects || []).map((subj) => (
-                    <option key={subj} value={subj}>
-                      {subj}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-rose-700">
-                  Duplicate Chapter (Move From) *
-                </label>
-                <select
-                  value={mergeSource}
-                  onChange={(e) => setMergeSource(e.target.value)}
-                  disabled={!mergeSubject}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-cyan-600 disabled:bg-slate-100"
-                >
-                  <option value="">Select Duplicate Chapter...</option>
-                  {mergeChapterOptions.map((ch) => (
-                    <option key={`src-${ch}`} value={ch}>
-                      {ch}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-emerald-700">
-                  Main Chapter (Keep / Merge Into) *
-                </label>
-                <select
-                  value={mergeTarget}
-                  onChange={(e) => setMergeTarget(e.target.value)}
-                  disabled={!mergeSubject}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-cyan-600 disabled:bg-slate-100"
-                >
-                  <option value="">Select Target Chapter...</option>
-                  {mergeChapterOptions.map((ch) => (
-                    <option key={`dst-${ch}`} value={ch}>
-                      {ch}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <button
-                type="submit"
-                disabled={merging || !mergeSource || !mergeTarget || mergeSource === mergeTarget}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F172A] to-[#0E7490] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+            <div className="mt-4 space-y-3 border-t border-amber-200/70 pt-4">
+              <form
+                onSubmit={handleMergeChapters}
+                className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5 lg:items-end"
               >
-                <GitMerge size={14} />
-                {merging ? "Merging..." : "Merge Chapters"}
-              </button>
-            </form>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-cyan-900">
+                    1. Exam Preference *
+                  </label>
+                  <select
+                    value={mergeExam}
+                    onChange={(e) => {
+                      setMergeExam(e.target.value);
+                      setMergeSubject("");
+                      setMergeSource("");
+                      setMergeTarget("");
+                    }}
+                    disabled={mergeMetaLoading}
+                    className="w-full rounded-xl border border-cyan-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-cyan-600 disabled:bg-slate-100"
+                  >
+                    <option value="">
+                      {mergeMetaLoading ? "Loading exams..." : "Select Exam..."}
+                    </option>
+                    {mergeMeta.exams.map((ex) => (
+                      <option key={ex.targetExam} value={ex.targetExam}>
+                        {ex.targetExam} ({ex.totalQuestions} Qs)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    2. Subject *
+                  </label>
+                  <select
+                    value={mergeSubject}
+                    onChange={(e) => {
+                      setMergeSubject(e.target.value);
+                      setMergeSource("");
+                      setMergeTarget("");
+                    }}
+                    disabled={!mergeExam}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-cyan-600 disabled:bg-slate-100"
+                  >
+                    <option value="">Select Subject...</option>
+                    {mergeSubjectOptions.map((subj) => (
+                      <option key={subj} value={subj}>
+                        {subj}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-rose-700">
+                    3. Duplicate Chapter (Move From) *
+                  </label>
+                  <select
+                    value={mergeSource}
+                    onChange={(e) => setMergeSource(e.target.value)}
+                    disabled={!mergeSubject}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-cyan-600 disabled:bg-slate-100"
+                  >
+                    <option value="">Select Duplicate Chapter...</option>
+                    {mergeChapterOptions.map((ch) => (
+                      <option key={`src-${ch.chapter}`} value={ch.chapter}>
+                        {ch.chapter} ({ch.count} Qs)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-emerald-700">
+                    4. Main Chapter (Merge Into) *
+                  </label>
+                  <select
+                    value={mergeTarget}
+                    onChange={(e) => setMergeTarget(e.target.value)}
+                    disabled={!mergeSubject}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-cyan-600 disabled:bg-slate-100"
+                  >
+                    <option value="">Select Target Chapter...</option>
+                    {mergeChapterOptions
+                      .filter((ch) => ch.chapter !== mergeSource)
+                      .map((ch) => (
+                        <option key={`dst-${ch.chapter}`} value={ch.chapter}>
+                          {ch.chapter} ({ch.count} Qs)
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={
+                    merging ||
+                    !mergeExam ||
+                    !mergeSubject ||
+                    !mergeSource ||
+                    !mergeTarget ||
+                    mergeSource === mergeTarget
+                  }
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F172A] to-[#0E7490] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <GitMerge size={14} />
+                  {merging ? "Merging..." : "Merge Chapters"}
+                </button>
+              </form>
+
+              {mergeExam && mergeSubject && mergeSource && mergeTarget && mergeSource !== mergeTarget && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-medium text-emerald-900">
+                  <strong>Safe Scope Preview:</strong> Only{" "}
+                  <span className="font-bold">{mergeExam}</span> →{" "}
+                  <span className="font-bold">{mergeSubject}</span> will be updated. Moving{" "}
+                  <span className="font-bold">{selectedSourceObj?.count || 0} Qs</span> from{" "}
+                  <span className="font-bold">"{mergeSource}"</span> into{" "}
+                  <span className="font-bold">"{mergeTarget}"</span> (new total:{" "}
+                  <span className="font-bold">
+                    {(selectedSourceObj?.count || 0) + (selectedTargetObj?.count || 0)} Qs
+                  </span>
+                  ). Other exams remain 100% untouched.
+                </div>
+              )}
+            </div>
           )}
         </div>
 
