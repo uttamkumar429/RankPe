@@ -35,6 +35,12 @@ const initialState = {
   // Timer
   remainingTime: 0,
 
+  // SSC Sectional Timing
+  sectionalTiming: false,
+  sections: [],
+  currentSectionIndex: 0,
+  sectionRemainingSeconds: null,
+
   // Exam Status
   submitted: false,
 
@@ -126,6 +132,18 @@ const hydrateExamState = (state, exam) => {
 
   state.remainingTime =
     Number(exam.remainingTime) || 0;
+
+  state.sectionalTiming = Boolean(exam.sectionalTiming);
+  state.sections = Array.isArray(exam.sections) ? exam.sections : [];
+  state.currentSectionIndex = Number.isInteger(exam.currentSectionIndex)
+    ? exam.currentSectionIndex
+    : 0;
+  state.sectionRemainingSeconds =
+    exam.sectionRemainingSeconds !== undefined &&
+    exam.sectionRemainingSeconds !== null &&
+    Number.isFinite(Number(exam.sectionRemainingSeconds))
+      ? Math.max(0, Math.floor(Number(exam.sectionRemainingSeconds)))
+      : null;
 };
 
 // ======================================
@@ -265,6 +283,41 @@ clearSelectedAnswer: (
     // ==================================
     // UPDATE TIMER
     // ==================================
+
+    updateSectionRemainingSeconds: (state, action) => {
+      const next = Number(action.payload);
+      if (Number.isFinite(next)) {
+        state.sectionRemainingSeconds = Math.max(0, Math.floor(next));
+      }
+    },
+
+    advanceToSection: (state, action) => {
+      const nextIndex = Number(action.payload);
+      if (
+        !state.sectionalTiming ||
+        !Array.isArray(state.sections) ||
+        !Number.isInteger(nextIndex) ||
+        nextIndex < 0 ||
+        nextIndex >= state.sections.length
+      ) {
+        return;
+      }
+      const nextSec = state.sections[nextIndex];
+      const nextSecSeconds = Math.max(
+        60,
+        Number(nextSec?.durationMinutes || 15) * 60
+      );
+      state.currentSectionIndex = nextIndex;
+      state.sectionRemainingSeconds = nextSecSeconds;
+      state.currentQuestionIndex = Number.isInteger(nextSec?.startIndex)
+        ? nextSec.startIndex
+        : 0;
+
+      const upcomingSec = state.sections
+        .slice(nextIndex + 1)
+        .reduce((sum, s) => sum + Math.max(60, Number(s.durationMinutes || 15) * 60), 0);
+      state.remainingTime = nextSecSeconds + upcomingSec;
+    },
 
     updateRemainingTime: (
       state,
@@ -639,6 +692,8 @@ export const {
   markVisited,
   toggleReviewQuestion,
   updateRemainingTime,
+  updateSectionRemainingSeconds,
+  advanceToSection,
   markSubmitted,
   resetExam,
 } = examSlice.actions;

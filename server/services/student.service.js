@@ -1162,6 +1162,60 @@ for (const answer of savedAnswers) {
   // 10. Return Exam Data
   // -------------------------------------
 
+  const snapshotSections = Array.isArray(snapshot.sections)
+    ? snapshot.sections
+    : [];
+  const isSectional =
+    Boolean(snapshot.sectionalTiming) && snapshotSections.length > 1;
+
+  let currentSectionIndex = 0;
+  let sectionRemainingSeconds = null;
+  let safeCurrentQuestionIndex = attempt.currentQuestionIndex || 0;
+  let effectiveRemainingTime = remainingTime;
+
+  if (isSectional) {
+    currentSectionIndex = Math.max(
+      0,
+      Math.min(
+        snapshotSections.length - 1,
+        Number.isInteger(attempt.currentSectionIndex)
+          ? attempt.currentSectionIndex
+          : 0
+      )
+    );
+    const activeSec = snapshotSections[currentSectionIndex];
+    const activeSecMaxSec = Math.max(
+      60,
+      Number(activeSec?.durationMinutes || 15) * 60
+    );
+
+    if (
+      attempt.sectionRemainingSeconds !== null &&
+      attempt.sectionRemainingSeconds !== undefined &&
+      Number.isFinite(Number(attempt.sectionRemainingSeconds))
+    ) {
+      sectionRemainingSeconds = Math.max(
+        0,
+        Math.min(activeSecMaxSec, Math.floor(Number(attempt.sectionRemainingSeconds)))
+      );
+    } else {
+      sectionRemainingSeconds = activeSecMaxSec;
+    }
+
+    // Enforce question cursor strictly inside active section boundaries
+    if (
+      safeCurrentQuestionIndex < activeSec.startIndex ||
+      safeCurrentQuestionIndex > activeSec.endIndex
+    ) {
+      safeCurrentQuestionIndex = activeSec.startIndex;
+    }
+
+    const upcomingSeconds = snapshotSections
+      .slice(currentSectionIndex + 1)
+      .reduce((sum, s) => sum + Math.max(60, Number(s.durationMinutes || 15) * 60), 0);
+    effectiveRemainingTime = sectionRemainingSeconds + upcomingSeconds;
+  }
+
   return {
     attemptId: attempt._id,
 
@@ -1175,8 +1229,7 @@ for (const answer of savedAnswers) {
 
     selectedAnswers,
 
-    currentQuestionIndex:
-      attempt.currentQuestionIndex,
+    currentQuestionIndex: safeCurrentQuestionIndex,
 
     visitedQuestions:
       attempt.visitedQuestions,
@@ -1184,7 +1237,15 @@ for (const answer of savedAnswers) {
     reviewQuestions:
       attempt.reviewQuestions,
 
-    remainingTime,
+    remainingTime: effectiveRemainingTime,
+
+    sectionalTiming: isSectional,
+
+    sections: isSectional ? snapshotSections : [],
+
+    currentSectionIndex,
+
+    sectionRemainingSeconds,
 
     totalQuestions:
       snapshot.totalQuestions,
@@ -1628,6 +1689,8 @@ const updateExamProgress = async (
     visitedQuestions = [],
     reviewQuestions = [],
     remainingSeconds,
+    currentSectionIndex,
+    sectionRemainingSeconds,
     isPaused = false,
   }
 ) => {
@@ -1741,7 +1804,7 @@ const updateExamProgress = async (
       attempt.testSnapshot
     )
       .select(
-        "questions totalQuestions duration"
+        "questions totalQuestions duration sectionalTiming sections"
       )
       .lean();
 
@@ -1846,8 +1909,74 @@ const updateExamProgress = async (
   // 12. Update Progress
   // --------------------------------------
 
-  attempt.currentQuestionIndex =
-    currentQuestionIndex;
+  const snapSections = Array.isArray(snapshot.sections)
+    ? snapshot.sections
+    : [];
+  const isSectionalSnap =
+    Boolean(snapshot.sectionalTiming) && snapSections.length > 1;
+
+  if (isSectionalSnap) {
+    const prevSecIdx = Number.isInteger(attempt.currentSectionIndex)
+      ? attempt.currentSectionIndex
+      : 0;
+    let nextSecIdx = prevSecIdx;
+
+    if (
+      currentSectionIndex !== undefined &&
+      currentSectionIndex !== null &&
+      Number.isInteger(Number(currentSectionIndex))
+    ) {
+      const candidateIdx = Math.max(
+        0,
+        Math.min(snapSections.length - 1, Number(currentSectionIndex))
+      );
+      // Strict SSC CBT rule: sections only move forward, never backward
+      if (candidateIdx >= prevSecIdx) {
+        nextSecIdx = candidateIdx;
+      }
+    }
+
+    const activeSec = snapSections[nextSecIdx];
+    const activeSecMax = Math.max(
+      60,
+      Number(activeSec?.durationMinutes || 15) * 60
+    );
+
+    if (nextSecIdx > prevSecIdx) {
+      attempt.currentSectionIndex = nextSecIdx;
+      attempt.sectionRemainingSeconds =
+        sectionRemainingSeconds !== undefined &&
+        sectionRemainingSeconds !== null &&
+        Number.isFinite(Number(sectionRemainingSeconds))
+          ? Math.max(0, Math.min(activeSecMax, Math.floor(Number(sectionRemainingSeconds))))
+          : activeSecMax;
+    } else if (
+      sectionRemainingSeconds !== undefined &&
+      sectionRemainingSeconds !== null &&
+      Number.isFinite(Number(sectionRemainingSeconds))
+    ) {
+      let nextSecRem = Math.max(
+        0,
+        Math.min(activeSecMax, Math.floor(Number(sectionRemainingSeconds)))
+      );
+      if (
+        attempt.sectionRemainingSeconds !== null &&
+        attempt.sectionRemainingSeconds !== undefined &&
+        nextSecRem > attempt.sectionRemainingSeconds
+      ) {
+        nextSecRem = attempt.sectionRemainingSeconds;
+      }
+      attempt.sectionRemainingSeconds = nextSecRem;
+    }
+
+    // Clamp question index within active section
+    attempt.currentQuestionIndex = Math.max(
+      activeSec.startIndex,
+      Math.min(activeSec.endIndex, currentQuestionIndex)
+    );
+  } else {
+    attempt.currentQuestionIndex = currentQuestionIndex;
+  }
 
   attempt.visitedQuestions =
     normalizedVisitedQuestions;

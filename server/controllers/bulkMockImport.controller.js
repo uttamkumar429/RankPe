@@ -94,6 +94,61 @@ const escapeRegex = (text) =>
  * questions into multiple Mock Tests (e.g. 500 Qs / 100 = 5 Mock Tests).
  * Automatically normalizes targetExam (e.g. "RRB NTPC CBT-1..." -> "Railway - NTPC").
  */
+
+function parseCustomSectionDurations(raw) {
+  if (!raw) return [];
+  return String(raw)
+    .split(/[,\s]+/)
+    .map((v) => parseInt(v.trim(), 10))
+    .filter((n) => Number.isFinite(n) && n >= 1 && n <= 180);
+}
+
+/**
+ * Groups a mock test's questions by subject into contiguous ordered sections
+ * for SSC 2026 Sectional Timing (e.g., 4 sections x 25 Qs x 15 min = 60 min).
+ */
+function buildSectionsFromChunk(chunk, defaultSectionMinutes = 15, customDurationsRaw = "") {
+  const safeDefaultMin = Math.max(1, Math.min(180, parseInt(defaultSectionMinutes, 10) || 15));
+  const customDurations = parseCustomSectionDurations(customDurationsRaw);
+
+  // Preserve first-appearance subject order and keep each subject's questions contiguous
+  const subjectOrder = [];
+  const buckets = new Map();
+  for (const q of chunk) {
+    const subj = String(q.subject || "General").trim() || "General";
+    const key = subj.toLowerCase();
+    if (!buckets.has(key)) {
+      buckets.set(key, { label: subj, items: [] });
+      subjectOrder.push(key);
+    }
+    buckets.get(key).items.push(q);
+  }
+
+  const orderedChunk = [];
+  const sections = [];
+  let cursor = 0;
+
+  subjectOrder.forEach((key, idx) => {
+    const bucket = buckets.get(key);
+    const count = bucket.items.length;
+    const durationMinutes =
+      customDurations[idx] !== undefined ? customDurations[idx] : safeDefaultMin;
+    orderedChunk.push(...bucket.items);
+    sections.push({
+      name: bucket.label,
+      subject: bucket.label,
+      startIndex: cursor,
+      endIndex: cursor + count - 1,
+      questionCount: count,
+      durationMinutes,
+    });
+    cursor += count;
+  });
+
+  const totalDurationMinutes = sections.reduce((sum, s) => sum + s.durationMinutes, 0);
+  return { orderedChunk, sections, totalDurationMinutes };
+}
+
 exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   if (!req.file || !req.file.buffer) {
     throw new ApiError(400, "Please upload an Excel (.xlsx) file.");
@@ -112,6 +167,13 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   const autoPublish =
     String(req.body.autoPublish ?? "true").toLowerCase() !== "false";
   const mockFormat = cellToText(req.body.mockFormat);
+  const sectionalTimingRequested =
+    String(req.body.sectionalTiming ?? "false").toLowerCase() === "true";
+  const sectionDuration = Math.max(
+    1,
+    Math.min(180, parseInt(req.body.sectionDuration, 10) || 15)
+  );
+  const sectionDurationsRaw = cellToText(req.body.sectionDurations);
 
   const workbook = new ExcelJS.Workbook();
   try {
@@ -242,7 +304,26 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   const endTime = new Date("2030-12-31T23:59:59.000Z");
 
   for (let idx = 0; idx < chunks.length; idx++) {
-    const chunk = chunks[idx];
+    const rawChunk = chunks[idx];
+    let chunk = rawChunk;
+    let sections = [];
+    let effectiveDuration = duration;
+    let effectiveSectionalTiming = false;
+
+    if (sectionalTimingRequested) {
+      const built = buildSectionsFromChunk(
+        rawChunk,
+        sectionDuration,
+        sectionDurationsRaw
+      );
+      chunk = built.orderedChunk;
+      if (built.sections.length > 1) {
+        sections = built.sections;
+        effectiveDuration = built.totalDurationMinutes;
+        effectiveSectionalTiming = true;
+      }
+    }
+
     const mockNum = startNumber + idx;
     const totalMarks = chunk.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
     const chunkSubject = subjectOverride || chunk[0].subject || "General";
@@ -280,7 +361,9 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
         `${title} — ${chunk.length} bilingual questions (${totalMarks} marks).`,
       isPaid: false,
       price: 0,
-      duration,
+      duration: effectiveDuration,
+      sectionalTiming: effectiveSectionalTiming,
+      sections,
       questions: chunk.map((q) => q._id),
       totalQuestions: chunk.length,
       totalMarks,
@@ -308,6 +391,8 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
         price: createdTest.price,
         materials: createdTest.materials || [],
         duration: createdTest.duration,
+        sectionalTiming: createdTest.sectionalTiming,
+        sections: createdTest.sections || [],
         totalMarks: createdTest.totalMarks,
         totalQuestions: createdTest.totalQuestions,
         startTime: createdTest.startTime,
@@ -349,6 +434,9 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
       totalQuestions: createdTest.totalQuestions,
       totalMarks: createdTest.totalMarks,
       status: createdTest.status,
+      duration: createdTest.duration,
+      sectionalTiming: createdTest.sectionalTiming,
+      sections: createdTest.sections || [],
     });
   }
 

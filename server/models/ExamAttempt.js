@@ -36,6 +36,8 @@ const examAttemptSchema = new mongoose.Schema(
     percentage: { type: Number, default: 0 },
     timeTaken: { type: Number, default: 0 },
     remainingSeconds: { type: Number, default: null, min: 0 },
+    currentSectionIndex: { type: Number, default: 0, min: 0 },
+    sectionRemainingSeconds: { type: Number, default: null, min: 0 },
     pausedAt: { type: Date, default: null },
   },
   { timestamps: true }

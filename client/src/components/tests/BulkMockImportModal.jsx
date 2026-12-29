@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, Upload, Layers, CheckCircle2 } from "lucide-react";
+import { X, Upload, Layers, CheckCircle2, Lock } from "lucide-react";
 import api from "../../services/api";
 import { toastService } from "../../lib/toast";
 
@@ -12,6 +12,7 @@ const TARGET_EXAM_OPTIONS = [
   "SSC - GD",
   "SSC - MTS",
   "SSC - CPO",
+  "SSC - Selection Post",
   "Class 12th (Board Exam)",
   "Class 10th (Board Exam)",
   "Bihar Police",
@@ -29,6 +30,9 @@ function BulkMockImportModal({ isOpen, onClose, onSuccess }) {
   const [targetExam, setTargetExam] = useState("");
   const [description, setDescription] = useState("");
   const [autoPublish, setAutoPublish] = useState(true);
+  const [sectionalTiming, setSectionalTiming] = useState(false);
+  const [sectionDuration, setSectionDuration] = useState("15");
+  const [sectionDurations, setSectionDurations] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
 
@@ -56,6 +60,13 @@ function BulkMockImportModal({ isOpen, onClose, onSuccess }) {
     if (targetExam.trim()) formData.append("targetExam", targetExam.trim());
     if (description.trim()) formData.append("description", description.trim());
     formData.append("autoPublish", autoPublish ? "true" : "false");
+    formData.append("sectionalTiming", sectionalTiming ? "true" : "false");
+    if (sectionalTiming) {
+      formData.append("sectionDuration", String(sectionDuration || 15));
+      if (sectionDurations.trim()) {
+        formData.append("sectionDurations", sectionDurations.trim());
+      }
+    }
 
     try {
       setSubmitting(true);
@@ -237,6 +248,96 @@ function BulkMockImportModal({ isOpen, onClose, onSuccess }) {
             </div>
           </div>
 
+          {/* SSC 2026 Sectional Timing Settings */}
+          <div className="rounded-xl border border-cyan-200 bg-cyan-50/50 p-4 space-y-3">
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm font-semibold text-slate-800">
+              <input
+                type="checkbox"
+                checked={sectionalTiming}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setSectionalTiming(checked);
+                  if (checked && duration === "90") {
+                    setDuration("60");
+                  }
+                }}
+                className="mt-0.5 h-4 w-4 rounded accent-cyan-700"
+              />
+              <span className="flex flex-col">
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock size={14} className="text-cyan-700" />
+                  Enable Sectional Timing (SSC 2026 Pattern)
+                </span>
+                <span className="text-xs font-normal text-slate-600">
+                  Har subject section ka alag timer chalega aur time khatam hote hi section auto-lock ho jayega.
+                </span>
+              </span>
+            </label>
+
+            {sectionalTiming && (
+              <div className="space-y-3 border-t border-cyan-200/80 pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-slate-600">Quick Presets:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuestionsPerMock("100");
+                      setSectionDuration("15");
+                      setSectionDurations("");
+                      setDuration("60");
+                    }}
+                    className="rounded-lg border border-cyan-300 bg-white px-2.5 py-1 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
+                  >
+                    SSC Tier-1 (4 × 15 min)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuestionsPerMock("150");
+                      setSectionDuration("30");
+                      setSectionDurations("30,30,40,20,15");
+                      setDuration("135");
+                    }}
+                    className="rounded-lg border border-cyan-300 bg-white px-2.5 py-1 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
+                  >
+                    SSC CGL Tier-2 (30,30,40,20,15)
+                  </button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Minutes Per Section (Default)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="180"
+                      value={sectionDuration}
+                      onChange={(e) => setSectionDuration(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Custom Section Durations (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={sectionDurations}
+                      onChange={(e) => setSectionDurations(e.target.value)}
+                      placeholder="e.g. 15,15,15,15 or 30,30,40,20,15"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  Excel ke <strong>subject</strong> column ke hisaab se har mock ke sections auto-detect honge aur total duration unka sum ban jayega.
+                </p>
+              </div>
+            )}
+          </div>
+
           <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
             <input
               type="checkbox"
@@ -256,7 +357,11 @@ function BulkMockImportModal({ isOpen, onClose, onSuccess }) {
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
                 {(result.tests || []).map((t) => (
                   <li key={t._id}>
-                    <strong>{t.title}</strong> [{t.targetExam}] — {t.totalQuestions} Qs ({t.totalMarks} marks, {t.status})
+                    <strong>{t.title}</strong> [{t.targetExam}] — {t.totalQuestions} Qs ({t.totalMarks} marks, {t.status}
+                    {t.sectionalTiming && Array.isArray(t.sections) && t.sections.length > 1
+                      ? `, Sectional: ${t.sections.map((s) => `${s.name} ${s.durationMinutes}m`).join(" | ")}`
+                      : ""}
+                    )
                   </li>
                 ))}
               </ul>

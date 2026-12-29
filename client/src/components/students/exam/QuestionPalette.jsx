@@ -24,7 +24,27 @@ const QuestionPalette = ({
   reviewQuestions = {},
   onQuestionClick,
   onClose,
+  sectionStartIndex = 0,
+  sectionEndIndex = null,
+  sectionLabel = "",
 }) => {
+  const isSectionScoped =
+    sectionEndIndex !== null &&
+    Number.isInteger(sectionStartIndex) &&
+    Number.isInteger(sectionEndIndex) &&
+    sectionEndIndex >= sectionStartIndex;
+
+  const visibleEntries = isSectionScoped
+    ? questions
+        .slice(sectionStartIndex, sectionEndIndex + 1)
+        .map((question, offset) => ({
+          question,
+          globalIndex: sectionStartIndex + offset,
+        }))
+    : questions.map((question, index) => ({
+        question,
+        globalIndex: index,
+      }));
   const getQuestionId = (question) => {
     return question?.questionId || question?._id || null;
   };
@@ -79,9 +99,16 @@ const QuestionPalette = ({
     <aside className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       {/* Heading */}
       <div className="mb-4 flex items-center justify-between sm:mb-5">
-        <h2 className="text-lg font-semibold text-slate-800">
-          Question Palette
-        </h2>
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold text-slate-800">
+            Question Palette
+          </h2>
+          {isSectionScoped && sectionLabel && (
+            <p className="mt-0.5 truncate text-xs font-semibold text-cyan-700">
+              {sectionLabel} (Q{sectionStartIndex + 1}–Q{sectionEndIndex + 1})
+            </p>
+          )}
+        </div>
 
         {onClose && (
           <button
@@ -97,20 +124,20 @@ const QuestionPalette = ({
 
       {/* Question Numbers */}
       <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
-        {questions.map((question, index) => {
+        {visibleEntries.map(({ question, globalIndex }) => {
           const questionId = getQuestionId(question);
           const status = getQuestionStatus(questionId);
-          const isCurrent = currentQuestionIndex === index;
+          const isCurrent = currentQuestionIndex === globalIndex;
 
           return (
             <button
-              key={questionId || `question-${index}`}
+              key={questionId || `question-${globalIndex}`}
               type="button"
-              title={`Question ${index + 1}`}
-              aria-label={`Question ${index + 1}${isCurrent ? ", current question" : ""}`}
+              title={`Question ${globalIndex + 1}`}
+              aria-label={`Question ${globalIndex + 1}${isCurrent ? ", current question" : ""}`}
               aria-current={isCurrent ? "step" : undefined}
               onClick={() => {
-                onQuestionClick?.(index);
+                onQuestionClick?.(globalIndex);
                 onClose?.();
               }}
               className={`flex h-11 w-full items-center justify-center rounded-lg text-sm font-semibold transition-all duration-200 hover:scale-105 hover:shadow-md ${
@@ -119,7 +146,7 @@ const QuestionPalette = ({
                 isCurrent ? "scale-105 ring-2 ring-blue-600 ring-offset-2" : ""
               }`}
             >
-              {index + 1}
+              {globalIndex + 1}
             </button>
           );
         })}

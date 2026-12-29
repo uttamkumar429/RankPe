@@ -40,6 +40,9 @@ import {
   setCurrentQuestion,
   markVisited,
   toggleReviewQuestion,
+  advanceToSection,
+  updateSectionRemainingSeconds,
+  updateRemainingTime,
   resetExam,
 } from "../../redux/studentExam/examSlice";
 const EMPTY_ANSWERS = {};
@@ -139,11 +142,38 @@ function ExamPage() {
     visitedQuestions,
     reviewQuestions,
     remainingTime,
+    sectionalTiming,
+    sections,
+    currentSectionIndex,
+    sectionRemainingSeconds,
     loading,
     error,
   } = useSelector(
     (state) => state.studentExam
   );
+
+  const isSectionalMode =
+    Boolean(sectionalTiming) && Array.isArray(sections) && sections.length > 1;
+  const activeSection = isSectionalMode
+    ? sections[currentSectionIndex] || sections[0]
+    : null;
+  const sectionStartIndex = activeSection ? activeSection.startIndex : 0;
+  const sectionEndIndex = activeSection
+    ? activeSection.endIndex
+    : Math.max(0, (Array.isArray(questions) ? questions.length : 1) - 1);
+
+  const liveSectionRemainingRef = useRef(sectionRemainingSeconds);
+  const currentSectionIndexRef = useRef(currentSectionIndex);
+  const sectionAdvancingRef = useRef(false);
+
+  useEffect(() => {
+    liveSectionRemainingRef.current = sectionRemainingSeconds;
+  }, [sectionRemainingSeconds]);
+
+  useEffect(() => {
+    currentSectionIndexRef.current = currentSectionIndex;
+    sectionAdvancingRef.current = false;
+  }, [currentSectionIndex]);
 
   const activeAttemptId =
     routeAttemptId;
@@ -184,8 +214,20 @@ function ExamPage() {
       reviewQuestions: Array.isArray(reviewQuestions)
         ? reviewQuestions
         : Object.keys(reviewQuestions || {}),
+      ...(isSectionalMode
+        ? {
+            currentSectionIndex,
+            sectionRemainingSeconds: liveSectionRemainingRef.current,
+          }
+        : {}),
     };
-  }, [currentQuestionIndex, visitedQuestions, reviewQuestions]);
+  }, [
+    currentQuestionIndex,
+    visitedQuestions,
+    reviewQuestions,
+    isSectionalMode,
+    currentSectionIndex,
+  ]);
 
   useEffect(() => {
     if (!examQuestions.length) return;
@@ -194,6 +236,86 @@ function ExamPage() {
     }, 1000);
     return () => clearInterval(intervalId);
   }, [examQuestions.length]);
+
+  // SSC 2026 Sectional Countdown Engine: strict auto-lock & auto-advance at 00:00
+  useEffect(() => {
+    if (!isSectionalMode || !activeSection || !examQuestions.length) {
+      return undefined;
+    }
+
+    const tick = setInterval(() => {
+      if (submittingRef.current || pausingRef.current || sectionAdvancingRef.current) {
+        return;
+      }
+
+      const cur = Number(liveSectionRemainingRef.current);
+      if (!Number.isFinite(cur)) return;
+
+      const nextSecRem = Math.max(0, cur - 1);
+      liveSectionRemainingRef.current = nextSecRem;
+      dispatch(updateSectionRemainingSeconds(nextSecRem));
+
+      const upcomingTotal = sections
+        .slice(currentSectionIndexRef.current + 1)
+        .reduce((sum, s) => sum + Math.max(60, Number(s.durationMinutes || 15) * 60), 0);
+      const nextTotalRem = nextSecRem + upcomingTotal;
+      liveRemainingRef.current = nextTotalRem;
+      dispatch(updateRemainingTime(nextTotalRem));
+
+      if (nextSecRem === 0) {
+        sectionAdvancingRef.current = true;
+        const nextIdx = currentSectionIndexRef.current + 1;
+
+        if (nextIdx < sections.length) {
+          const nextSection = sections[nextIdx];
+          const nextSectionDurationSec = Math.max(
+            60,
+            Number(nextSection?.durationMinutes || 15) * 60
+          );
+
+          dispatch(advanceToSection(nextIdx));
+
+          // Immediately persist section lock on backend
+          if (activeAttemptId) {
+            const snap = latestProgressRef.current;
+            studentExamService
+              .updateExamProgress(activeAttemptId, {
+                currentQuestionIndex: nextSection.startIndex,
+                visitedQuestions: snap.visitedQuestions || [],
+                reviewQuestions: snap.reviewQuestions || [],
+                remainingSeconds:
+                  nextSectionDurationSec +
+                  sections
+                    .slice(nextIdx + 1)
+                    .reduce(
+                      (sum, s) => sum + Math.max(60, Number(s.durationMinutes || 15) * 60),
+                      0
+                    ),
+                currentSectionIndex: nextIdx,
+                sectionRemainingSeconds: nextSectionDurationSec,
+              })
+              .catch(() => {});
+          }
+
+          toast.info(
+            `Section locked! Moving to ${nextSection.name} (${nextSection.durationMinutes} min).`
+          );
+        } else {
+          toast.info("Final section time up! Submitting your exam...");
+          handleAutoSubmitRef.current?.();
+        }
+      }
+    }, 1000);
+
+    return () => clearInterval(tick);
+  }, [
+    isSectionalMode,
+    activeSection,
+    examQuestions.length,
+    sections,
+    activeAttemptId,
+    dispatch,
+  ]);
 
   useEffect(() => {
     if (!activeAttemptId || !examQuestions.length) return;
@@ -207,6 +329,12 @@ function ExamPage() {
           visitedQuestions: snap.visitedQuestions,
           reviewQuestions: snap.reviewQuestions,
           remainingSeconds: liveRemainingRef.current,
+          ...(isSectionalMode
+            ? {
+                currentSectionIndex: currentSectionIndexRef.current,
+                sectionRemainingSeconds: liveSectionRemainingRef.current,
+              }
+            : {}),
           isPaused,
         })
         .catch(() => {});
@@ -536,6 +664,12 @@ function ExamPage() {
       ...(liveRemainingRef.current > 0
         ? { remainingSeconds: liveRemainingRef.current }
         : {}),
+      ...(isSectionalMode
+        ? {
+            currentSectionIndex: currentSectionIndexRef.current,
+            sectionRemainingSeconds: liveSectionRemainingRef.current,
+          }
+        : {}),
     };
 
     const timer = setTimeout(() => {
@@ -754,9 +888,8 @@ function ExamPage() {
 
   const handlePrevious =
     useCallback(() => {
-      if (
-        currentQuestionIndex <= 0
-      ) {
+      const minIdx = isSectionalMode ? sectionStartIndex : 0;
+      if (currentQuestionIndex <= minIdx) {
         return;
       }
 
@@ -770,15 +903,17 @@ function ExamPage() {
     }, [
       dispatch,
       currentQuestionIndex,
+      isSectionalMode,
+      sectionStartIndex,
       saveCurrentQuestionTime,
     ]);
 
   const handleNext =
     useCallback(() => {
-      if (
-        currentQuestionIndex >=
-        examQuestions.length - 1
-      ) {
+      const maxIdx = isSectionalMode
+        ? sectionEndIndex
+        : examQuestions.length - 1;
+      if (currentQuestionIndex >= maxIdx) {
         return;
       }
 
@@ -793,15 +928,21 @@ function ExamPage() {
       dispatch,
       currentQuestionIndex,
       examQuestions.length,
+      isSectionalMode,
+      sectionEndIndex,
       saveCurrentQuestionTime,
     ]);
 
   const handleQuestionClick =
     useCallback(
       (index) => {
+        const minIdx = isSectionalMode ? sectionStartIndex : 0;
+        const maxIdx = isSectionalMode
+          ? sectionEndIndex
+          : examQuestions.length - 1;
         if (
-          index < 0 ||
-          index >= examQuestions.length ||
+          index < minIdx ||
+          index > maxIdx ||
           index === currentQuestionIndex
         ) {
           return;
@@ -817,6 +958,9 @@ function ExamPage() {
         dispatch,
         examQuestions.length,
         currentQuestionIndex,
+        isSectionalMode,
+        sectionStartIndex,
+        sectionEndIndex,
         saveCurrentQuestionTime,
       ]
     );
@@ -876,6 +1020,12 @@ function ExamPage() {
         visitedQuestions: snap.visitedQuestions,
         reviewQuestions: snap.reviewQuestions,
         remainingSeconds: liveRemainingRef.current,
+        ...(isSectionalMode
+          ? {
+              currentSectionIndex: currentSectionIndexRef.current,
+              sectionRemainingSeconds: liveSectionRemainingRef.current,
+            }
+          : {}),
         isPaused: true,
       });
 
@@ -1359,6 +1509,10 @@ function ExamPage() {
         paceInfo={paceInfo}
         onPauseExam={handlePauseExam}
         pausing={pausing}
+        sectionalTiming={isSectionalMode}
+        sections={sections}
+        currentSectionIndex={currentSectionIndex}
+        sectionRemainingSeconds={sectionRemainingSeconds}
       />
 
       {supportsFullscreen && !isFullscreen && showFullscreenPrompt && (
@@ -1468,11 +1622,11 @@ function ExamPage() {
                 examQuestions.length
               }
               isFirstQuestion={
-                currentQuestionIndex === 0
+                currentQuestionIndex <= (isSectionalMode ? sectionStartIndex : 0)
               }
               isLastQuestion={
-                currentQuestionIndex ===
-                examQuestions.length - 1
+                currentQuestionIndex >=
+                (isSectionalMode ? sectionEndIndex : examQuestions.length - 1)
               }
               isMarkedForReview={
                 Array.isArray(reviewQuestions)
@@ -1531,6 +1685,9 @@ function ExamPage() {
             onQuestionClick={
               handleQuestionClick
             }
+            sectionStartIndex={isSectionalMode ? sectionStartIndex : 0}
+            sectionEndIndex={isSectionalMode ? sectionEndIndex : null}
+            sectionLabel={activeSection?.name || ""}
           />
 
           <button
@@ -1563,6 +1720,9 @@ function ExamPage() {
               reviewQuestions={reviewQuestions}
               onQuestionClick={handleQuestionClick}
               onClose={() => setIsPaletteOpen(false)}
+              sectionStartIndex={isSectionalMode ? sectionStartIndex : 0}
+              sectionEndIndex={isSectionalMode ? sectionEndIndex : null}
+              sectionLabel={activeSection?.name || ""}
             />
             <button
               type="button"

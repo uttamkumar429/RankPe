@@ -63,6 +63,22 @@ const testSchema = new mongoose.Schema(
       min: 1,
     },
 
+    sectionalTiming: {
+      type: Boolean,
+      default: false,
+    },
+
+    sections: [
+      {
+        name: { type: String, trim: true, required: true },
+        subject: { type: String, trim: true, default: "" },
+        startIndex: { type: Number, required: true, min: 0 },
+        endIndex: { type: Number, required: true, min: 0 },
+        questionCount: { type: Number, required: true, min: 1 },
+        durationMinutes: { type: Number, required: true, min: 1 },
+      },
+    ],
+
     totalMarks: {
       type: Number,
       default: 0,

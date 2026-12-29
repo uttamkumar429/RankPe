@@ -6,6 +6,9 @@ import {
   ShieldCheck,
   Gauge,
   PauseCircle,
+  Lock,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
 import CountdownTimer from "./CountdownTimer";
 
@@ -24,7 +27,29 @@ const ExamHeader = ({
   paceInfo = null,
   onPauseExam,
   pausing = false,
+  sectionalTiming = false,
+  sections = [],
+  currentSectionIndex = 0,
+  sectionRemainingSeconds = null,
 }) => {
+  const isSectionalMode =
+    Boolean(sectionalTiming) && Array.isArray(sections) && sections.length > 1;
+
+  const formatMMSS = (totalSec) => {
+    const safe = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const hrs = Math.floor(safe / 3600);
+    const mins = Math.floor((safe % 3600) / 60);
+    const secs = safe % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+  };
+
+  const secTimerColor =
+    sectionRemainingSeconds !== null && sectionRemainingSeconds <= 60
+      ? "border-red-500 bg-red-100 text-red-700 animate-pulse"
+      : sectionRemainingSeconds !== null && sectionRemainingSeconds <= 180
+      ? "border-amber-400 bg-amber-100 text-amber-800"
+      : "border-cyan-600 bg-cyan-50 text-cyan-800";
   return (
     <header className="sticky top-0 z-30 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 shadow-sm backdrop-blur sm:px-4 sm:py-2">
       <div className="flex items-center justify-between gap-2 sm:gap-3">
@@ -94,10 +119,34 @@ const ExamHeader = ({
 
         {/* Right: Compact Timer + Pause + Fullscreen + Mobile Palette */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <CountdownTimer
-            remainingTime={remainingTime}
-            onTimeUp={onTimeUp}
-          />
+          {isSectionalMode ? (
+            <div className="flex items-center gap-1.5">
+              <div
+                title="Current Section Time Remaining (auto-locks at 00:00)"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-extrabold sm:text-sm ${secTimerColor}`}
+              >
+                <Clock size={14} className="shrink-0" />
+                <span className="hidden text-[10px] font-sans font-semibold uppercase tracking-wide sm:inline">
+                  Sec:
+                </span>
+                <span>{formatMMSS(sectionRemainingSeconds)}</span>
+              </div>
+              <div
+                title="Total Exam Time Remaining"
+                className="hidden items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-xs font-semibold text-slate-600 md:inline-flex"
+              >
+                <span className="font-sans text-[10px] font-medium text-slate-500">
+                  Total:
+                </span>
+                <span>{formatMMSS(remainingTime)}</span>
+              </div>
+            </div>
+          ) : (
+            <CountdownTimer
+              remainingTime={remainingTime}
+              onTimeUp={onTimeUp}
+            />
+          )}
 
           {onPauseExam && (
             <button
@@ -139,6 +188,56 @@ const ExamHeader = ({
           )}
         </div>
       </div>
+
+      {/* SSC 2026 Locked Section Progress Bar */}
+      {isSectionalMode && (
+        <div className="mt-2 flex items-center gap-1.5 overflow-x-auto border-t border-slate-200 pt-2 pb-0.5">
+          {sections.map((sec, idx) => {
+            const isCompleted = idx < currentSectionIndex;
+            const isActive = idx === currentSectionIndex;
+            const isLocked = idx > currentSectionIndex;
+
+            return (
+              <div
+                key={`${sec.name}-${idx}`}
+                title={
+                  isCompleted
+                    ? `${sec.name}: Time over & Locked`
+                    : isActive
+                    ? `Active Section: ${sec.name} (${sec.questionCount} Qs)`
+                    : `${sec.name}: Locked (${sec.durationMinutes} min) — unlocks automatically when previous section ends`
+                }
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                  isActive
+                    ? "border-cyan-700 bg-cyan-700 text-white shadow-xs"
+                    : isCompleted
+                    ? "cursor-not-allowed border-emerald-200 bg-emerald-50 text-emerald-700 opacity-85"
+                    : "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500"
+                }`}
+              >
+                {isCompleted && <CheckCircle2 size={13} className="shrink-0" />}
+                {isLocked && <Lock size={12} className="shrink-0" />}
+                <span className="max-w-[160px] truncate">{sec.name}</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : isCompleted
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-slate-200/80 text-slate-600"
+                  }`}
+                >
+                  {isActive
+                    ? formatMMSS(sectionRemainingSeconds)
+                    : isCompleted
+                    ? "Locked"
+                    : `${sec.durationMinutes}:00`}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </header>
   );
 };
