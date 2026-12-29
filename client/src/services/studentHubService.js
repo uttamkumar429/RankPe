@@ -7,9 +7,15 @@ const studentHubService = {
     return data?.data || { subjects: [], chapters: [] };
   },
 
-  getChapterQuestions: async ({ subject, chapter, testNumber = 1, limit }) => {
+  getChapterQuestions: async ({ subject, chapter, targetExam, testNumber = 1, limit }) => {
     const { data } = await api.get("/student/hub/chapters/questions", {
-      params: { subject, chapter, testNumber, ...(limit ? { limit } : {}) },
+      params: {
+        subject,
+        chapter,
+        testNumber,
+        ...(targetExam ? { targetExam } : {}),
+        ...(limit ? { limit } : {}),
+      },
     });
     return data?.data || { questions: [], bookmarkedIds: [] };
   },
@@ -19,9 +25,14 @@ const studentHubService = {
     return data?.data || null;
   },
 
-  getChapterTestReview: async ({ subject, chapter, testNumber = 1 }) => {
+  getChapterTestReview: async ({ subject, chapter, targetExam, testNumber = 1 }) => {
     const { data } = await api.get("/student/hub/chapters/review", {
-      params: { subject, chapter, testNumber },
+      params: {
+        subject,
+        chapter,
+        testNumber,
+        ...(targetExam ? { targetExam } : {}),
+      },
     });
     return data?.data || null;
   },

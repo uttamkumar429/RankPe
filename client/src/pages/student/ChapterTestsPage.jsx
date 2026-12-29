@@ -169,16 +169,24 @@ function ChapterTestsPage() {
   };
 
   const getChapterExamBadges = (item) => {
-    if (!subExamConfig) return [];
-    if (item.isCommon) return ["Common"];
-    const tags = Array.isArray(item.targetExams) ? item.targetExams : [];
+    if (!subExamConfig) {
+      return item.targetExam ? [item.targetExam] : [];
+    }
+    if (subExamFilter !== "ALL") {
+      const activePill = subExamConfig.pills.find((p) => p.id === subExamFilter);
+      if (activePill) return [activePill.label];
+    }
+    const tags = Array.isArray(item.targetExams) && item.targetExams.length
+      ? item.targetExams
+      : item.targetExam
+      ? [item.targetExam]
+      : [];
     const matched = [];
     subExamConfig.pills.forEach((pill) => {
       if (tags.some((t) => matchesSubExamPill(pill, t))) {
         matched.push(pill.label);
       }
     });
-    if (matched.length >= 3) return ["Common"];
     return matched;
   };
 
@@ -281,6 +289,7 @@ function ChapterTestsPage() {
       const data = await studentHubService.getChapterQuestions({
         subject: chapterItem.subject,
         chapter: chapterItem.chapter,
+        targetExam: chapterItem.targetExam,
         testNumber: testNum,
       });
 
@@ -333,6 +342,7 @@ function ChapterTestsPage() {
         data = await studentHubService.getChapterTestReview({
           subject: chapterItem.subject,
           chapter: chapterItem.chapter,
+          targetExam: chapterItem.targetExam,
           testNumber: testNum,
         });
       } catch {
@@ -340,6 +350,7 @@ function ChapterTestsPage() {
         const qData = await studentHubService.getChapterQuestions({
           subject: chapterItem.subject,
           chapter: chapterItem.chapter,
+          targetExam: chapterItem.targetExam,
           testNumber: testNum,
         });
         if (qData?.questions?.length) {
@@ -517,6 +528,7 @@ function ChapterTestsPage() {
       const saved = await studentHubService.completeChapterTest({
         subject: activeChapter.subject,
         chapter: activeChapter.chapter,
+        targetExam: activeChapter.targetExam,
         testNumber: activeTestNumber,
         totalQuestions: evaluation.total,
         correct: evaluation.correct,
@@ -2071,40 +2083,31 @@ function ChapterTestsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {filteredChapters.map((item) => {
             const totalTests = item.testCount || 1;
             const doneTests = item.completedTestCount || 0;
             const completionPct = Math.round((doneTests / totalTests) * 100);
+            const examBadges = getChapterExamBadges(item);
 
             return (
               <div
-                key={`${item.subject}-${item.chapter}`}
-                className={`flex flex-col justify-between rounded-xl border p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                key={`${item.targetExam || ""}-${item.subject}-${item.chapter}`}
+                className={`flex flex-col justify-between rounded-xl border p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                   item.allCompleted
                     ? "border-emerald-400/90 bg-gradient-to-br from-emerald-50/80 via-teal-50/40 to-white shadow-xs"
                     : doneTests > 0
                     ? "border-amber-300/90 bg-gradient-to-br from-amber-50/50 via-white to-white shadow-xs"
-                    : "border-slate-200 bg-white shadow-xs hover:border-blue-400"
+                    : "border-slate-200 bg-white shadow-xs hover:border-cyan-500"
                 }`}
               >
                 <div>
-                  <div className="flex items-start justify-between gap-1.5">
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="max-w-full truncate rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-                        {item.subject}
-                      </span>
-                      <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
-                        {totalTests} {totalTests > 1 ? "Tests" : "Test"}
-                      </span>
-                      {getChapterExamBadges(item).map((tag) => (
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                      {examBadges.map((tag) => (
                         <span
                           key={tag}
-                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                            tag === "Common"
-                              ? "bg-teal-50 text-teal-700 ring-1 ring-teal-200"
-                              : "bg-slate-100 text-slate-700 ring-1 ring-slate-200"
-                          }`}
+                          className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 ring-1 ring-slate-200"
                         >
                           {tag}
                         </span>
@@ -2120,28 +2123,28 @@ function ChapterTestsPage() {
                         </span>
                       ) : null}
                     </div>
-                    <span className="shrink-0 text-[11px] font-semibold text-slate-500">
+                    <span className="shrink-0 text-[11px] font-bold text-slate-600">
                       {item.totalQuestions} Qs
                     </span>
                   </div>
 
-                  <h3 className="mt-2 line-clamp-2 text-[15px] font-bold leading-snug text-slate-900">
+                  <h3 className="mt-1.5 line-clamp-2 text-sm font-bold leading-snug text-slate-900">
                     {item.chapter}
                   </h3>
 
-                  <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-semibold">
+                  <div className="mt-1.5 flex flex-wrap gap-1 text-[10px] font-semibold">
                     {item.easyCount > 0 && (
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700">
                         Easy: {item.easyCount}
                       </span>
                     )}
                     {item.mediumCount > 0 && (
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">
+                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">
                         Med: {item.mediumCount}
                       </span>
                     )}
                     {item.hardCount > 0 && (
-                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">
+                      <span className="rounded bg-red-50 px-1.5 py-0.5 text-red-700">
                         Hard: {item.hardCount}
                       </span>
                     )}
