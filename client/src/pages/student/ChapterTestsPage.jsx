@@ -45,6 +45,12 @@ const formatDuration = (sec = 0) => {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 };
 
+const HIDDEN_CLASS10_SUBJECTS = new Set(["science", "social science"]);
+const isHiddenSubjectForExam = (exam = "", subj = "") => {
+  if (!/\b(10|10th|tenth|matric)\b/i.test(String(exam || ""))) return false;
+  return HIDDEN_CLASS10_SUBJECTS.has(String(subj || "").trim().toLowerCase());
+};
+
 const formatScore = (val = 0) => {
   const num = Number(val) || 0;
   return Number.isInteger(num) ? String(num) : num.toFixed(2);
@@ -135,12 +141,18 @@ function ChapterTestsPage() {
   };
 
   const streamSubjects = useMemo(() => {
-    if (!showStreamFilter || selectedStream === "All") return subjects;
-    return subjects.filter((subj) => matchesBsebStream(selectedStream, subj));
-  }, [subjects, showStreamFilter, selectedStream]);
+    const visible = subjects.filter(
+      (subj) => !isHiddenSubjectForExam(preferredExam, subj)
+    );
+    if (!showStreamFilter || selectedStream === "All") return visible;
+    return visible.filter((subj) => matchesBsebStream(selectedStream, subj));
+  }, [subjects, showStreamFilter, selectedStream, preferredExam]);
 
   const filteredChapters = useMemo(() => {
     return chapters.filter((item) => {
+      if (isHiddenSubjectForExam(preferredExam, item.subject)) {
+        return false;
+      }
       if (
         showStreamFilter &&
         !matchesBsebStream(selectedStream, item.subject, item.chapter)
@@ -156,7 +168,7 @@ function ChapterTestsPage() {
         item.subject.toLowerCase().includes(q);
       return matchSubject && matchSearch;
     });
-  }, [chapters, selectedSubject, search, showStreamFilter, selectedStream]);
+  }, [chapters, selectedSubject, search, showStreamFilter, selectedStream, preferredExam]);
 
   const handleOpenChapterTests = (chapterItem) => {
     setActiveChapter(chapterItem);
