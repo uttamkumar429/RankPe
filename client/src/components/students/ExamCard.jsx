@@ -1,9 +1,13 @@
+import { useNavigate } from "react-router-dom";
 import {
   BookOpen,
   Clock3,
   CalendarDays,
   Award,
   PlayCircle,
+  Trophy,
+  BookOpenCheck,
+  CheckCircle2,
 } from "lucide-react";
 
 const formatDate = (date) => {
@@ -38,6 +42,8 @@ const formatTime = (date) => {
 };
 
 function ExamCard({ exam, onStart, paymentLoading = false }) {
+  const navigate = useNavigate();
+  const isAttempted = Boolean(exam.isAttempted && exam.attemptId);
   const isPaid = Boolean(exam.isPaid);
 
   const hasPremiumAccess =
@@ -184,17 +190,47 @@ function ExamCard({ exam, onStart, paymentLoading = false }) {
 
       {/* Footer */}
 
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onStart(exam)}
-        className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold text-white transition ${
-          canSubscribe || canStart
-            ? "bg-blue-600 hover:bg-blue-700"
-            : "cursor-not-allowed bg-slate-400 dark:bg-slate-600"
-        }`}
-      >
-        <PlayCircle size={18} />
+      {isAttempted ? (
+        <div className="mt-5 space-y-2">
+          <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1">
+              <CheckCircle2 size={14} />
+              Attempted • {exam.obtainedMarks ?? 0}/
+              {exam.attemptTotalMarks || exam.totalMarks || 0}
+            </span>
+            <span>{exam.percentage ?? 0}%</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => navigate(`/student/result/${exam.attemptId}`)}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <Trophy size={15} />
+              Analysis
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(`/student/result/${exam.attemptId}/review`)}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] py-2.5 text-sm font-semibold text-white transition hover:from-[#0B162C] hover:to-[#0891B2]"
+            >
+              <BookOpenCheck size={15} />
+              Solutions
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onStart(exam)}
+          className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold text-white transition ${
+            canSubscribe || canStart
+              ? "bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] hover:from-[#0B162C] hover:to-[#0891B2]"
+              : "cursor-not-allowed bg-slate-400 dark:bg-slate-600"
+          }`}
+        >
+          <PlayCircle size={18} />
 
           {paymentLoading
             ? "Processing..."
@@ -205,7 +241,8 @@ function ExamCard({ exam, onStart, paymentLoading = false }) {
                 : exam.status === "UPCOMING"
                   ? "Starts Later"
                   : "Subscription Required"}
-      </button>
+        </button>
+      )}
     </div>
   );
 }

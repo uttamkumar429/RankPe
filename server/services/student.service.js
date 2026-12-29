@@ -317,7 +317,8 @@ const getAvailableExams = async (studentId) => {
       student: studentId,
       status: "SUBMITTED",
     })
-      .select("testSnapshot")
+      .select("_id testSnapshot obtainedMarks totalMarks percentage submittedAt")
+      .sort({ submittedAt: -1 })
       .lean(),
     ExamAttempt.find({
       student: studentId,
@@ -327,12 +328,15 @@ const getAvailableExams = async (studentId) => {
       .lean(),
   ]);
 
-  const submittedSnapshotIds =
-    submittedAttempts
-      .map(
-        (attempt) => attempt.testSnapshot
-      )
-      .filter(Boolean);
+  const submittedBySnapshot = new Map();
+  for (const att of submittedAttempts) {
+    if (att.testSnapshot) {
+      const key = String(att.testSnapshot);
+      if (!submittedBySnapshot.has(key)) {
+        submittedBySnapshot.set(key, att);
+      }
+    }
+  }
 
   const inProgressBySnapshot = new Map();
   const inProgressAttemptIds = [];
@@ -377,11 +381,9 @@ const getAvailableExams = async (studentId) => {
     ...examFilter,
   };
 
-  if (submittedSnapshotIds.length > 0) {
-    query._id = {
-      $nin: submittedSnapshotIds,
-    };
-  }
+  // Keep attempted exams & mock tests visible so students can open
+  // Result, Analysis & Solutions directly from Mock Tests / Exams.
+  // (Per-card status is attached below via submittedBySnapshot.)
 
   // ----------------------------------------
   // 4. Fetch Available Exams
@@ -422,7 +424,10 @@ for (const s of publishedSeries || []) {
 
 const examsWithAccess = exams.map((exam) => {
   const inTestSeries = seriesSnapshotSet.has(String(exam._id));
-  const inProgress = inProgressBySnapshot.get(String(exam._id)) || null;
+  const submitted = submittedBySnapshot.get(String(exam._id)) || null;
+  const inProgress = !submitted
+    ? inProgressBySnapshot.get(String(exam._id)) || null
+    : null;
   const inProgressRemainingSeconds = inProgress
     ? getEffectiveRemainingSeconds(inProgress, exam, now)
     : null;
@@ -439,6 +444,18 @@ const examsWithAccess = exams.map((exam) => {
     ...exam,
 
     inTestSeries,
+
+    isAttempted: Boolean(submitted),
+
+    attemptId: submitted ? submitted._id : null,
+
+    obtainedMarks: submitted?.obtainedMarks ?? null,
+
+    attemptTotalMarks: submitted?.totalMarks ?? null,
+
+    percentage: submitted?.percentage ?? null,
+
+    submittedAt: submitted?.submittedAt ?? null,
 
     inProgressAttemptId: inProgress ? inProgress._id : null,
 

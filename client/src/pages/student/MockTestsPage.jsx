@@ -15,6 +15,8 @@ import {
   CalendarClock,
   CheckCircle2,
   Crown,
+  Trophy,
+  BookOpenCheck,
 } from "lucide-react";
 
 import { fetchAvailableExams } from "../../redux/studentExam/examThunk";
@@ -297,6 +299,10 @@ function MockTestsPage() {
 
   const handleStartOrUnlock = async (exam) => {
     if (!exam?._id) return;
+    if (exam.isAttempted && exam.attemptId) {
+      navigate(`/student/result/${exam.attemptId}`);
+      return;
+    }
 
     if (exam.inProgressAttemptId) {
       navigate(`/student/exam/${exam.inProgressAttemptId}`);
@@ -653,7 +659,11 @@ function MockTestsPage() {
                       })()}
                     </div>
 
-                    {!exam.isPaid ? (
+                    {exam.isAttempted ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                        <CheckCircle2 size={10} /> DONE
+                      </span>
+                    ) : !exam.isPaid ? (
                       <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                         FREE
                       </span>
@@ -694,7 +704,37 @@ function MockTestsPage() {
 
                 {/* Action Button */}
                 <div className="mt-3">
-                  {exam.status === "UPCOMING" ? (
+                  {exam.isAttempted && exam.attemptId ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+                        <span>
+                          Score: {exam.obtainedMarks ?? 0}/
+                          {exam.attemptTotalMarks || exam.totalMarks || 0}
+                        </span>
+                        <span>{exam.percentage ?? 0}%</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/student/result/${exam.attemptId}`)}
+                          className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-2 text-[11px] font-bold text-white shadow-xs transition hover:bg-emerald-700"
+                        >
+                          <Trophy size={13} />
+                          <span>Analysis</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(`/student/result/${exam.attemptId}/review`)
+                          }
+                          className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-2.5 py-2 text-[11px] font-bold text-white shadow-xs transition hover:from-[#0B162C] hover:to-[#0891B2]"
+                        >
+                          <BookOpenCheck size={13} />
+                          <span>Solutions</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : exam.status === "UPCOMING" ? (
                     <div className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-700">
                       <CalendarClock size={14} />
                       <span>

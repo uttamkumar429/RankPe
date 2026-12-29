@@ -10,6 +10,7 @@ import {
   PlayCircle,
   Lock,
   Trophy,
+  BookOpenCheck,
   Globe,
   CalendarClock,
   Crown,
@@ -325,14 +326,26 @@ function TestSeriesDetailPage() {
 
                 <div className="shrink-0">
                   {isAttempted ? (
-                    <button
-                      type="button"
-                      onClick={() => handleAction(item)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 sm:w-auto"
-                    >
-                      <Trophy size={16} />
-                      <span>View Result</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleAction(item)}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 sm:flex-none sm:text-sm"
+                      >
+                        <Trophy size={15} />
+                        <span>Analysis</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(`/student/result/${item.attemptId}/review`)
+                        }
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:from-[#0B162C] hover:to-[#0891B2] sm:flex-none sm:text-sm"
+                      >
+                        <BookOpenCheck size={15} />
+                        <span>Solutions</span>
+                      </button>
+                    </div>
                   ) : exam.status === "UPCOMING" ? (
                     <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-700">
                       <CalendarClock size={15} />
