@@ -168,13 +168,42 @@ function ChapterTestsPage() {
     return tags.some((t) => matchesSubExamPill(pill, t));
   };
 
+  const FULL_EXAM_BADGE_LABELS = {
+    CGL: "SSC CGL",
+    CHSL: "SSC CHSL",
+    MTS: "SSC MTS",
+    GD: "SSC GD",
+    CPO: "SSC CPO",
+    STENO: "SSC Steno",
+    SELECTION_POST: "SSC Selection Post",
+    SSC_JE: "SSC JE",
+    NTPC: "RRB NTPC",
+    GROUP_D: "Group D",
+    ALP: "ALP",
+    TECH_GR1: "Technician Grade 1",
+    TECH_GR3: "Technician Grade 3",
+    RPF: "RRB RPF",
+    STATION_MASTER: "Station Master",
+    RRB_JE: "RRB JE",
+    IBPS: "IBPS",
+    SBI: "SBI",
+    RBI: "RBI",
+    POLICE: "Bihar Police",
+    DAROGA: "Bihar Daroga",
+    BSSC: "BSSC",
+    CIVIL_COURT: "Civil Court",
+  };
+
+  const getFullPillLabel = (pill) =>
+    FULL_EXAM_BADGE_LABELS[pill?.id] || pill?.label || "";
+
   const getChapterExamBadges = (item) => {
     if (!subExamConfig) {
       return item.targetExam ? [item.targetExam] : [];
     }
     if (subExamFilter !== "ALL") {
       const activePill = subExamConfig.pills.find((p) => p.id === subExamFilter);
-      if (activePill) return [activePill.label];
+      if (activePill) return [getFullPillLabel(activePill)];
     }
     const tags = Array.isArray(item.targetExams) && item.targetExams.length
       ? item.targetExams
@@ -184,7 +213,7 @@ function ChapterTestsPage() {
     const matched = [];
     subExamConfig.pills.forEach((pill) => {
       if (tags.some((t) => matchesSubExamPill(pill, t))) {
-        matched.push(pill.label);
+        matched.push(getFullPillLabel(pill));
       }
     });
     return matched;
@@ -2128,23 +2157,23 @@ function ChapterTestsPage() {
                     </span>
                   </div>
 
-                  <h3 className="mt-1.5 line-clamp-2 text-sm font-bold leading-snug text-slate-900">
+                  <h3 className="mt-2 line-clamp-2 text-center text-sm font-bold leading-snug text-slate-900">
                     {item.chapter}
                   </h3>
 
-                  <div className="mt-1.5 flex flex-wrap gap-1 text-[10px] font-semibold">
+                  <div className="mt-2 flex w-full items-center gap-1.5 text-[10px] font-semibold">
                     {item.easyCount > 0 && (
-                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700">
+                      <span className="flex-1 rounded-md bg-emerald-50 px-1.5 py-1 text-center text-emerald-700">
                         Easy: {item.easyCount}
                       </span>
                     )}
                     {item.mediumCount > 0 && (
-                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">
+                      <span className="flex-1 rounded-md bg-amber-50 px-1.5 py-1 text-center text-amber-700">
                         Med: {item.mediumCount}
                       </span>
                     )}
                     {item.hardCount > 0 && (
-                      <span className="rounded bg-red-50 px-1.5 py-0.5 text-red-700">
+                      <span className="flex-1 rounded-md bg-red-50 px-1.5 py-1 text-center text-red-700">
                         Hard: {item.hardCount}
                       </span>
                     )}
