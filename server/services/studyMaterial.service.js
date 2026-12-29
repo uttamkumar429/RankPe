@@ -3,6 +3,7 @@ const cloudinary = require("../config/cloudinary");
 
 const StudyMaterial = require("../models/StudyMaterial");
 const Profile = require("../models/Profile");
+const { buildTargetExamFilter, matchesExamPreference } = require("../utils/examAlias");
 const ApiError = require("../utils/ApiError");
 const { getStudentAccessStatus } = require("./access.service");
 const { notifyStudentsByExams } = require("./notification.service");
@@ -390,12 +391,12 @@ const getStudentStudyMaterials = async (
   const andClauses = [];
 
   if (preferredExam) {
-    const exactRegex = new RegExp(`^${escapeRegex(preferredExam)}$`, "i");
+    const examMatch = buildTargetExamFilter(preferredExam);
     andClauses.push({
       $or: [
-        { examCategories: exactRegex },
+        { examCategories: examMatch },
         { examCategories: "ALL" },
-        { examCategory: exactRegex },
+        { examCategory: examMatch },
         { examCategory: "ALL" },
       ],
     });
@@ -514,8 +515,8 @@ const getStudentStudyMaterial = async (studentId, materialId, requestedLang) => 
   const preferredExam = await getStudentPreferredExam(studentId);
   const categories = getEffectiveCategories(material);
   if (categories.length > 0 && !categories.includes("ALL") && preferredExam) {
-    const matched = categories.some(
-      (cat) => cat.toLowerCase() === preferredExam.toLowerCase()
+    const matched = categories.some((cat) =>
+      matchesExamPreference(preferredExam, cat)
     );
     if (!matched) {
       throw new ApiError(

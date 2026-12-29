@@ -1,4 +1,4 @@
-// Canonical exam name normalization & alias matching for RankPe
+// Canonical exam name normalization, alias matching, and Multi-Exam Hub grouping for RankPe
 
 const escapeRegex = (value = "") =>
   String(value).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -38,6 +38,14 @@ const EXAM_ALIAS_RULES = [
     ],
   },
   {
+    canonical: "Railway - Station Master",
+    patterns: [
+      /^railway\s*[-–—]?\s*station\s*master/i,
+      /^rrb\s*[-–—]?\s*station\s*master/i,
+      /^station\s*master\b/i,
+    ],
+  },
+  {
     canonical: "Railway - JE",
     patterns: [
       /^railway\s*[-–—]?\s*je\b/i,
@@ -67,6 +75,23 @@ const EXAM_ALIAS_RULES = [
   {
     canonical: "SSC - Steno",
     patterns: [/^ssc\s*[-–—]?\s*steno/i],
+  },
+  {
+    canonical: "SSC - Selection Post",
+    patterns: [/^ssc\s*[-–—]?\s*selection\s*post/i],
+  },
+  {
+    canonical: "SSC - JE",
+    patterns: [/^ssc\s*[-–—]?\s*je\b/i],
+  },
+  {
+    canonical: "Banking (IBPS / SBI / RBI)",
+    patterns: [
+      /^banking\b/i,
+      /^ibps\b/i,
+      /^sbi\s*(po|clerk|so|exam)/i,
+      /^rbi\s*(grade|assistant|exam)/i,
+    ],
   },
   {
     canonical: "Class 10th (Board Exam)",
@@ -109,11 +134,90 @@ const EXAM_ALIAS_RULES = [
       /^bssc\b/i,
     ],
   },
+  {
+    canonical: "Bihar Civil Court",
+    patterns: [/^bihar\s*civil\s*court/i],
+  },
+  {
+    canonical: "Bihar Beltron / DEO",
+    patterns: [/^bihar\s*beltron/i, /^beltron\b/i],
+  },
+  {
+    canonical: "Bihar Excise Constable / Forester",
+    patterns: [/^bihar\s*excise/i],
+  },
+];
+
+// Multi-Exam Category Hubs:
+// Selecting a hub OR any legacy sub-exam inside a hub unlocks all exams in that family.
+// NOTE: BPSC (CCE / TRE), Class 10th, and Class 12th are intentionally standalone.
+const EXAM_CATEGORY_GROUPS = [
+  {
+    hub: "SSC Exams",
+    hubPatterns: [/^ssc\s*exams?$/i, /^all\s*ssc$/i],
+    members: [
+      "SSC - CGL",
+      "SSC - CHSL",
+      "SSC - MTS",
+      "SSC - GD",
+      "SSC - CPO",
+      "SSC - Steno",
+      "SSC - Selection Post",
+      "SSC - JE",
+    ],
+    extraPatterns: [/^ssc\b/i],
+  },
+  {
+    hub: "Railway Exams",
+    hubPatterns: [/^railway\s*exams?$/i, /^rrb\s*exams?$/i, /^all\s*railway$/i],
+    members: [
+      "Railway - NTPC",
+      "Railway - Group D",
+      "Railway - ALP & Technician",
+      "Railway - RPF (Constable / SI)",
+      "Railway - Station Master",
+      "Railway - JE",
+    ],
+    extraPatterns: [/^railway\b/i, /^rr[bc]\b/i],
+  },
+  {
+    hub: "Banking Exams",
+    hubPatterns: [/^banking\s*exams?$/i, /^banking\s*\(ibps\s*\/\s*sbi\s*\/\s*rbi\)$/i],
+    members: ["Banking (IBPS / SBI / RBI)"],
+    extraPatterns: [/^banking\b/i, /^ibps\b/i, /^sbi\b/i, /^rbi\b/i],
+  },
+  {
+    hub: "Bihar Police & BSSC",
+    hubPatterns: [/^bihar\s*police\s*&\s*bssc$/i, /^bihar\s*police\s*and\s*bssc$/i],
+    members: [
+      "Bihar Daroga (BPSSC SI)",
+      "Bihar Police (Constable)",
+      "Bihar SSC (BSSC Inter / CGL)",
+      "Bihar Civil Court",
+      "Bihar Beltron / DEO",
+      "Bihar Excise Constable / Forester",
+    ],
+    extraPatterns: [
+      /^bihar\s*(police|daroga|si|ssc|civil\s*court|beltron|excise)/i,
+      /^bssc\b/i,
+      /^bpssc\b/i,
+      /^csbc\b/i,
+    ],
+  },
 ];
 
 const normalizeTargetExam = (rawValue = "") => {
   const cleaned = String(rawValue || "").trim();
   if (!cleaned) return "";
+
+  for (const group of EXAM_CATEGORY_GROUPS) {
+    if (
+      group.hub.toLowerCase() === cleaned.toLowerCase() ||
+      group.hubPatterns.some((re) => re.test(cleaned))
+    ) {
+      return group.hub;
+    }
+  }
 
   for (const rule of EXAM_ALIAS_RULES) {
     if (rule.canonical.toLowerCase() === cleaned.toLowerCase()) {
@@ -127,29 +231,89 @@ const normalizeTargetExam = (rawValue = "") => {
   return cleaned;
 };
 
-// Returns a MongoDB match filter for `targetExam` that matches BOTH the exact preferredExam
-// and any legacy/variant alias strings already stored in MongoDB (e.g., "RRB NTPC (CBT-1 & CBT-2)")
-const buildTargetExamFilter = (preferredExam = "") => {
+const getExamCategoryGroup = (preferredExam = "") => {
   const cleaned = String(preferredExam || "").trim();
-  if (!cleaned) return "";
+  if (!cleaned) return null;
+
+  const canonical = normalizeTargetExam(cleaned);
+  const low = canonical.toLowerCase();
+
+  for (const group of EXAM_CATEGORY_GROUPS) {
+    if (group.hub.toLowerCase() === low) return group;
+    if (group.members.some((m) => m.toLowerCase() === low)) return group;
+    if (group.hubPatterns.some((re) => re.test(cleaned))) return group;
+  }
+
+  return null;
+};
+
+const collectPatternsForValue = (preferredExam = "") => {
+  const cleaned = String(preferredExam || "").trim();
+  if (!cleaned) return [];
+
+  const group = getExamCategoryGroup(cleaned);
+  if (group) {
+    const patterns = [
+      new RegExp(`^${escapeRegex(group.hub)}$`, "i"),
+      new RegExp(`^${escapeRegex(cleaned)}$`, "i"),
+      ...group.hubPatterns,
+      ...(group.extraPatterns || []),
+    ];
+
+    for (const member of group.members) {
+      patterns.push(new RegExp(`^${escapeRegex(member)}$`, "i"));
+      const rule = EXAM_ALIAS_RULES.find(
+        (r) => r.canonical.toLowerCase() === member.toLowerCase()
+      );
+      if (rule) {
+        patterns.push(...rule.patterns);
+      }
+    }
+
+    return patterns;
+  }
 
   const canonical = normalizeTargetExam(cleaned);
   const exactRegex = new RegExp(`^${escapeRegex(cleaned)}$`, "i");
-
   const rule = EXAM_ALIAS_RULES.find(
     (r) => r.canonical.toLowerCase() === canonical.toLowerCase()
   );
 
   if (!rule) {
-    return exactRegex;
+    return [exactRegex];
   }
 
   const canonicalRegex = new RegExp(`^${escapeRegex(rule.canonical)}$`, "i");
-  return { $in: [exactRegex, canonicalRegex, ...rule.patterns] };
+  return [exactRegex, canonicalRegex, ...rule.patterns];
+};
+
+// Returns a MongoDB match filter for `targetExam` / `examCategory` that supports:
+// 1. Multi-Exam Hubs (e.g. "SSC Exams" or legacy "SSC - CGL" -> matches all SSC exams)
+// 2. Standalone goals (e.g. "BPSC (CCE / TRE)", "Class 10th (Board Exam)")
+// 3. Legacy/variant alias strings already stored in MongoDB
+const buildTargetExamFilter = (preferredExam = "") => {
+  const patterns = collectPatternsForValue(preferredExam);
+  if (patterns.length === 0) return "";
+  if (patterns.length === 1) return patterns[0];
+  return { $in: patterns };
+};
+
+// In-memory matcher using the exact same hub & alias logic
+const matchesExamPreference = (preferredExam = "", candidateExam = "") => {
+  const pref = String(preferredExam || "").trim();
+  const cand = String(candidateExam || "").trim();
+  if (!pref || !cand) return false;
+  if (pref.toLowerCase() === cand.toLowerCase()) return true;
+
+  const patterns = collectPatternsForValue(pref);
+  return patterns.some((re) => re.test(cand));
 };
 
 module.exports = {
   EXAM_ALIAS_RULES,
+  EXAM_CATEGORY_GROUPS,
   normalizeTargetExam,
+  getExamCategoryGroup,
   buildTargetExamFilter,
+  matchesExamPreference,
 };

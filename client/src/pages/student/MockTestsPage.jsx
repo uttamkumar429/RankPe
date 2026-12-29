@@ -34,6 +34,11 @@ import {
   selectExamLoading,
 } from "../../redux/studentExam/examSelectors";
 import paymentService from "../../services/paymentService";
+import {
+  getSubExamConfig,
+  matchesSubExamPill,
+  resolveGoalHub,
+} from "../../constants/examPreferences";
 
 const RAZORPAY_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
 const makeMockPaymentId = () => `mock_payment_${Date.now()}`;
@@ -163,6 +168,7 @@ function MockTestsPage() {
   const loading = useSelector(selectExamLoading);
 
   const [lengthFilter, setLengthFilter] = useState("ALL");
+  const [subExamFilter, setSubExamFilter] = useState("ALL");
   const [stageFilter, setStageFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [selectedStream, setSelectedStream] = useState(() => getSavedBsebStream());
@@ -176,7 +182,23 @@ function MockTestsPage() {
     }
   }, [dispatch, profile]);
 
+  useEffect(() => {
+    const onGoalChanged = () => {
+      setSubExamFilter("ALL");
+      setStageFilter("ALL");
+      setSelectedSubject("All");
+      dispatch(fetchAvailableExams());
+    };
+    window.addEventListener("rankpe:exam-changed", onGoalChanged);
+    return () => window.removeEventListener("rankpe:exam-changed", onGoalChanged);
+  }, [dispatch]);
+
   const preferredExam = profile?.preferredExam || "";
+  const displayGoalHub = resolveGoalHub(preferredExam) || preferredExam;
+  const subExamConfig = useMemo(
+    () => getSubExamConfig(preferredExam),
+    [preferredExam]
+  );
   const showStreamFilter = isClass12Board(preferredExam);
 
   const handleStreamChange = (val) => {
@@ -205,34 +227,54 @@ function MockTestsPage() {
     [exams, showStreamFilter, selectedStream]
   );
 
+  const subExamCounts = useMemo(() => {
+    if (!subExamConfig) return {};
+    const map = { ALL: freeMocks.length };
+    subExamConfig.pills.forEach((pill) => {
+      map[pill.id] = freeMocks.filter((exam) =>
+        matchesSubExamPill(pill, exam.targetExam, exam.title, exam.description)
+      ).length;
+    });
+    return map;
+  }, [freeMocks, subExamConfig]);
+
+  const subExamScopedMocks = useMemo(() => {
+    if (!subExamConfig || subExamFilter === "ALL") return freeMocks;
+    const pill = subExamConfig.pills.find((p) => p.id === subExamFilter);
+    if (!pill) return freeMocks;
+    return freeMocks.filter((exam) =>
+      matchesSubExamPill(pill, exam.targetExam, exam.title, exam.description)
+    );
+  }, [freeMocks, subExamConfig, subExamFilter]);
+
   const stageTabs = useMemo(() => {
     const lowExam = preferredExam.toLowerCase();
     const isRailway = lowExam.includes("railway") || lowExam.includes("ntpc") || lowExam.includes("alp");
     const isSscTiered =
-      lowExam.includes("cgl") || lowExam.includes("chsl") || lowExam.includes("cpo");
+      lowExam.includes("ssc") || lowExam.includes("cgl") || lowExam.includes("chsl") || lowExam.includes("cpo");
 
     const stageCounts = { CBT_1: 0, CBT_2: 0, TIER_1: 0, TIER_2: 0 };
-    freeMocks.forEach((e) => {
+    subExamScopedMocks.forEach((e) => {
       const st = detectMockStage(e);
       if (st && st in stageCounts) stageCounts[st] += 1;
     });
 
-    if (isRailway || stageCounts.CBT_1 > 0 || stageCounts.CBT_2 > 0) {
+    if (isRailway && (stageCounts.CBT_1 > 0 || stageCounts.CBT_2 > 0)) {
       return {
         label: "Exam Stage:",
         tabs: [
-          { id: "ALL", label: "All Stages", count: freeMocks.length },
+          { id: "ALL", label: "All Stages", count: subExamScopedMocks.length },
           { id: "CBT_1", label: "CBT 1", count: stageCounts.CBT_1 },
           { id: "CBT_2", label: "CBT 2", count: stageCounts.CBT_2 },
         ],
       };
     }
 
-    if (isSscTiered || stageCounts.TIER_1 > 0 || stageCounts.TIER_2 > 0) {
+    if (isSscTiered && (stageCounts.TIER_1 > 0 || stageCounts.TIER_2 > 0)) {
       return {
         label: "Exam Tier:",
         tabs: [
-          { id: "ALL", label: "All Tiers", count: freeMocks.length },
+          { id: "ALL", label: "All Tiers", count: subExamScopedMocks.length },
           { id: "TIER_1", label: "Tier 1", count: stageCounts.TIER_1 },
           { id: "TIER_2", label: "Tier 2", count: stageCounts.TIER_2 },
         ],
@@ -240,12 +282,12 @@ function MockTestsPage() {
     }
 
     return null;
-  }, [freeMocks, preferredExam]);
+  }, [subExamScopedMocks, preferredExam]);
 
   const stageScopedMocks = useMemo(() => {
-    if (!stageTabs || stageFilter === "ALL") return freeMocks;
-    return freeMocks.filter((exam) => detectMockStage(exam) === stageFilter);
-  }, [freeMocks, stageTabs, stageFilter]);
+    if (!stageTabs || stageFilter === "ALL") return subExamScopedMocks;
+    return subExamScopedMocks.filter((exam) => detectMockStage(exam) === stageFilter);
+  }, [subExamScopedMocks, stageTabs, stageFilter]);
 
   const subjectOptions = useMemo(() => {
     const uniq = new Set();
@@ -478,8 +520,8 @@ function MockTestsPage() {
           <div className="flex flex-wrap items-center gap-2">
             {preferredExam ? (
               <>
-                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                  <Sparkles size={12} /> {preferredExam}
+                <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-800 ring-1 ring-cyan-200">
+                  <Sparkles size={12} /> {displayGoalHub}
                 </span>
                 {showStreamFilter && (
                   <select
@@ -514,6 +556,70 @@ function MockTestsPage() {
             )}
           </div>
         </div>
+
+        {/* Multi-Exam Hub Sub-Exam Filter Pills */}
+        {subExamConfig && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Exam:
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSubExamFilter("ALL");
+                setStageFilter("ALL");
+                setSelectedSubject("All");
+              }}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+                subExamFilter === "ALL"
+                  ? "bg-gradient-to-r from-[#0B162C] to-[#0E7490] text-white shadow-xs"
+                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-800"
+              }`}
+            >
+              <span>{subExamConfig.allLabel}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                  subExamFilter === "ALL"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200/80 text-slate-700"
+                }`}
+              >
+                {subExamCounts.ALL ?? 0}
+              </span>
+            </button>
+            {subExamConfig.pills.map((pill) => {
+              const active = subExamFilter === pill.id;
+              const cnt = subExamCounts[pill.id] ?? 0;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => {
+                    setSubExamFilter(pill.id);
+                    setStageFilter("ALL");
+                    setSelectedSubject("All");
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    active
+                      ? "bg-gradient-to-r from-[#0B162C] to-[#0E7490] text-white shadow-xs"
+                      : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-800"
+                  }`}
+                >
+                  <span>{pill.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-200/80 text-slate-600"
+                    }`}
+                  >
+                    {cnt}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* CBT 1 / CBT 2 (Railway) or Tier 1 / Tier 2 (SSC) Filter */}
         {stageTabs && (

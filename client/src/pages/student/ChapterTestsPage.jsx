@@ -105,8 +105,16 @@ function ChapterTestsPage() {
       }
     };
     load();
+    const onGoalChanged = () => {
+      setSelectedSubject("All");
+      setSearch("");
+      setMode("browse");
+      load();
+    };
+    window.addEventListener("rankpe:exam-changed", onGoalChanged);
     return () => {
       active = false;
+      window.removeEventListener("rankpe:exam-changed", onGoalChanged);
     };
   }, []);
 

@@ -3,9 +3,7 @@ const ExamAttempt = require("../models/ExamAttempt");
 const TestSnapshot = require("../models/TestSnapshot");
 const Test = require("../models/Test");
 const Profile = require("../models/Profile");
-
-const escapeExamRegex = (value = "") =>
-  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const { buildTargetExamFilter } = require("../utils/examAlias");
 
 const buildExamPreferenceFilter = async (studentId) => {
   const profile = await Profile.findOne({ userId: studentId })
@@ -13,15 +11,12 @@ const buildExamPreferenceFilter = async (studentId) => {
     .lean();
   const preferredExam = String(profile?.preferredExam || "").trim();
 
-  // Strictly show only tests matching the student's selected Exam Preference.
+  // Match the student's Exam Goal Hub (e.g. SSC Exams / Railway Exams) or standalone exam.
   // If no Exam Preference is set, return a filter that matches nothing.
-  const examFilter = preferredExam
-    ? {
-        targetExam: new RegExp(`^${escapeExamRegex(preferredExam)}$`, "i"),
-      }
-    : {
-        targetExam: "__NO_EXAM_PREFERENCE_SET__",
-      };
+  const targetMatch = preferredExam ? buildTargetExamFilter(preferredExam) : "";
+  const examFilter = targetMatch
+    ? { targetExam: targetMatch }
+    : { targetExam: "__NO_EXAM_PREFERENCE_SET__" };
 
   return { preferredExam, examFilter };
 };

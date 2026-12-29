@@ -5,6 +5,7 @@ const ExamAttempt = require("../models/ExamAttempt");
 const StudentAnswer = require("../models/StudentAnswer");
 const TestPurchase = require("../models/TestPurchase");
 const Profile = require("../models/Profile");
+const { matchesExamPreference } = require("../utils/examAlias");
 const {
   isBoardExamText,
   getActiveSubscription,
@@ -164,7 +165,7 @@ exports.listPublishedSeries = async (req, res, next) => {
         totalParticipants: uniqueStudents.size,
         matchesPreference:
           Boolean(preferredExam) &&
-          s.examCategory.toLowerCase() === preferredExam.toLowerCase(),
+          matchesExamPreference(preferredExam, s.examCategory),
         createdAt: s.createdAt,
       };
     });
