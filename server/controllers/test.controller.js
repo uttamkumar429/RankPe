@@ -49,6 +49,7 @@ exports.getAllTests = asyncHandler(async (req, res) => {
   const startDate = req.query.startDate || "";
   const endDate = req.query.endDate || "";
   const duration = req.query.duration || "";
+  const targetExam = req.query.targetExam || "";
 
   const result = await getAllTestsService(
     page,
@@ -59,7 +60,8 @@ exports.getAllTests = asyncHandler(async (req, res) => {
     search,
     startDate,
     endDate,
-    duration
+    duration,
+    targetExam
   );
 
   return successResponse(

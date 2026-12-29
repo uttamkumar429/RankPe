@@ -244,21 +244,33 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   for (let idx = 0; idx < chunks.length; idx++) {
     const chunk = chunks[idx];
     const mockNum = startNumber + idx;
-    let title = `${baseTitle} ${mockNum}`.trim();
-
-    const exists = await Test.findOne({
-      title: { $regex: `^${escapeRegex(title)}$`, $options: "i" },
-    }).lean();
-    if (exists) {
-      title = `${title} (${Date.now().toString().slice(-4)})`;
-    }
-
     const totalMarks = chunk.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
     const chunkSubject = subjectOverride || chunk[0].subject || "General";
     const chunkTargetExam =
       targetExamOverride ||
       normalizeTargetExam(chunk[0].targetExam || "") ||
       "";
+
+    let title = `${baseTitle} ${mockNum}`.trim();
+
+    // Scope duplicate title check strictly to the SAME targetExam
+    // so "Mock Test 1" in Railway - Group D never collides with "Mock Test 1" in SSC - GD
+    const dupQuery = {
+      title: { $regex: `^${escapeRegex(title)}$`, $options: "i" },
+    };
+    if (chunkTargetExam) {
+      dupQuery.targetExam = {
+        $regex: `^${escapeRegex(chunkTargetExam)}$`,
+        $options: "i",
+      };
+    } else {
+      dupQuery.targetExam = { $in: ["", null] };
+    }
+
+    const exists = await Test.findOne(dupQuery).lean();
+    if (exists) {
+      title = `${title} (${Date.now().toString().slice(-4)})`;
+    }
 
     const testPayload = {
       title,
@@ -351,5 +363,79 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
       totalTestsCreated: createdTests.length,
       tests: createdTests,
     }
+  );
+});
+
+
+// ======================================================
+// CLEAN RANDOM 4-DIGIT SUFFIXES "(1234)" PER TARGET EXAM
+// POST /api/tests/clean-title-suffixes
+// ======================================================
+exports.cleanTitleSuffixes = asyncHandler(async (req, res) => {
+  const targetExam = String(req.body?.targetExam || "").trim();
+  const suffixRegex = /\s*\(\d{4}\)$/;
+
+  const findFilter = { title: { $regex: suffixRegex } };
+  if (targetExam) {
+    findFilter.targetExam = {
+      $regex: `^${escapeRegex(targetExam)}$`,
+      $options: "i",
+    };
+  }
+
+  const candidates = await Test.find(findFilter).sort({ createdAt: 1 }).lean();
+  let cleanedCount = 0;
+  let skippedCount = 0;
+  const updatedTitles = [];
+
+  for (const t of candidates) {
+    const cleanTitle = String(t.title || "").replace(suffixRegex, "").trim();
+    if (!cleanTitle || cleanTitle === t.title) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const examVal = String(t.targetExam || "").trim();
+    const conflictQuery = {
+      _id: { $ne: t._id },
+      title: { $regex: `^${escapeRegex(cleanTitle)}$`, $options: "i" },
+    };
+    if (examVal) {
+      conflictQuery.targetExam = {
+        $regex: `^${escapeRegex(examVal)}$`,
+        $options: "i",
+      };
+    } else {
+      conflictQuery.targetExam = { $in: ["", null] };
+    }
+
+    const conflict = await Test.findOne(conflictQuery).select("_id").lean();
+    if (conflict) {
+      skippedCount += 1;
+      continue;
+    }
+
+    await Test.updateOne({ _id: t._id }, { $set: { title: cleanTitle } });
+    await TestSnapshot.updateMany(
+      { testId: t._id },
+      { $set: { title: cleanTitle } }
+    );
+
+    cleanedCount += 1;
+    updatedTitles.push({
+      id: t._id,
+      targetExam: examVal,
+      oldTitle: t.title,
+      newTitle: cleanTitle,
+    });
+  }
+
+  return successResponse(
+    res,
+    200,
+    cleanedCount > 0
+      ? `Cleaned ${cleanedCount} test title(s) successfully${skippedCount > 0 ? ` (${skippedCount} skipped due to same-exam duplicate)` : ""}.`
+      : "No test titles with 4-digit suffixes needed cleaning.",
+    { cleanedCount, skippedCount, updatedTitles }
   );
 });

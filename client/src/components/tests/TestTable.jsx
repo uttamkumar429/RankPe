@@ -23,6 +23,10 @@ function TestTable({
               </th>
 
               <th className="px-6 py-4 text-left">
+                Target Exam
+              </th>
+
+              <th className="px-6 py-4 text-left">
                 Subject
               </th>
 

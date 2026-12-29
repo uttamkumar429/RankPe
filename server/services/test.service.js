@@ -232,7 +232,8 @@ const getAllTests = async (
   search = "",
   startDate = "",
   endDate = "",
-  duration = ""
+  duration = "",
+  targetExam = ""
 ) => {
 
   page = Math.max(1, Number(page));
@@ -252,6 +253,13 @@ const getAllTests = async (
 
   if (subject) {
     filter.subject = subject.trim();
+  }
+
+  if (targetExam && String(targetExam).trim()) {
+    filter.targetExam = {
+      $regex: `^${escapeRegex(String(targetExam).trim())}$`,
+      $options: "i",
+    };
   }
 
   if (duration) {
@@ -275,6 +283,12 @@ const getAllTests = async (
       },
       {
         subject: {
+          $regex: keyword,
+          $options: "i",
+        },
+      },
+      {
+        targetExam: {
           $regex: keyword,
           $options: "i",
         },
@@ -331,7 +345,7 @@ const getAllTests = async (
   // DATABASE QUERY
   // =====================================
 
-  const [total, tests] = await Promise.all([
+  const [total, tests, rawExams] = await Promise.all([
 
     Test.countDocuments(filter),
 
@@ -377,7 +391,14 @@ const getAllTests = async (
 
       .lean(),
 
+    Test.distinct("targetExam", { targetExam: { $exists: true, $ne: "" } }),
+
   ]);
+
+  const availableExams = (rawExams || [])
+    .map((e) => String(e || "").trim())
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
 
   // =====================================
   // PAGINATION
@@ -403,6 +424,7 @@ const getAllTests = async (
       page > 1,
 
     tests,
+    availableExams,
 
   };
 

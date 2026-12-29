@@ -11,6 +11,7 @@ import {
 
 const initialState = {
   tests: [],
+  availableExams: [],
 
   currentTest: null,
 
@@ -23,6 +24,7 @@ const initialState = {
 
   filters: {
     search: "",
+    targetExam: "",
     subject: "",
     status: "",
     sort: "newest",
@@ -89,6 +91,9 @@ const testSlice = createSlice({
         const data = action.payload.data;
 
         state.tests = data.tests || [];
+        if (Array.isArray(data.availableExams)) {
+          state.availableExams = data.availableExams;
+        }
 
         state.pagination = {
           page: data.page || 1,

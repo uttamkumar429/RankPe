@@ -35,14 +35,19 @@ import {
 } from "../../redux/adminTest/testSlice";
 
 import { toastService } from "../../lib/toast";
+import api from "../../services/api";
 
 function Tests() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [showBulkModal, setShowBulkModal] = useState(false);
+  const [cleaningTitles, setCleaningTitles] = useState(false);
 
   const tests = useSelector(selectTests);
+  const availableExams = useSelector(
+    (state) => state.adminTest?.availableExams || []
+  );
 
   const loading = useSelector(selectTestLoading);
 
@@ -85,6 +90,7 @@ const getFetchParams = useCallback(
     page: pagination.page,
     limit: pagination.limit,
     search: filters.search,
+    targetExam: filters.targetExam,
     subject: filters.subject,
     status: filters.status,
     sort: filters.sort,
@@ -93,11 +99,36 @@ const getFetchParams = useCallback(
     pagination.page,
     pagination.limit,
     filters.search,
+    filters.targetExam,
     filters.subject,
     filters.status,
     filters.sort,
   ]
 );
+
+  const handleCleanTitleSuffixes = async () => {
+    const scopeLabel = filters.targetExam || "All Exams";
+    const ok = window.confirm(
+      `Remove random 4-digit suffixes like "(4195)" from test titles in ${scopeLabel}? (Safe: keeps all questions, attempts & results intact.)`
+    );
+    if (!ok) return;
+    try {
+      setCleaningTitles(true);
+      const res = await api.post("/tests/clean-title-suffixes", {
+        targetExam: filters.targetExam || "",
+      });
+      toastService.success(
+        res?.data?.message || "Test titles cleaned successfully."
+      );
+      dispatch(fetchTests(getFetchParams()));
+    } catch (err) {
+      toastService.error(
+        err?.response?.data?.message || "Failed to clean test titles."
+      );
+    } finally {
+      setCleaningTitles(false);
+    }
+  };
 
   // ============================
   // Fetch Tests
@@ -250,7 +281,20 @@ useEffect(() => {
 
       <div className="space-y-6">
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={handleCleanTitleSuffixes}
+            disabled={cleaningTitles}
+            className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+          >
+            {cleaningTitles
+              ? "Cleaning Titles..."
+              : filters.targetExam
+              ? `Clean "(xxxx)" Suffixes (${filters.targetExam})`
+              : 'Clean "(xxxx)" Title Suffixes'}
+          </button>
+
           <button
             type="button"
             onClick={() => setShowBulkModal(true)}
@@ -262,6 +306,7 @@ useEffect(() => {
 
         <TestToolbar
           filters={filters}
+          availableExams={availableExams}
           onFilterChange={
             handleFilterChange
           }

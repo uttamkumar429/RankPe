@@ -4,6 +4,7 @@ import { Search, RotateCcw, Plus } from "lucide-react";
 function TestToolbar({
   filters,
   onFilterChange,
+  availableExams = [],
 }) {
   const navigate = useNavigate();
 
@@ -40,7 +41,7 @@ function TestToolbar({
 
       {/* Filters */}
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
 
         {/* Search */}
 
@@ -64,6 +65,25 @@ function TestToolbar({
           />
 
         </div>
+
+        {/* Target Exam */}
+
+        <select
+          value={filters.targetExam || ""}
+          onChange={(e) =>
+            onFilterChange({
+              targetExam: e.target.value,
+            })
+          }
+          className="rounded-xl border border-cyan-300 bg-cyan-50/40 px-4 py-3 font-medium text-slate-800 outline-none focus:border-cyan-600"
+        >
+          <option value="">All Exams</option>
+          {availableExams.map((exam) => (
+            <option key={exam} value={exam}>
+              {exam}
+            </option>
+          ))}
+        </select>
 
         {/* Subject */}
 
@@ -158,6 +178,7 @@ function TestToolbar({
             onClick={() =>
               onFilterChange({
                 search: "",
+                targetExam: "",
                 subject: "",
                 status: "",
                 sort: "newest",

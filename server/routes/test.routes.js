@@ -9,6 +9,7 @@ const testController = require("../controllers/test.controller");
 const {
   uploadExcelMiddleware,
   bulkAutoSplitMocks,
+  cleanTitleSuffixes,
 } = require("../controllers/bulkMockImport.controller");
 const validate = require("../middleware/validation.middleware");
 const {
@@ -104,6 +105,14 @@ router.post(
   authorize("admin", "superAdmin"),
   uploadExcelMiddleware,
   bulkAutoSplitMocks
+);
+
+// Clean 4-digit random suffixes "(1234)" per targetExam
+router.post(
+  "/clean-title-suffixes",
+  protect,
+  authorize("admin", "superAdmin"),
+  cleanTitleSuffixes
 );
 
 // Get Test By ID
