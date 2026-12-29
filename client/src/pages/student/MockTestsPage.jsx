@@ -659,7 +659,7 @@ function MockTestsPage() {
           </div>
         )}
 
-        {subjectOptions.length > 0 && (
+        {/\b(10|10th|12|12th|board)\b/i.test(preferredExam) && subjectOptions.length > 1 && (
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-400">
               Subject:
