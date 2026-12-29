@@ -91,24 +91,6 @@ const MOCK_TYPE_META = {
   },
 };
 
-const STAGE_META = {
-  CBT_1: {
-    label: "CBT 1",
-    cls: "bg-teal-50 text-teal-700 border-teal-200",
-  },
-  CBT_2: {
-    label: "CBT 2",
-    cls: "bg-violet-50 text-violet-700 border-violet-200",
-  },
-  TIER_1: {
-    label: "Tier 1",
-    cls: "bg-sky-50 text-sky-700 border-sky-200",
-  },
-  TIER_2: {
-    label: "Tier 2",
-    cls: "bg-rose-50 text-rose-700 border-rose-200",
-  },
-};
 
 const detectMockStage = (exam = {}) => {
   const hay = `${exam.title || ""} ${exam.description || ""} ${exam.stage || ""} ${exam.tier || ""}`;
@@ -719,8 +701,6 @@ function MockTestsPage() {
             const mtMeta =
               MOCK_TYPE_META[exam.mockType || "FULL_LENGTH"] ||
               MOCK_TYPE_META.FULL_LENGTH;
-            const stageKey = detectMockStage(exam);
-            const stageBadge = stageKey ? STAGE_META[stageKey] : null;
             const isLocked = exam.isPaid && !exam.isPurchased;
             const isBusy = paymentExamId === exam._id;
 
@@ -738,13 +718,6 @@ function MockTestsPage() {
                       >
                         {mtMeta.label}
                       </span>
-                      {stageBadge && (
-                        <span
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${stageBadge.cls}`}
-                        >
-                          {stageBadge.label}
-                        </span>
-                      )}
                       {exam.targetExam && (
                         <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
                           {exam.targetExam}
@@ -787,7 +760,6 @@ function MockTestsPage() {
                   <h3 className="mt-2 text-sm font-bold leading-snug text-slate-900 line-clamp-2">
                     {exam.title}
                   </h3>
-                  <p className="mt-0.5 text-[11px] text-slate-500 truncate">{exam.subject}</p>
 
                   {/* Compact Single-Row Stats */}
                   <div className="mt-2.5 flex items-center justify-between gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700">
