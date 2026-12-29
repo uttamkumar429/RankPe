@@ -2112,7 +2112,7 @@ function ChapterTestsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {filteredChapters.map((item) => {
             const totalTests = item.testCount || 1;
             const doneTests = item.completedTestCount || 0;
@@ -2122,65 +2122,76 @@ function ChapterTestsPage() {
             return (
               <div
                 key={`${item.targetExam || ""}-${item.subject}-${item.chapter}`}
-                className={`flex flex-col justify-between rounded-xl border p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                className={`group flex flex-col overflow-hidden rounded-xl border transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                   item.allCompleted
-                    ? "border-emerald-400/90 bg-gradient-to-br from-emerald-50/80 via-teal-50/40 to-white shadow-xs"
+                    ? "border-emerald-400/90 bg-white shadow-xs"
                     : doneTests > 0
-                    ? "border-amber-300/90 bg-gradient-to-br from-amber-50/50 via-white to-white shadow-xs"
-                    : "border-slate-200 bg-white shadow-xs hover:border-cyan-500"
+                    ? "border-amber-300/90 bg-white shadow-xs"
+                    : "border-slate-200/90 bg-white shadow-xs hover:border-cyan-500/80"
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="flex flex-wrap items-center gap-1 min-w-0">
-                      {examBadges.map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 ring-1 ring-slate-200"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                      {item.allCompleted ? (
-                        <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
-                          <CheckCircle2 size={10} />
-                          Done
-                        </span>
-                      ) : doneTests > 0 ? (
-                        <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 ring-1 ring-amber-200">
-                          {doneTests}/{totalTests}
-                        </span>
-                      ) : null}
-                    </div>
-                    <span className="shrink-0 text-[11px] font-bold text-slate-600">
-                      {item.totalQuestions} Qs
-                    </span>
+                {/* Top Tinted Metadata Header Strip */}
+                <div
+                  className={`flex items-center justify-between gap-2 border-b px-3 py-2 ${
+                    item.allCompleted
+                      ? "border-emerald-100 bg-emerald-50/60"
+                      : doneTests > 0
+                      ? "border-amber-100 bg-amber-50/50"
+                      : "border-slate-100 bg-slate-50/80"
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-1">
+                    {examBadges.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-md bg-cyan-50 px-2 py-0.5 text-[10px] font-bold tracking-wide text-cyan-900 ring-1 ring-cyan-200/80"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                    {item.allCompleted ? (
+                      <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-100/90 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                        <CheckCircle2 size={10} />
+                        Done
+                      </span>
+                    ) : doneTests > 0 ? (
+                      <span className="inline-flex items-center rounded-md bg-amber-100/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                        {doneTests}/{totalTests}
+                      </span>
+                    ) : null}
                   </div>
-
-                  <h3 className="mt-2 line-clamp-2 text-center text-sm font-bold leading-snug text-slate-900">
-                    {item.chapter}
-                  </h3>
-
-                  <div className="mt-2 flex w-full items-center gap-1.5 text-[10px] font-semibold">
-                    {item.easyCount > 0 && (
-                      <span className="flex-1 rounded-md bg-emerald-50 px-1.5 py-1 text-center text-emerald-700">
-                        Easy: {item.easyCount}
-                      </span>
-                    )}
-                    {item.mediumCount > 0 && (
-                      <span className="flex-1 rounded-md bg-amber-50 px-1.5 py-1 text-center text-amber-700">
-                        Med: {item.mediumCount}
-                      </span>
-                    )}
-                    {item.hardCount > 0 && (
-                      <span className="flex-1 rounded-md bg-red-50 px-1.5 py-1 text-center text-red-700">
-                        Hard: {item.hardCount}
-                      </span>
-                    )}
-                  </div>
+                  <span className="shrink-0 whitespace-nowrap text-[11px] font-bold tabular-nums text-slate-600">
+                    {item.totalQuestions} Qs
+                  </span>
                 </div>
 
-                <div className="mt-3 space-y-2">
+                {/* Vertically & Horizontally Centered Chapter Title */}
+                <div className="flex min-h-[58px] flex-1 items-center justify-center px-3 py-2.5">
+                  <h3 className="line-clamp-2 text-center text-[13.5px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-cyan-900">
+                    {item.chapter}
+                  </h3>
+                </div>
+
+                {/* Bottom Anchored Difficulty Strip + CTA (Always Aligned Across Every Row) */}
+                <div className="space-y-2 px-3 pb-3">
+                  <div className="grid w-full grid-cols-3 divide-x divide-slate-200/80 rounded-lg border border-slate-200/80 bg-slate-50/70 py-1.5 text-center">
+                    <div className="flex items-center justify-center gap-1 px-1 text-[10px] font-medium whitespace-nowrap tabular-nums text-emerald-700">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                      <span>Easy</span>
+                      <strong className="font-bold">{item.easyCount || 0}</strong>
+                    </div>
+                    <div className="flex items-center justify-center gap-1 px-1 text-[10px] font-medium whitespace-nowrap tabular-nums text-amber-700">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                      <span>Med</span>
+                      <strong className="font-bold">{item.mediumCount || 0}</strong>
+                    </div>
+                    <div className="flex items-center justify-center gap-1 px-1 text-[10px] font-medium whitespace-nowrap tabular-nums text-rose-700">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
+                      <span>Hard</span>
+                      <strong className="font-bold">{item.hardCount || 0}</strong>
+                    </div>
+                  </div>
+
                   {doneTests > 0 && (
                     <div>
                       <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-slate-600">
@@ -2200,18 +2211,14 @@ function ChapterTestsPage() {
                     type="button"
                     disabled={starting}
                     onClick={() => handleOpenChapterTests(item)}
-                    className={`inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-white transition disabled:opacity-50 ${
+                    className={`inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white shadow-xs transition disabled:opacity-50 ${
                       item.allCompleted
                         ? "bg-emerald-600 hover:bg-emerald-700"
                         : "bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] hover:from-[#0B162C] hover:via-[#0E5A7A] hover:to-[#06B6D4]"
                     }`}
                   >
                     <Layers size={13} />
-                    {totalTests > 1
-                      ? `View ${totalTests} Tests`
-                      : item.allCompleted
-                      ? "Open Test"
-                      : "Open Test"}
+                    {totalTests > 1 ? `View ${totalTests} Tests` : "Open Test"}
                   </button>
                 </div>
               </div>
