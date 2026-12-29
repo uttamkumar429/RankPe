@@ -206,9 +206,41 @@ const EXAM_CATEGORY_GROUPS = [
   },
 ];
 
+// Detect multi-exam tags like "SSC CGL & CHSL" or "Railway NTPC & Group D"
+// so normalizeTargetExam preserves all mentioned sub-exams instead of collapsing to the first one.
+const MULTI_EXAM_TOKEN_PATTERNS = [
+  /\bcgl\b/i,
+  /\bchsl\b/i,
+  /\bmts\b/i,
+  /\bgd\b/i,
+  /\bcpo\b/i,
+  /\bsteno/i,
+  /selection\s*post/i,
+  /\bntpc\b/i,
+  /group\s*d/i,
+  /\balp\b/i,
+  /\brpf\b/i,
+  /station\s*master/i,
+];
+
+const isMultiExamCombinedTag = (value = "") => {
+  const s = String(value || "").trim();
+  if (!/[&,/\+]|\band\b/i.test(s)) return false;
+  let hits = 0;
+  for (const re of MULTI_EXAM_TOKEN_PATTERNS) {
+    if (re.test(s)) hits += 1;
+    if (hits >= 2) return true;
+  }
+  return false;
+};
+
 const normalizeTargetExam = (rawValue = "") => {
   const cleaned = String(rawValue || "").trim();
   if (!cleaned) return "";
+
+  if (isMultiExamCombinedTag(cleaned)) {
+    return cleaned;
+  }
 
   for (const group of EXAM_CATEGORY_GROUPS) {
     if (
