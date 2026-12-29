@@ -38,6 +38,11 @@ import {
   matchesBsebStream,
   saveBsebStream,
 } from "../../utils/bsebStream";
+import {
+  getSubExamConfig,
+  matchesSubExamPill,
+  resolveGoalHub,
+} from "../../constants/examPreferences";
 
 const formatDuration = (sec = 0) => {
   const m = Math.floor(sec / 60);
@@ -62,6 +67,7 @@ function ChapterTestsPage() {
   const [preferredExam, setPreferredExam] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedSubject, setSelectedSubject] = useState("All");
+  const [subExamFilter, setSubExamFilter] = useState("ALL");
   const [selectedStream, setSelectedStream] = useState(() => getSavedBsebStream());
   const [search, setSearch] = useState("");
   const [language, setLanguage] = useState("english");
@@ -107,6 +113,7 @@ function ChapterTestsPage() {
     load();
     const onGoalChanged = () => {
       setSelectedSubject("All");
+      setSubExamFilter("ALL");
       setSearch("");
       setMode("browse");
       load();
@@ -140,6 +147,11 @@ function ChapterTestsPage() {
     return () => clearInterval(id);
   }, [mode]);
 
+  const displayGoalHub = resolveGoalHub(preferredExam) || preferredExam;
+  const subExamConfig = useMemo(
+    () => getSubExamConfig(preferredExam),
+    [preferredExam]
+  );
   const showStreamFilter = isClass12Board(preferredExam);
 
   const handleStreamChange = (val) => {
@@ -148,19 +160,75 @@ function ChapterTestsPage() {
     saveBsebStream(val);
   };
 
-  const streamSubjects = useMemo(() => {
-    const visible = subjects.filter(
-      (subj) => !isHiddenSubjectForExam(preferredExam, subj)
+  const chapterMatchesSubExam = (item, pill) => {
+    if (!pill) return true;
+    if (item.isCommon) return true;
+    const tags = Array.isArray(item.targetExams) ? item.targetExams : [];
+    if (tags.length === 0) return true;
+    return tags.some((t) => matchesSubExamPill(pill, t));
+  };
+
+  const getChapterExamBadges = (item) => {
+    if (!subExamConfig) return [];
+    if (item.isCommon) return ["Common"];
+    const tags = Array.isArray(item.targetExams) ? item.targetExams : [];
+    const matched = [];
+    subExamConfig.pills.forEach((pill) => {
+      if (tags.some((t) => matchesSubExamPill(pill, t))) {
+        matched.push(pill.label);
+      }
+    });
+    if (matched.length >= 3) return ["Common"];
+    return matched;
+  };
+
+  const subExamCounts = useMemo(() => {
+    if (!subExamConfig) return {};
+    const visibleAll = chapters.filter(
+      (item) => !isHiddenSubjectForExam(preferredExam, item.subject)
     );
-    if (!showStreamFilter || selectedStream === "All") return visible;
-    return visible.filter((subj) => matchesBsebStream(selectedStream, subj));
-  }, [subjects, showStreamFilter, selectedStream, preferredExam]);
+    const map = { ALL: visibleAll.length };
+    subExamConfig.pills.forEach((pill) => {
+      map[pill.id] = visibleAll.filter((item) =>
+        chapterMatchesSubExam(item, pill)
+      ).length;
+    });
+    return map;
+  }, [chapters, subExamConfig, preferredExam]);
+
+  const subExamScopedChapters = useMemo(() => {
+    const visible = chapters.filter(
+      (item) => !isHiddenSubjectForExam(preferredExam, item.subject)
+    );
+    if (!subExamConfig || subExamFilter === "ALL") return visible;
+    const pill = subExamConfig.pills.find((p) => p.id === subExamFilter);
+    if (!pill) return visible;
+    return visible.filter((item) => chapterMatchesSubExam(item, pill));
+  }, [chapters, subExamConfig, subExamFilter, preferredExam]);
+
+  const streamSubjects = useMemo(() => {
+    const baseSubjects =
+      subExamConfig && subExamFilter !== "ALL"
+        ? Array.from(
+            new Set(subExamScopedChapters.map((c) => c.subject).filter(Boolean))
+          ).sort((a, b) => a.localeCompare(b))
+        : subjects.filter(
+            (subj) => !isHiddenSubjectForExam(preferredExam, subj)
+          );
+    if (!showStreamFilter || selectedStream === "All") return baseSubjects;
+    return baseSubjects.filter((subj) => matchesBsebStream(selectedStream, subj));
+  }, [
+    subjects,
+    subExamConfig,
+    subExamFilter,
+    subExamScopedChapters,
+    showStreamFilter,
+    selectedStream,
+    preferredExam,
+  ]);
 
   const filteredChapters = useMemo(() => {
-    return chapters.filter((item) => {
-      if (isHiddenSubjectForExam(preferredExam, item.subject)) {
-        return false;
-      }
+    return subExamScopedChapters.filter((item) => {
       if (
         showStreamFilter &&
         !matchesBsebStream(selectedStream, item.subject, item.chapter)
@@ -176,7 +244,13 @@ function ChapterTestsPage() {
         item.subject.toLowerCase().includes(q);
       return matchSubject && matchSearch;
     });
-  }, [chapters, selectedSubject, search, showStreamFilter, selectedStream, preferredExam]);
+  }, [
+    subExamScopedChapters,
+    selectedSubject,
+    search,
+    showStreamFilter,
+    selectedStream,
+  ]);
 
   const handleOpenChapterTests = (chapterItem) => {
     setActiveChapter(chapterItem);
@@ -1848,7 +1922,7 @@ function ChapterTestsPage() {
             {preferredExam && (
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/25">
-                  Your Exam Preference: {preferredExam}
+                  Your Exam Goal: {displayGoalHub}
                 </div>
                 {showStreamFilter && (
                   <select
@@ -1884,6 +1958,68 @@ function ChapterTestsPage() {
           </div>
         </div>
       </div>
+
+      {/* Multi-Exam Hub Sub-Exam Type Switch Pills */}
+      {subExamConfig && !loading && (
+        <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
+          <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            Exam:
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSubExamFilter("ALL");
+              setSelectedSubject("All");
+            }}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+              subExamFilter === "ALL"
+                ? "bg-gradient-to-r from-[#0B162C] to-[#0E7490] text-white shadow-xs"
+                : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-800"
+            }`}
+          >
+            <span>{subExamConfig.allLabel}</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                subExamFilter === "ALL"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-200/80 text-slate-700"
+              }`}
+            >
+              {subExamCounts.ALL ?? 0}
+            </span>
+          </button>
+          {subExamConfig.pills.map((pill) => {
+            const active = subExamFilter === pill.id;
+            const cnt = subExamCounts[pill.id] ?? 0;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => {
+                  setSubExamFilter(pill.id);
+                  setSelectedSubject("All");
+                }}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  active
+                    ? "bg-gradient-to-r from-[#0B162C] to-[#0E7490] text-white shadow-xs"
+                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-800"
+                }`}
+              >
+                <span>{pill.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-200/80 text-slate-600"
+                  }`}
+                >
+                  {cnt}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1961,6 +2097,18 @@ function ChapterTestsPage() {
                       <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
                         {totalTests} {totalTests > 1 ? "Tests" : "Test"}
                       </span>
+                      {getChapterExamBadges(item).map((tag) => (
+                        <span
+                          key={tag}
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                            tag === "Common"
+                              ? "bg-teal-50 text-teal-700 ring-1 ring-teal-200"
+                              : "bg-slate-100 text-slate-700 ring-1 ring-slate-200"
+                          }`}
+                        >
+                          {tag}
+                        </span>
+                      ))}
                       {item.allCompleted ? (
                         <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
                           <CheckCircle2 size={10} />

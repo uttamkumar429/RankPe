@@ -15,7 +15,7 @@ const BookmarkedQuestion = require("../models/BookmarkedQuestion");
 const StudentAnswer = require("../models/StudentAnswer");
 const MistakeRecord = require("../models/MistakeRecord");
 const ChapterProgress = require("../models/ChapterProgress");
-const { buildTargetExamFilter, normalizeTargetExam } = require("../utils/examAlias");
+const { buildTargetExamFilter, normalizeTargetExam, getExamCategoryGroup } = require("../utils/examAlias");
 
 // =====================================
 // 1. CHAPTER TESTS (TOPIC-WISE PRACTICE)
@@ -32,6 +32,31 @@ const getStudentPreferredExam = async (studentId) => {
 };
 
 const CHAPTER_TEST_SET_SIZE = 25;
+
+// Normalize subject aliases so "Elementary Mathematics" merges cleanly into "Mathematics"
+const MATH_SUBJECT_ALIASES = [
+  /^elementary\s*mathematics$/i,
+  /^elementary\s*math(s)?$/i,
+  /^mathematics$/i,
+  /^math(s)?$/i,
+];
+
+const normalizeChapterSubject = (raw = "") => {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (MATH_SUBJECT_ALIASES.some((re) => re.test(s))) {
+    return "Mathematics";
+  }
+  return s;
+};
+
+const buildSubjectMatchFilter = (subject = "") => {
+  const clean = normalizeChapterSubject(subject);
+  if (clean === "Mathematics") {
+    return { $in: MATH_SUBJECT_ALIASES };
+  }
+  return clean;
+};
 
 // Deterministic partitioning of a chapter's questions into Test 1, Test 2, Test 3...
 // - <= 34 Qs -> 1 test (Test 1 with all Qs)
@@ -73,7 +98,7 @@ exports.getChapters = asyncHandler(async (req, res) => {
 
   const examFilter = buildTargetExamFilter(preferredExam);
 
-  const chapters = await Question.aggregate([
+  const rawChapters = await Question.aggregate([
     {
       $match: {
         targetExam: examFilter,
@@ -84,6 +109,7 @@ exports.getChapters = asyncHandler(async (req, res) => {
     {
       $group: {
         _id: { subject: "$subject", chapter: "$chapter" },
+        targetExams: { $addToSet: "$targetExam" },
         totalQuestions: { $sum: 1 },
         easyCount: {
           $sum: { $cond: [{ $eq: ["$difficulty", "Easy"] }, 1, 0] },
@@ -96,25 +122,77 @@ exports.getChapters = asyncHandler(async (req, res) => {
         },
       },
     },
-    // Only show chapter tests with at least 15 questions (hide legacy 2/4/5-question chapters)
-    {
-      $match: {
-        totalQuestions: { $gte: 15 },
-      },
-    },
     {
       $project: {
         _id: 0,
         subject: "$_id.subject",
         chapter: "$_id.chapter",
+        targetExams: 1,
         totalQuestions: 1,
         easyCount: 1,
         mediumCount: 1,
         hardCount: 1,
       },
     },
-    { $sort: { subject: 1, chapter: 1 } },
   ]);
+
+  // Merge normalized subjects (e.g. "Elementary Mathematics" -> "Mathematics") & track targetExams
+  const activeGroup = getExamCategoryGroup(preferredExam);
+  const mergedMap = new Map();
+  for (const row of rawChapters) {
+    const normSubj = normalizeChapterSubject(row.subject);
+    const cleanChap = String(row.chapter || "").trim();
+    if (!normSubj || !cleanChap) continue;
+    const key = `${normSubj.toLowerCase()}|||${cleanChap.toLowerCase()}`;
+    const existing = mergedMap.get(key);
+    const normExams = (row.targetExams || [])
+      .map((t) => normalizeTargetExam(t))
+      .filter(Boolean);
+
+    if (!existing) {
+      mergedMap.set(key, {
+        subject: normSubj,
+        chapter: cleanChap,
+        targetExamsSet: new Set(normExams),
+        totalQuestions: row.totalQuestions || 0,
+        easyCount: row.easyCount || 0,
+        mediumCount: row.mediumCount || 0,
+        hardCount: row.hardCount || 0,
+      });
+    } else {
+      existing.totalQuestions += row.totalQuestions || 0;
+      existing.easyCount += row.easyCount || 0;
+      existing.mediumCount += row.mediumCount || 0;
+      existing.hardCount += row.hardCount || 0;
+      normExams.forEach((e) => existing.targetExamsSet.add(e));
+    }
+  }
+
+  const chapters = Array.from(mergedMap.values())
+    .filter((ch) => ch.totalQuestions >= 15)
+    .map((ch) => {
+      const targetExams = Array.from(ch.targetExamsSet);
+      const isCommon = Boolean(
+        activeGroup &&
+          targetExams.some(
+            (e) => e.toLowerCase() === activeGroup.hub.toLowerCase()
+          )
+      );
+      return {
+        subject: ch.subject,
+        chapter: ch.chapter,
+        targetExams,
+        isCommon,
+        totalQuestions: ch.totalQuestions,
+        easyCount: ch.easyCount,
+        mediumCount: ch.mediumCount,
+        hardCount: ch.hardCount,
+      };
+    })
+    .sort((a, b) => {
+      const s = a.subject.localeCompare(b.subject);
+      return s !== 0 ? s : a.chapter.localeCompare(b.chapter);
+    });
 
   const progressDocs = await ChapterProgress.find({
     student: req.user._id,
@@ -124,7 +202,8 @@ exports.getChapters = asyncHandler(async (req, res) => {
   const progressMap = new Map();
   for (const doc of progressDocs) {
     const testNum = Number(doc.testNumber) || 1;
-    const key = `${String(doc.subject || "").trim().toLowerCase()}|||${String(
+    const normDocSubj = normalizeChapterSubject(doc.subject || "");
+    const key = `${normDocSubj.toLowerCase()}|||${String(
       doc.chapter || ""
     )
       .trim()
@@ -219,7 +298,7 @@ exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
   const examFilter = buildTargetExamFilter(preferredExam);
   const matchQuery = {
     targetExam: examFilter,
-    subject: String(subject).trim(),
+    subject: buildSubjectMatchFilter(subject),
     chapter: String(chapter).trim(),
   };
 
@@ -279,7 +358,7 @@ const computeChapterTestAnalytics = async ({
   try {
     const allDocs = await ChapterProgress.find({
       targetExam: examFilter,
-      subject,
+      subject: buildSubjectMatchFilter(subject),
       chapter,
       ...buildTestNumberQuery(testNumber),
     })
@@ -379,7 +458,7 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
     wrongQuestions = [],
   } = req.body || {};
 
-  const cleanSubject = String(subject || "").trim();
+  const cleanSubject = normalizeChapterSubject(subject);
   const cleanChapter = String(chapter || "").trim();
   const cleanTestNumber = Math.max(1, Number(testNumber) || 1);
 
@@ -542,7 +621,7 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
 
 exports.getChapterTestReview = asyncHandler(async (req, res) => {
   const { subject, chapter, testNumber = 1 } = req.query;
-  const cleanSubject = String(subject || "").trim();
+  const cleanSubject = normalizeChapterSubject(subject);
   const cleanChapter = String(chapter || "").trim();
   const cleanTestNumber = Math.max(1, Number(testNumber) || 1);
 
@@ -558,7 +637,7 @@ exports.getChapterTestReview = asyncHandler(async (req, res) => {
   const examFilter = buildTargetExamFilter(preferredExam);
   const matchQuery = {
     targetExam: examFilter,
-    subject: cleanSubject,
+    subject: buildSubjectMatchFilter(cleanSubject),
     chapter: cleanChapter,
   };
 
