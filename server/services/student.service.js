@@ -521,7 +521,7 @@ const startExam = async (studentId, snapshotId) => {
   const snapshot =
     await TestSnapshot.findById(snapshotId)
       .select(
-        "_id title subject startTime endTime duration totalQuestions totalMarks questions isPaid price materials"
+        "_id title subject startTime endTime duration totalQuestions totalMarks questions isPaid price materials sectionalTiming sections"
       )
       .lean();
 
@@ -1003,7 +1003,7 @@ const getExamQuestions = async (
   const attempt = await ExamAttempt.findById(
     attemptId
   ).select(
-    "student status testSnapshot startedAt remainingSeconds pausedAt currentQuestionIndex visitedQuestions reviewQuestions"
+    "student status testSnapshot startedAt remainingSeconds pausedAt currentQuestionIndex visitedQuestions reviewQuestions currentSectionIndex sectionStartedAt sectionRemainingSeconds"
   );
 
   if (!attempt) {
@@ -1053,7 +1053,7 @@ const getExamQuestions = async (
     attempt.testSnapshot
   )
     .select(
-      "_id title subject duration totalQuestions totalMarks startTime endTime questions"
+      "_id title subject duration totalQuestions totalMarks startTime endTime questions sectionalTiming sections"
     )
     .lean();
 
@@ -1559,7 +1559,7 @@ const resumeExam = async (studentId) => {
     student: studentId,
     status: "IN-PROGRESS",
   }).select(
-    "student _id totalQuestions totalMarks status testSnapshot startedAt remainingSeconds pausedAt currentQuestionIndex visitedQuestions reviewQuestions"
+    "student _id totalQuestions totalMarks status testSnapshot startedAt remainingSeconds pausedAt currentQuestionIndex visitedQuestions reviewQuestions currentSectionIndex sectionStartedAt sectionRemainingSeconds"
   );
 
   if (!attempt) {
@@ -1577,7 +1577,7 @@ const resumeExam = async (studentId) => {
     attempt.testSnapshot
   )
     .select(
-      "_id title subject duration totalQuestions totalMarks endTime"
+      "_id title subject duration totalQuestions totalMarks endTime sectionalTiming sections"
     )
     .lean();
 
