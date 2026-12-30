@@ -92,10 +92,44 @@ const MOCK_TYPE_META = {
 };
 
 
+const ALP_TRADE_DEFS = [
+  { id: "ELECTRICIAN", label: "Electrician", pattern: /\belectrician\b/i },
+  { id: "FITTER", label: "Fitter", pattern: /\bfitter\b/i },
+  { id: "ELECTRONICS_MECHANIC", label: "Electronics Mechanic", pattern: /\belectronics?\s*mechanic\b/i },
+  { id: "MECHANIC_DIESEL", label: "Mechanic Diesel", pattern: /\b(mechanic\s*diesel|diesel\s*mechanic)\b/i },
+  { id: "WIREMAN", label: "Wireman", pattern: /\bwireman\b/i },
+  { id: "HEAT_ENGINE", label: "Heat Engine", pattern: /\bheat\s*engine\b/i },
+  { id: "MACHINIST", label: "Machinist", pattern: /\bmachinist\b/i },
+  { id: "RAC_MECHANIC", label: "RAC Mechanic", pattern: /\b(rac\s*mechanic|refrigeration(\s*&|\s*and)?\s*air\s*conditioning)\b/i },
+  { id: "MMV", label: "Motor Vehicle (MMV)", pattern: /\b(mechanic\s*motor\s*vehicle|\bmmv\b)\b/i },
+  { id: "TURNER", label: "Turner", pattern: /\bturner\b/i },
+  { id: "WELDER", label: "Welder", pattern: /\bwelder\b/i },
+  { id: "INSTRUMENT_MECHANIC", label: "Instrument Mechanic", pattern: /\binstrument\s*mechanic\b/i },
+  { id: "ARMATURE_WINDER", label: "Armature & Coil Winder", pattern: /\barmature\b/i },
+  { id: "TRACTOR_MECHANIC", label: "Tractor Mechanic", pattern: /\btractor\s*mechanic\b/i },
+];
+
+const detectAlpTrade = (exam = {}) => {
+  const hay = `${exam.title || ""} ${exam.subject || ""} ${exam.description || ""}`;
+  for (const def of ALP_TRADE_DEFS) {
+    if (def.pattern.test(hay)) return def;
+  }
+  return null;
+};
+
 const detectMockStage = (exam = {}) => {
   const hay = `${exam.title || ""} ${exam.description || ""} ${exam.stage || ""} ${exam.tier || ""}`;
   if (/\bcbt\s*[-–]?\s*1\b/i.test(hay)) return "CBT_1";
-  if (/\bcbt\s*[-–]?\s*2\b/i.test(hay)) return "CBT_2";
+  if (/\bcbt\s*[-–]?\s*2\b/i.test(hay)) {
+    if (/\bpart\s*[-–]?\s*b\b/i.test(hay) || /\btrade\s*test\b/i.test(hay) || detectAlpTrade(exam)) {
+      return "CBT_2_PART_B";
+    }
+    if (/\bpart\s*[-–]?\s*a\b/i.test(hay)) {
+      return "CBT_2_PART_A";
+    }
+    return "CBT_2";
+  }
+  if (/\bpart\s*[-–]?\s*b\b/i.test(hay) && detectAlpTrade(exam)) return "CBT_2_PART_B";
   if (/\btier\s*[-–]?\s*1\b/i.test(hay)) return "TIER_1";
   if (/\btier\s*[-–]?\s*2\b/i.test(hay)) return "TIER_2";
   return "";
@@ -152,6 +186,7 @@ function MockTestsPage() {
   const [lengthFilter, setLengthFilter] = useState("ALL");
   const [subExamFilter, setSubExamFilter] = useState("ALL");
   const [stageFilter, setStageFilter] = useState("ALL");
+  const [tradeFilter, setTradeFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [selectedStream, setSelectedStream] = useState(() => getSavedBsebStream());
   const [selectedSubject, setSelectedSubject] = useState("All");
@@ -168,6 +203,8 @@ function MockTestsPage() {
     const onGoalChanged = () => {
       setSubExamFilter("ALL");
       setStageFilter("ALL");
+    setTradeFilter("ALL");
+      setTradeFilter("ALL");
       setSelectedSubject("All");
       dispatch(fetchAvailableExams());
     };
@@ -187,6 +224,7 @@ function MockTestsPage() {
     setSelectedStream(val);
     setSelectedSubject("All");
     setStageFilter("ALL");
+    setTradeFilter("ALL");
     saveBsebStream(val);
   };
 
@@ -235,13 +273,32 @@ function MockTestsPage() {
     const isSscTiered =
       lowExam.includes("ssc") || lowExam.includes("cgl") || lowExam.includes("chsl") || lowExam.includes("cpo");
 
-    const stageCounts = { CBT_1: 0, CBT_2: 0, TIER_1: 0, TIER_2: 0 };
+    const stageCounts = {
+      CBT_1: 0,
+      CBT_2: 0,
+      CBT_2_PART_A: 0,
+      CBT_2_PART_B: 0,
+      TIER_1: 0,
+      TIER_2: 0,
+    };
     subExamScopedMocks.forEach((e) => {
       const st = detectMockStage(e);
       if (st && st in stageCounts) stageCounts[st] += 1;
     });
 
-    if (isRailway && (stageCounts.CBT_1 > 0 || stageCounts.CBT_2 > 0)) {
+    const hasAlpParts = stageCounts.CBT_2_PART_A > 0 || stageCounts.CBT_2_PART_B > 0;
+    const totalCbt2 = stageCounts.CBT_2 + stageCounts.CBT_2_PART_A + stageCounts.CBT_2_PART_B;
+
+    if (isRailway && (stageCounts.CBT_1 > 0 || totalCbt2 > 0)) {
+      if (hasAlpParts) {
+        const tabs = [
+          { id: "ALL", label: "All Stages", count: subExamScopedMocks.length },
+          { id: "CBT_1", label: "CBT 1", count: stageCounts.CBT_1 },
+          { id: "CBT_2_PART_A", label: "CBT 2 Part A", count: stageCounts.CBT_2_PART_A + stageCounts.CBT_2 },
+          { id: "CBT_2_PART_B", label: "CBT 2 Part B (Trade)", count: stageCounts.CBT_2_PART_B },
+        ];
+        return { label: "Exam Stage:", tabs };
+      }
       return {
         label: "Exam Stage:",
         tabs: [
@@ -268,12 +325,47 @@ function MockTestsPage() {
 
   const stageScopedMocks = useMemo(() => {
     if (!stageTabs || stageFilter === "ALL") return subExamScopedMocks;
+    if (stageFilter === "CBT_2_PART_A") {
+      return subExamScopedMocks.filter((exam) => {
+        const st = detectMockStage(exam);
+        return st === "CBT_2_PART_A" || st === "CBT_2";
+      });
+    }
     return subExamScopedMocks.filter((exam) => detectMockStage(exam) === stageFilter);
   }, [subExamScopedMocks, stageTabs, stageFilter]);
 
+  const tradeTabs = useMemo(() => {
+    const countsByTrade = {};
+    let totalTradeTests = 0;
+    stageScopedMocks.forEach((exam) => {
+      const tr = detectAlpTrade(exam);
+      if (tr) {
+        countsByTrade[tr.id] = (countsByTrade[tr.id] || 0) + 1;
+        totalTradeTests += 1;
+      }
+    });
+    if (totalTradeTests === 0) return null;
+
+    const pills = ALP_TRADE_DEFS.filter((def) => countsByTrade[def.id] > 0).map((def) => ({
+      id: def.id,
+      label: def.label,
+      count: countsByTrade[def.id],
+    }));
+
+    return {
+      total: stageFilter === "CBT_2_PART_B" ? stageScopedMocks.length : totalTradeTests,
+      pills,
+    };
+  }, [stageScopedMocks, stageFilter]);
+
+  const tradeScopedMocks = useMemo(() => {
+    if (!tradeTabs || tradeFilter === "ALL") return stageScopedMocks;
+    return stageScopedMocks.filter((exam) => detectAlpTrade(exam)?.id === tradeFilter);
+  }, [stageScopedMocks, tradeTabs, tradeFilter]);
+
   const subjectOptions = useMemo(() => {
     const uniq = new Set();
-    stageScopedMocks.forEach((e) => {
+    tradeScopedMocks.forEach((e) => {
       const s = normalizeSubjectName(e.subject);
       if (s) uniq.add(s);
     });
@@ -285,14 +377,14 @@ function MockTestsPage() {
       if (ib !== -1) return 1;
       return a.localeCompare(b);
     });
-  }, [stageScopedMocks]);
+  }, [tradeScopedMocks]);
 
   const subjectScopedMocks = useMemo(() => {
-    if (selectedSubject === "All") return stageScopedMocks;
-    return stageScopedMocks.filter(
+    if (selectedSubject === "All") return tradeScopedMocks;
+    return tradeScopedMocks.filter(
       (exam) => normalizeSubjectName(exam.subject) === selectedSubject
     );
-  }, [stageScopedMocks, selectedSubject]);
+  }, [tradeScopedMocks, selectedSubject]);
 
   const counts = useMemo(() => {
     const c = {
@@ -550,6 +642,8 @@ function MockTestsPage() {
               onClick={() => {
                 setSubExamFilter("ALL");
                 setStageFilter("ALL");
+    setTradeFilter("ALL");
+      setTradeFilter("ALL");
                 setSelectedSubject("All");
               }}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
@@ -579,6 +673,8 @@ function MockTestsPage() {
                   onClick={() => {
                     setSubExamFilter(pill.id);
                     setStageFilter("ALL");
+    setTradeFilter("ALL");
+      setTradeFilter("ALL");
                     setSelectedSubject("All");
                   }}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
@@ -617,6 +713,7 @@ function MockTestsPage() {
                   type="button"
                   onClick={() => {
                     setStageFilter(tab.id);
+                    setTradeFilter("ALL");
                     setSelectedSubject("All");
                   }}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
@@ -634,6 +731,67 @@ function MockTestsPage() {
                     }`}
                   >
                     {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ALP CBT 2 Part B Trade-Wise Filter Pills */}
+        {tradeTabs && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Trade:
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setTradeFilter("ALL");
+                setSelectedSubject("All");
+              }}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+                tradeFilter === "ALL"
+                  ? "bg-amber-600 text-white shadow-xs"
+                  : "border border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100"
+              }`}
+            >
+              <span>All Trades</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                  tradeFilter === "ALL"
+                    ? "bg-white/20 text-white"
+                    : "bg-white text-amber-800"
+                }`}
+              >
+                {tradeTabs.total}
+              </span>
+            </button>
+            {tradeTabs.pills.map((tr) => {
+              const active = tradeFilter === tr.id;
+              return (
+                <button
+                  key={tr.id}
+                  type="button"
+                  onClick={() => {
+                    setTradeFilter(tr.id);
+                    setSelectedSubject("All");
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    active
+                      ? "bg-amber-600 text-white shadow-xs"
+                      : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900"
+                  }`}
+                >
+                  <span>{tr.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-200/80 text-slate-600"
+                    }`}
+                  >
+                    {tr.count}
                   </span>
                 </button>
               );
