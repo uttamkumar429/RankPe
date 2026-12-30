@@ -136,7 +136,7 @@ function ReviewAnswersPage() {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <div className="mx-auto max-w-7xl p-4 sm:p-6">
+      <div className="mx-auto max-w-7xl px-3 py-2.5 sm:px-5 sm:py-3">
         <ReviewHeader review={review} />
 
         {/* Mobile Collapsible Question Map Bar */}
@@ -192,7 +192,7 @@ function ReviewAnswersPage() {
         </div>
 
         {/* Main CBT Layout: Question FIRST (Left on Desktop, Top on Mobile) | Palette on RIGHT (Desktop) */}
-        <div className="mt-4 grid gap-6 lg:mt-6 lg:grid-cols-4 lg:items-start">
+        <div className="mt-3 grid gap-4 lg:mt-3.5 lg:grid-cols-4 lg:items-start">
           <div className="space-y-4 lg:col-span-3">
             <ReviewQuestionCard />
 

@@ -9,6 +9,7 @@ import {
   XCircle,
   CircleDashed,
   MinusCircle,
+  ListChecks,
 } from "lucide-react";
 
 function ReviewHeader({ review }) {
@@ -55,248 +56,154 @@ function ReviewHeader({ review }) {
     ).toFixed(2)
   );
 
-  // ======================================
-  // RESULT STATUS
-  // ======================================
-
-  const isPassed =
-    status?.toLowerCase() === "pass";
-
-  // ======================================
-  // FORMAT TIME
-  // ======================================
+  const isPassed = status?.toLowerCase() === "pass";
 
   const formatTime = (seconds = 0) => {
-    const safeSeconds = Math.max(
-      0,
-      Number(seconds) || 0
-    );
-
-    const hrs = Math.floor(
-      safeSeconds / 3600
-    );
-
-    const mins = Math.floor(
-      (safeSeconds % 3600) / 60
-    );
-
+    const safeSeconds = Math.max(0, Number(seconds) || 0);
+    const hrs = Math.floor(safeSeconds / 3600);
+    const mins = Math.floor((safeSeconds % 3600) / 60);
     const secs = safeSeconds % 60;
 
     if (hrs > 0) {
       return `${hrs}h ${mins}m ${secs}s`;
     }
-
     return `${mins}m ${secs}s`;
   };
 
-  // ======================================
-  // FORMAT SUBMITTED DATE
-  // ======================================
-
   const formattedSubmittedAt = submittedAt
-    ? new Date(submittedAt).toLocaleString(
-        "en-IN",
-        {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }
-      )
+    ? new Date(submittedAt).toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
     : "-";
 
+  const formattedObtained = Number.isFinite(Number(obtainedMarks))
+    ? Number(Number(obtainedMarks).toFixed(2))
+    : 0;
+
   return (
-    <section className="overflow-hidden rounded-2xl bg-white shadow-sm">
-
+    <section className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
       {/* ======================================
-          HERO
+          COMPACT DASHBOARD-MATCHED TOP BAR
       ====================================== */}
-
-      <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-600 p-8 text-white">
-
-        <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
-
-          {/* Exam Information */}
-
-          <div>
-
-            <p className="text-sm font-semibold uppercase tracking-[4px] text-blue-100">
-              Exam Review
-            </p>
-
-            <h1 className="mt-3 text-4xl font-bold">
-              {examTitle}
-            </h1>
-
-            <div className="mt-5 flex flex-wrap gap-6 text-blue-100">
-
-              <div className="flex items-center gap-2">
-                <BookOpen size={18} />
-                <span>{subject}</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <CalendarDays size={18} />
-                <span>
-                  {formattedSubmittedAt}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Clock3 size={18} />
-                <span>
-                  {formatTime(timeTaken)}
-                </span>
-              </div>
-
+      <div className="bg-gradient-to-r from-[#0B162C] via-[#0E4B68] to-[#0891B2] px-4 py-2.5 text-white sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Title + Inline Meta */}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className="inline-flex items-center rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-100">
+                Exam Review
+              </span>
+              <h1 className="truncate text-base font-bold tracking-tight text-white sm:text-lg">
+                {examTitle}
+              </h1>
             </div>
 
+            <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-[11px] text-cyan-100/90 sm:text-xs">
+              {subject && (
+                <span className="inline-flex items-center gap-1">
+                  <BookOpen size={13} className="shrink-0 opacity-85" />
+                  <span className="truncate">{subject}</span>
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1">
+                <CalendarDays size={13} className="shrink-0 opacity-85" />
+                <span>{formattedSubmittedAt}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Clock3 size={13} className="shrink-0 opacity-85" />
+                <span>{formatTime(timeTaken)}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 font-medium text-white/95">
+                <ListChecks size={13} className="shrink-0 opacity-85" />
+                <span>{totalQuestions} Qs</span>
+              </span>
+            </div>
           </div>
 
-          {/* Result Status */}
-
+          {/* Compact Result Pill */}
           <div
-            className={`rounded-2xl px-8 py-6 text-center shadow-lg ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold tracking-wider shadow-sm ${
               isPassed
-                ? "bg-green-500"
-                : "bg-red-500"
+                ? "bg-emerald-500 text-white"
+                : "bg-rose-500 text-white"
             }`}
           >
-
-            <Trophy
-              size={36}
-              className="mx-auto"
-            />
-
-            <p className="mt-3 text-sm uppercase tracking-widest">
-              Result
-            </p>
-
-            <h2 className="mt-2 text-3xl font-bold">
-              {isPassed
-                ? "PASS"
-                : "FAIL"}
-            </h2>
-
+            <Trophy size={14} className="shrink-0" />
+            <span>{isPassed ? "PASS" : "FAIL"}</span>
           </div>
-
         </div>
-
       </div>
 
       {/* ======================================
-          STATISTICS
+          COMPACT SINGLE-ROW METRICS STRIP
       ====================================== */}
-
-      <div className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 sm:p-8">
-
-        <StatCard
+      <div className="grid grid-cols-3 gap-1.5 bg-slate-50/70 p-2 sm:grid-cols-6 sm:gap-2 sm:px-3 sm:py-2">
+        <StatPill
           title="Score"
-          value={`${obtainedMarks}/${totalMarks}`}
+          value={`${formattedObtained}/${totalMarks}`}
+          valueClass="text-slate-900"
         />
 
-        <StatCard
+        <StatPill
           title="Percentage"
-          value={`${Number(
-            percentage ?? 0
-          ).toFixed(2)}%`}
+          value={`${Number(percentage ?? 0).toFixed(2)}%`}
+          valueClass="text-[#0E4B68]"
         />
 
-        <StatCard
+        <StatPill
           title="Correct"
           value={correctAnswers}
-          icon={
-            <CheckCircle2
-              className="text-green-600"
-              size={22}
-            />
-          }
+          valueClass="text-emerald-600"
+          icon={<CheckCircle2 className="text-emerald-600" size={13} />}
         />
 
-        <StatCard
+        <StatPill
           title="Wrong"
           value={wrongAnswers}
-          icon={
-            <XCircle
-              className="text-red-600"
-              size={22}
-            />
-          }
+          valueClass="text-rose-600"
+          icon={<XCircle className="text-rose-600" size={13} />}
         />
 
-        <StatCard
+        <StatPill
           title="Skipped"
           value={skippedAnswers}
-          icon={
-            <CircleDashed
-              className="text-slate-500"
-              size={22}
-            />
-          }
+          valueClass="text-slate-600"
+          icon={<CircleDashed className="text-slate-400" size={13} />}
         />
 
-        <StatCard
+        <StatPill
           title="Negative"
           value={totalNegativeMarks > 0 ? `-${totalNegativeMarks}` : "0"}
-          icon={
-            <MinusCircle
-              className="text-amber-600"
-              size={22}
-            />
-          }
+          valueClass="text-amber-600"
+          icon={<MinusCircle className="text-amber-500" size={13} />}
         />
-
       </div>
-
-      {/* ======================================
-          FOOTER
-      ====================================== */}
-
-      <div className="border-t bg-slate-50 px-8 py-4">
-
-        <p className="text-sm text-slate-600">
-
-          Total Questions:
-
-          <span className="ml-2 font-semibold text-slate-900">
-            {totalQuestions}
-          </span>
-
-        </p>
-
-      </div>
-
     </section>
   );
 }
 
 // ======================================
-// STAT CARD
+// COMPACT STAT PILL
 // ======================================
 
-function StatCard({
-  title,
-  value,
-  icon,
-}) {
+function StatPill({ title, value, icon, valueClass = "text-slate-900" }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
-
-      <div className="flex items-center justify-between">
-
-        <p className="text-sm font-medium text-slate-500">
+    <div className="flex flex-col justify-between rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5">
+      <div className="flex items-center justify-between gap-1">
+        <span className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-500">
           {title}
-        </p>
-
+        </span>
         {icon}
-
       </div>
-
-      <h2 className="mt-4 break-words text-3xl font-bold text-slate-900">
+      <p
+        className={`mt-0.5 whitespace-nowrap text-sm font-bold tabular-nums leading-tight sm:text-base ${valueClass}`}
+      >
         {value}
-      </h2>
-
+      </p>
     </div>
   );
 }
@@ -305,43 +212,25 @@ function StatCard({
 // PROP TYPES
 // ======================================
 
-StatCard.propTypes = {
+StatPill.propTypes = {
   title: PropTypes.string.isRequired,
-
-  value: PropTypes.oneOfType([
-    PropTypes.string,
-    PropTypes.number,
-  ]).isRequired,
-
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   icon: PropTypes.node,
+  valueClass: PropTypes.string,
 };
 
 ReviewHeader.propTypes = {
   review: PropTypes.shape({
     examTitle: PropTypes.string.isRequired,
-
-    subject: PropTypes.string.isRequired,
-
-    obtainedMarks:
-      PropTypes.number.isRequired,
-
-    totalMarks:
-      PropTypes.number.isRequired,
-
-    percentage:
-      PropTypes.number.isRequired,
-
-    status:
-      PropTypes.string.isRequired,
-
-    submittedAt:
-      PropTypes.string,
-
-    timeTaken:
-      PropTypes.number,
-
-    questions:
-      PropTypes.array.isRequired,
+    subject: PropTypes.string,
+    obtainedMarks: PropTypes.number.isRequired,
+    negativeMarksDeducted: PropTypes.number,
+    totalMarks: PropTypes.number.isRequired,
+    percentage: PropTypes.number.isRequired,
+    status: PropTypes.string.isRequired,
+    submittedAt: PropTypes.string,
+    timeTaken: PropTypes.number,
+    questions: PropTypes.array.isRequired,
   }).isRequired,
 };
 
