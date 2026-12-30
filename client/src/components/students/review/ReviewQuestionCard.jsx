@@ -217,7 +217,7 @@ function ReviewQuestionCard() {
         <div className="text-lg leading-8 text-slate-800">
           <RichQuestionContent
             content={
-              language === "hi" && question.questionHindi
+              language === "hindi" && question.questionHindi?.trim()
                 ? question.questionHindi
                 : question.question
             }
@@ -261,7 +261,7 @@ function ReviewQuestionCard() {
               ...option,
               text:
                 language === "hindi" &&
-                option.textHindi
+                option.textHindi?.trim()
                   ? option.textHindi
                   : option.text,
             })
@@ -285,7 +285,7 @@ function ReviewQuestionCard() {
         <ExplanationCard
           explanation={
             language === "hindi" &&
-            question.explanationHindi
+            question.explanationHindi?.trim()
               ? question.explanationHindi
               : question.explanation
           }
