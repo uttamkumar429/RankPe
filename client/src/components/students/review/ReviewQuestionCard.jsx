@@ -69,7 +69,7 @@ function ReviewQuestionCard() {
 
   if (!question) {
     return (
-      <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="text-xl font-semibold text-slate-800">
           No Question Found
         </h2>
@@ -108,7 +108,7 @@ function ReviewQuestionCard() {
   );
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
 
       {/* ======================================
           HEADER
@@ -212,7 +212,7 @@ function ReviewQuestionCard() {
           QUESTION
       ====================================== */}
 
-      <div className="mt-8">
+      <div className="mt-5">
 
         <div className="text-lg leading-8 text-slate-800">
           <RichQuestionContent
@@ -253,7 +253,7 @@ function ReviewQuestionCard() {
           OPTIONS
       ====================================== */}
 
-      <div className="mt-8">
+      <div className="mt-5">
 
         <ReviewOptionList
           options={(question.options || []).map(
@@ -280,9 +280,10 @@ function ReviewQuestionCard() {
           EXPLANATION
       ====================================== */}
 
-      <div className="mt-8">
+      <div className="mt-5">
 
         <ExplanationCard
+          questionKey={question.questionId || currentQuestionIndex}
           explanation={
             language === "hindi" &&
             question.explanationHindi?.trim()
