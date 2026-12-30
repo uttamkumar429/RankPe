@@ -506,6 +506,18 @@ clearSelectedAnswer: (
         state.remainingTime =
           Number(exam.remainingTime) || 0;
 
+        state.sectionalTiming = Boolean(exam.sectionalTiming);
+        state.sections = Array.isArray(exam.sections) ? exam.sections : [];
+        state.currentSectionIndex = Number.isInteger(exam.currentSectionIndex)
+          ? exam.currentSectionIndex
+          : 0;
+        state.sectionRemainingSeconds =
+          exam.sectionRemainingSeconds !== undefined &&
+          exam.sectionRemainingSeconds !== null &&
+          Number.isFinite(Number(exam.sectionRemainingSeconds))
+            ? Math.max(0, Math.floor(Number(exam.sectionRemainingSeconds)))
+            : null;
+
         state.submitted = false;
       }
     )
