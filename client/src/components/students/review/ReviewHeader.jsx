@@ -1,7 +1,6 @@
 import PropTypes from "prop-types";
 
 import {
-  BookOpen,
   CalendarDays,
   Clock3,
   Trophy,
@@ -15,7 +14,6 @@ import {
 function ReviewHeader({ review }) {
   const {
     examTitle,
-    subject,
     obtainedMarks,
     negativeMarksDeducted,
     totalMarks,
@@ -103,12 +101,6 @@ function ReviewHeader({ review }) {
             </div>
 
             <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-[11px] text-cyan-100/90 sm:text-xs">
-              {subject && (
-                <span className="inline-flex items-center gap-1">
-                  <BookOpen size={13} className="shrink-0 opacity-85" />
-                  <span className="truncate">{subject}</span>
-                </span>
-              )}
               <span className="inline-flex items-center gap-1">
                 <CalendarDays size={13} className="shrink-0 opacity-85" />
                 <span>{formattedSubmittedAt}</span>
