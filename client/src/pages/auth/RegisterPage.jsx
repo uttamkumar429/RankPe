@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import AuthLayout from "../../layouts/AuthLayout";
 import BrandLogo from "../../components/common/BrandLogo";
+import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import authService from "../../services/authService";
 import { loginSuccess } from "../../redux/auth/authSlice";
 import {
@@ -335,8 +336,7 @@ function RegisterPage() {
             </h1>
 
             <p className="mt-3 text-sm leading-relaxed text-cyan-100/90">
-              No Gmail, no password to remember. Verify your mobile once and
-              unlock free bilingual mock tests, chapter tests &amp; live rank.
+              Sign in in 10 seconds with Google or Mobile OTP — unlock free bilingual mock tests, chapter tests &amp; live rank.
             </p>
           </div>
 
@@ -345,7 +345,7 @@ function RegisterPage() {
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15">
                 <Smartphone size={16} className="text-cyan-300" />
               </span>
-              <span>1-Tap Mobile OTP Sign-In</span>
+              <span>1-Tap Google or Mobile OTP Sign-In</span>
             </div>
             <div className="flex items-center gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15">
@@ -418,12 +418,27 @@ function RegisterPage() {
             <form onSubmit={handleSendOtp} className="space-y-5">
               <div>
                 <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
-                  Continue with Mobile Number
+                  Start Your Free Account
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  New student or returning? Enter your 10-digit mobile number to
-                  continue.
+                  New student or returning? Continue with Google or your 10-digit mobile number.
                 </p>
+              </div>
+
+              {/* 1-Tap Google Sign-In */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="flex justify-center">
+                  <GoogleSignInButton text="continue_with" />
+                </div>
+              </div>
+
+              {/* Clean Divider */}
+              <div className="relative flex items-center py-0.5">
+                <div className="flex-grow border-t border-slate-200" />
+                <span className="mx-3 shrink-0 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                  or continue with mobile OTP
+                </span>
+                <div className="flex-grow border-t border-slate-200" />
               </div>
 
               <div>
@@ -469,12 +484,12 @@ function RegisterPage() {
               </button>
 
               <p className="text-center text-xs text-slate-500">
-                Have an admin or password account?{" "}
+                Already have an account?{" "}
                 <Link
                   to="/login"
                   className="font-bold text-[#0E7490] hover:underline"
                 >
-                  Sign in with Password
+                  Sign in
                 </Link>
               </p>
             </form>

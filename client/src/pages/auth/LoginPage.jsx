@@ -63,7 +63,7 @@ function LoginPage() {
           </div>
 
           <p className="mb-10 text-blue-100">
-            Smart online examination platform for students and administrators.
+            India's trusted bilingual mock test & exam practice platform for serious aspirants.
           </p>
 
           <div className="space-y-6">
