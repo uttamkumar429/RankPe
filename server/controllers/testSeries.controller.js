@@ -5,30 +5,13 @@ const ExamAttempt = require("../models/ExamAttempt");
 const StudentAnswer = require("../models/StudentAnswer");
 const TestPurchase = require("../models/TestPurchase");
 const Profile = require("../models/Profile");
-const { normalizeTargetExam } = require("../utils/examAlias");
+const { matchesExamPreference } = require("../utils/examAlias");
 const {
   isBoardExamText,
   getActiveSubscription,
   hasSeriesPurchase,
   getTrialStatus,
 } = require("../services/access.service");
-
-const matchesExamPreference = (examCategory = "", preferredExam = "") => {
-  const cat = String(examCategory || "").trim().toLowerCase();
-  const pref = String(preferredExam || "").trim().toLowerCase();
-  if (!cat || !pref) return false;
-  if (cat === pref) return true;
-  if (normalizeTargetExam(cat).toLowerCase() === normalizeTargetExam(pref).toLowerCase()) return true;
-  if (pref === "railway exams") return /^(railway|rrb|rrc)\b/i.test(cat);
-  if (pref === "ssc exams") return /^ssc\b/i.test(cat);
-  if (pref === "banking exams") return /^(banking|ibps|sbi|rbi)\b/i.test(cat);
-  if (pref === "bihar police & bssc") {
-    return /^bihar\s*(police|daroga|si|ssc|civil\s*court|beltron|excise)/i.test(cat) || /^(bssc|bpssc|csbc)\b/i.test(cat);
-  }
-  if (pref.includes("10") && pref.includes("board")) return cat.includes("10") && cat.includes("board");
-  if (pref.includes("12") && pref.includes("board")) return cat.includes("12") && cat.includes("board");
-  return false;
-};
 
 const VALID_TEST_TYPES = [
   "Full Length",
@@ -184,7 +167,9 @@ exports.listPublishedSeries = async (req, res, next) => {
         attemptedCount,
         progressPercent,
         totalParticipants: uniqueStudents.size,
-        matchesPreference: matchesExamPreference(s.examCategory, preferredExam),
+        matchesPreference:
+          Boolean(preferredExam) &&
+          matchesExamPreference(preferredExam, s.examCategory),
         createdAt: s.createdAt,
       };
     });
