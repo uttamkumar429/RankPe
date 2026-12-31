@@ -15,16 +15,26 @@ export const HOMEPAGE_DEMO_QUESTIONS = [
     correctKey: "A",
     explanation: {
       concept: {
-        en: "Article 32 guarantees the Right to Constitutional Remedies and directly authorizes the Supreme Court to issue five writs: Habeas Corpus, Mandamus, Prohibition, Certiorari, and Quo Warranto.",
-        hi: "अनुच्छेद 32 संवैधानिक उपचारों के अधिकार की गारंटी देता है और सर्वोच्च न्यायालय को पांच प्रकार की रिट (बंदी प्रत्यक्षीकरण, परमादेश, प्रतिषेध, उत्प्रेषण और अधिकार पृच्छा) जारी करने का अधिकार देता है।",
+        en: "Article 32 guarantees the Right to Constitutional Remedies and empowers the Supreme Court to issue five writs — Habeas Corpus, Mandamus, Prohibition, Certiorari, and Quo Warranto — to protect Fundamental Rights.",
+        hi: "अनुच्छेद 32 संवैधानिक उपचारों के अधिकार की गारंटी देता है और सर्वोच्च न्यायालय को मौलिक अधिकारों की रक्षा के लिए 5 प्रकार की रिट (बंदी प्रत्यक्षीकरण, परमादेश, प्रतिषेध, उत्प्रेषण और अधिकार पृच्छा) जारी करने की शक्ति देता है।",
       },
       rankerPoint: {
-        en: "Dr. B. R. Ambedkar called Article 32 the 'Heart and Soul of the Indian Constitution'. High Courts have wider writ jurisdiction under Article 226 (Fundamental + Legal rights).",
-        hi: "डॉ. बी. आर. अंबेडकर ने अनुच्छेद 32 को 'संविधान का हृदय और आत्मा' कहा था। अनुच्छेद 226 के तहत उच्च न्यायालय का रिट क्षेत्राधिकार अधिक व्यापक होता है।",
+        en: [
+          "Dr. B. R. Ambedkar called Article 32 the 'Heart and Soul of the Indian Constitution' because without it, Fundamental Rights cannot be enforced.",
+          "Article 226 (High Court Writ Power): High Courts can issue writs for BOTH Fundamental Rights and ordinary Legal Rights — making High Court writ jurisdiction wider than the Supreme Court's.",
+          "Article 136 (Special Leave Petition - SLP): Gives the Supreme Court discretionary power to grant special leave to appeal from any judgment or order passed by any court or tribunal in India.",
+          "Article 143 (Advisory Jurisdiction): Allows the President of India to seek the Supreme Court's opinion on any question of law or fact of public importance (this advice is not binding on the President).",
+        ],
+        hi: [
+          "डॉ. बी. आर. अंबेडकर ने अनुच्छेद 32 को 'भारतीय संविधान का हृदय और आत्मा' कहा था क्योंकि इसके बिना मौलिक अधिकार लागू नहीं हो सकते।",
+          "अनुच्छेद 226 (उच्च न्यायालय की रिट शक्ति): उच्च न्यायालय मौलिक अधिकारों के साथ-साथ सामान्य कानूनी अधिकारों (Legal Rights) के लिए भी रिट जारी कर सकता है — इसलिए HC का रिट क्षेत्राधिकार SC से अधिक व्यापक है।",
+          "अनुच्छेद 136 (विशेष अनुमति याचिका - SLP): यह सर्वोच्च न्यायालय को भारत के किसी भी न्यायालय या न्यायाधिकरण (Tribunal) के निर्णय के विरुद्ध अपील की विशेष अनुमति देने का विवेकाधिकार देता है।",
+          "अनुच्छेद 143 (परामर्शदायी क्षेत्राधिकार): इसके तहत राष्ट्रपति किसी सार्वजनिक महत्व के कानूनी या तथ्यात्मक विषय पर सर्वोच्च न्यायालय से सलाह मांग सकते हैं (यह सलाह राष्ट्रपति पर बाध्यकारी नहीं होती)।",
+        ],
       },
       optionAnalysis: {
-        en: "Article 226 relates to High Court writ jurisdiction; Article 136 covers Special Leave to Appeal; Article 143 deals with Presidential advisory reference to the Supreme Court.",
-        hi: "अनुच्छेद 226 उच्च न्यायालय की रिट शक्ति से, अनुच्छेद 136 विशेष अनुमति अपील (SLP) से, और अनुच्छेद 143 राष्ट्रपति द्वारा सर्वोच्च न्यायालय से परामर्श से संबंधित है।",
+        en: "Article 226 empowers High Courts to issue writs; Article 136 deals with Special Leave to Appeal (SLP); Article 143 covers the President's power to consult the Supreme Court.",
+        hi: "अनुच्छेद 226 उच्च न्यायालय की रिट शक्ति से, अनुच्छेद 136 विशेष अनुमति अपील (SLP) से और अनुच्छेद 143 राष्ट्रपति द्वारा सर्वोच्च न्यायालय से परामर्श लेने से संबंधित है।",
       },
     },
   },
@@ -44,16 +54,26 @@ export const HOMEPAGE_DEMO_QUESTIONS = [
     correctKey: "C",
     explanation: {
       concept: {
-        en: "By Ohm's Law (V = IR), electrical resistance R = V / I. One Ohm (Ω) equals one Volt per Ampere.",
-        hi: "ओम के नियम (V = IR) के अनुसार, विद्युत प्रतिरोध R = V / I होता है। 1 ओम (Ω) = 1 वोल्ट प्रति एम्पियर के बराबर होता है।",
+        en: "By Ohm's Law (V = IR), electrical resistance R = V / I. Its SI unit is Ohm (Ω), where 1 Ohm = 1 Volt / 1 Ampere.",
+        hi: "ओम के नियम (V = IR) के अनुसार, विद्युत प्रतिरोध R = V / I होता है। इसका SI मात्रक ओम (Ω) है, जहाँ 1 ओम = 1 वोल्ट / 1 एम्पियर होता है।",
       },
       rankerPoint: {
-        en: "Resistivity (specific resistance) has the SI unit Ohm-meter (Ω·m), whereas conductance is measured in Siemens (S) or Mho.",
-        hi: "प्रतिरोधकता (Resistivity) का SI मात्रक ओम-मीटर (Ω·m) होता है, जबकि चालकता (Conductance) को सीमेंस (S) में मापा जाता है।",
+        en: [
+          "Ampere (A) is the SI unit of Electric Current (I = Q / t; 1 Ampere = 1 Coulomb/second) — measured by an Ammeter connected in series.",
+          "Volt (V) is the SI unit of Electric Potential & Potential Difference (V = W / Q; 1 Volt = 1 Joule/Coulomb) — measured by a Voltmeter connected in parallel.",
+          "Watt (W) is the SI unit of Electric Power (P = V × I = I²R = V²/R; 1 Watt = 1 Joule/second; 1 Horsepower = 746 Watts).",
+          "Resistivity (Specific Resistance, ρ) has the SI unit Ohm-meter (Ω·m), whereas Electrical Conductance (G = 1/R) is measured in Siemens (S) or Mho.",
+        ],
+        hi: [
+          "एम्पियर (Ampere - A) विद्युत धारा (Electric Current) का SI मात्रक है (1 एम्पियर = 1 कूलॉम/सेकंड) — इसे श्रेणीक्रम (Series) में जुड़े अमीटर से मापा जाता है।",
+          "वोल्ट (Volt - V) विद्युत विभव व विभवांतर (Potential Difference) का SI मात्रक है (1 वोल्ट = 1 जूल/कूलॉम) — इसे समानांतर (Parallel) में जुड़े वोल्टमीटर से मापा जाता है।",
+          "वाट (Watt - W) विद्युत शक्ति (Electric Power) का SI मात्रक है (P = V × I = I²R; 1 वाट = 1 जूल/सेकंड; 1 अश्वशक्ति = 746 वाट)।",
+          "प्रतिरोधकता (Resistivity, ρ) का SI मात्रक ओम-मीटर (Ω·m) होता है, जबकि विद्युत चालकता (Conductance) का SI मात्रक सीमेंस (Siemens / Mho) होता है।",
+        ],
       },
       optionAnalysis: {
-        en: "Ampere is the SI unit of electric current; Volt measures electric potential difference; Watt is the SI unit of electrical power.",
-        hi: "एम्पियर विद्युत धारा का, वोल्ट विभवांतर का, और वाट विद्युत शक्ति (Power) का SI मात्रक है।",
+        en: "Ampere measures electric current; Volt measures electric potential difference; Watt measures electrical power — only Ohm measures electrical resistance.",
+        hi: "एम्पियर विद्युत धारा का, वोल्ट विद्युत विभवांतर का और वाट विद्युत शक्ति का मात्रक है — केवल ओम (Ohm) विद्युत प्रतिरोध का SI मात्रक है।",
       },
     },
   },
@@ -77,12 +97,20 @@ export const HOMEPAGE_DEMO_QUESTIONS = [
         hi: "जब ट्रेन किसी खंभे को पार करती है, तो तय की गई दूरी ट्रेन की लंबाई के बराबर होती है। गति = 180 / 9 = 20 मी/से। किमी/घंटा में बदलने पर: 20 × (18 / 5) = 72 किमी/घंटा।",
       },
       rankerPoint: {
-        en: "Remember the golden speed table: 5 m/s = 18 km/h, 10 m/s = 36 km/h, 15 m/s = 54 km/h, and 20 m/s = 72 km/h for instant mental solving.",
-        hi: "सीधा अनुपात याद रखें: 5 मी/से = 18 किमी/घंटा, 10 मी/से = 36 किमी/घंटा, 15 मी/से = 54 किमी/घंटा और 20 मी/से = 72 किमी/घंटा।",
+        en: [
+          "Unit Conversion Rule: Multiply by 18/5 to convert m/s → km/h, and multiply by 5/18 to convert km/h → m/s.",
+          "Golden Mental Speed Table: 5 m/s = 18 km/h | 10 m/s = 36 km/h | 15 m/s = 54 km/h | 20 m/s = 72 km/h | 25 m/s = 90 km/h.",
+          "Crossing a Pole/Man: Distance = Train Length (L). Crossing a Platform/Bridge: Distance = Train Length (L) + Platform Length (P).",
+        ],
+        hi: [
+          "इकाई रूपांतरण नियम: m/s को km/h में बदलने के लिए 18/5 से गुणा करें, और km/h को m/s में बदलने के लिए 5/18 से गुणा करें।",
+          "गोल्डन स्पीड टेबल (सीधा याद रखें): 5 मी/से = 18 किमी/घंटा | 10 मी/से = 36 किमी/घंटा | 15 मी/से = 54 किमी/घंटा | 20 मी/से = 72 किमी/घंटा | 25 मी/से = 90 किमी/घंटा।",
+          "खंभे या व्यक्ति को पार करने पर दूरी = ट्रेन की लंबाई; प्लेटफॉर्म या पुल को पार करने पर दूरी = ट्रेन की लंबाई + प्लेटफॉर्म की लंबाई।",
+        ],
       },
       optionAnalysis: {
-        en: "54 km/h corresponds to 15 m/s; 60 km/h equals 16.67 m/s; 80 km/h equals 22.22 m/s — none of these match 180 m / 9 s = 20 m/s.",
-        hi: "54 किमी/घंटा = 15 मी/से, 60 किमी/घंटा = 16.67 मी/से और 80 किमी/घंटा = 22.22 मी/से होता है, जो 20 मी/से से मेल नहीं खाते।",
+        en: "54 km/h corresponds to 15 m/s; 60 km/h equals 16.67 m/s; 80 km/h equals 22.22 m/s — only 72 km/h equals 20 m/s.",
+        hi: "54 किमी/घंटा = 15 मी/से, 60 किमी/घंटा = 16.67 मी/से और 80 किमी/घंटा = 22.22 मी/से होता है — केवल 72 किमी/घंटा ही 20 मी/से के बराबर है।",
       },
     },
   },
@@ -91,6 +119,7 @@ export const HOMEPAGE_DEMO_QUESTIONS = [
 export const EXAM_HUB_CARDS = [
   {
     id: "upsc",
+    iconType: "upsc",
     title: { en: "UPSC Exams", hi: "UPSC परीक्षाएं" },
     subtitle: { en: "CSE Prelims (GS & CSAT), CDS, CAPF AC, NDA & EPFO", hi: "CSE प्रीलिम्स (GS & CSAT), CDS, CAPF AC, NDA व EPFO" },
     path: "/upsc-mock-test",
@@ -99,6 +128,7 @@ export const EXAM_HUB_CARDS = [
   },
   {
     id: "bpsc",
+    iconType: "bpsc",
     title: { en: "BPSC & Bihar State", hi: "BPSC और बिहार राज्य परीक्षाएं" },
     subtitle: { en: "BPSC CCE, TRE Teacher, Bihar Daroga (SI), Constable & BSSC", hi: "BPSC CCE, TRE शिक्षक, बिहार दरोगा (SI), पुलिस व BSSC" },
     path: "/bpsc-mock-test",
@@ -110,10 +140,11 @@ export const EXAM_HUB_CARDS = [
   },
   {
     id: "ssc",
+    iconType: "ssc",
     title: { en: "SSC Exams", hi: "SSC परीक्षाएं" },
     subtitle: { en: "SSC CGL, CHSL, GD Constable, MTS, CPO & Stenographer", hi: "SSC CGL, CHSL, GD कांस्टेबल, MTS, CPO व स्टेनोग्राफर" },
     path: "/ssc-cgl-mock-test",
-    accent: "from-blue-600 to-sky-700",
+    accent: "from-amber-600 to-orange-600",
     links: [
       { label: "SSC CGL", path: "/ssc-cgl-mock-test" },
       { label: "SSC CHSL", path: "/ssc-chsl-mock-test" },
@@ -123,10 +154,11 @@ export const EXAM_HUB_CARDS = [
   },
   {
     id: "railway",
+    iconType: "railway",
     title: { en: "Railway (RRB) Exams", hi: "रेलवे (RRB) परीक्षाएं" },
     subtitle: { en: "RRB NTPC CBT-1/2, Group D Level-1, ALP & Technician", hi: "RRB NTPC CBT-1/2, ग्रुप D लेवल-1, ALP व टेक्नीशियन" },
     path: "/rrb-ntpc-mock-test",
-    accent: "from-emerald-600 to-teal-700",
+    accent: "from-rose-600 to-red-700",
     links: [
       { label: "RRB NTPC", path: "/rrb-ntpc-mock-test" },
       { label: "RRB Group D", path: "/rrb-group-d-mock-test" },
@@ -135,10 +167,11 @@ export const EXAM_HUB_CARDS = [
   },
   {
     id: "bihar-board",
+    iconType: "bihar-board",
     title: { en: "Bihar Board (BSEB)", hi: "बिहार बोर्ड (BSEB)" },
     subtitle: { en: "Class 12th (Science, Arts, Commerce) & Class 10th Matric", hi: "कक्षा 12वीं (साइंस, आर्ट्स, कॉमर्स) और कक्षा 10वीं मैट्रिक" },
     path: "/bihar-board-class-12-mock-test",
-    accent: "from-amber-600 to-orange-600",
+    accent: "from-orange-500 to-amber-600",
     links: [
       { label: "Class 12th (Inter)", path: "/bihar-board-class-12-mock-test" },
       { label: "Class 10th (Matric)", path: "/bihar-board-class-10-mock-test" },
@@ -146,6 +179,7 @@ export const EXAM_HUB_CARDS = [
   },
   {
     id: "all-free",
+    iconType: "all-free",
     title: { en: "Free Mock & Test Series Hub", hi: "फ्री मॉक और टेस्ट सीरीज हब" },
     subtitle: { en: "All Free Full-Length CBT Mocks, Chapter Tests & PYQs", hi: "सभी फ्री फुल-लेंथ CBT मॉक टेस्ट, चैप्टर टेस्ट और PYQs" },
     path: "/free-mock-test",
@@ -164,9 +198,10 @@ function makeExamEntry(cfg) {
 export const SEO_EXAMS_MAP = {
   "free-mock-test": makeExamEntry({
     slug: "free-mock-test",
+    iconType: "all-free",
     path: "/free-mock-test",
     category: "All India Hub",
-    badge: "100% Free Online Mock Tests",
+    badge: "Free Online Mock Tests",
     title: "Free Online Mock Test 2026 — UPSC, BPSC, SSC, Railway & Bihar Board | RankPe",
     description: "Attempt free online mock tests in Hindi & English on RankPe. Practice real CBT exam-interface mocks for UPSC, BPSC, SSC CGL, CHSL, GD, RRB NTPC, Group D, ALP, Bihar Police & Bihar Board 10th/12th.",
     keywords: "free online mock test, online mock test, RankPe mock test, online practice platform, free CBT mock test India, bilingual mock test",
@@ -218,6 +253,7 @@ export const SEO_EXAMS_MAP = {
 
   "free-test-series": makeExamEntry({
     slug: "free-test-series",
+    iconType: "all-free",
     path: "/free-test-series",
     category: "Test Series Hub",
     badge: "Structured Free Test Series",
@@ -268,6 +304,7 @@ export const SEO_EXAMS_MAP = {
 
   "upsc-mock-test": makeExamEntry({
     slug: "upsc-mock-test",
+    iconType: "upsc",
     path: "/upsc-mock-test",
     category: "UPSC Exams",
     badge: "UPSC Prelims, CDS, CAPF, NDA & EPFO",
@@ -318,6 +355,7 @@ export const SEO_EXAMS_MAP = {
 
   "bpsc-mock-test": makeExamEntry({
     slug: "bpsc-mock-test",
+    iconType: "bpsc",
     path: "/bpsc-mock-test",
     category: "BPSC Exams",
     badge: "BPSC CCE, TRE Teacher & CDPO",
@@ -363,6 +401,7 @@ export const SEO_EXAMS_MAP = {
 
   "bihar-police-daroga-bssc-mock-test": makeExamEntry({
     slug: "bihar-police-daroga-bssc-mock-test",
+    iconType: "bihar",
     path: "/bihar-police-daroga-bssc-mock-test",
     category: "Bihar State Exams",
     badge: "CSBC, BPSSC SI & BSSC",
@@ -408,6 +447,7 @@ export const SEO_EXAMS_MAP = {
 
   "ssc-cgl-mock-test": makeExamEntry({
     slug: "ssc-cgl-mock-test",
+    iconType: "ssc",
     path: "/ssc-cgl-mock-test",
     category: "SSC Exams",
     badge: "SSC CGL Tier-1 & Tier-2",
@@ -453,6 +493,7 @@ export const SEO_EXAMS_MAP = {
 
   "ssc-chsl-mock-test": makeExamEntry({
     slug: "ssc-chsl-mock-test",
+    iconType: "ssc",
     path: "/ssc-chsl-mock-test",
     category: "SSC Exams",
     badge: "SSC CHSL (10+2) Tier-1 & Tier-2",
@@ -497,6 +538,7 @@ export const SEO_EXAMS_MAP = {
 
   "ssc-gd-mock-test": makeExamEntry({
     slug: "ssc-gd-mock-test",
+    iconType: "ssc",
     path: "/ssc-gd-mock-test",
     category: "SSC Exams",
     badge: "SSC GD Constable (80 Qs)",
@@ -538,6 +580,7 @@ export const SEO_EXAMS_MAP = {
 
   "ssc-mts-cpo-steno-mock-test": makeExamEntry({
     slug: "ssc-mts-cpo-steno-mock-test",
+    iconType: "ssc",
     path: "/ssc-mts-cpo-steno-mock-test",
     category: "SSC Exams",
     badge: "SSC MTS, CPO SI & Stenographer",
@@ -582,6 +625,7 @@ export const SEO_EXAMS_MAP = {
 
   "rrb-ntpc-mock-test": makeExamEntry({
     slug: "rrb-ntpc-mock-test",
+    iconType: "railway",
     path: "/rrb-ntpc-mock-test",
     category: "Railway (RRB)",
     badge: "RRB NTPC CBT-1 & CBT-2",
@@ -622,6 +666,7 @@ export const SEO_EXAMS_MAP = {
 
   "rrb-group-d-mock-test": makeExamEntry({
     slug: "rrb-group-d-mock-test",
+    iconType: "railway",
     path: "/rrb-group-d-mock-test",
     category: "Railway (RRB)",
     badge: "RRB Group D Level-1 (100 Qs)",
@@ -663,6 +708,7 @@ export const SEO_EXAMS_MAP = {
 
   "rrb-alp-technician-mock-test": makeExamEntry({
     slug: "rrb-alp-technician-mock-test",
+    iconType: "railway",
     path: "/rrb-alp-technician-mock-test",
     category: "Railway (RRB)",
     badge: "ALP, Tech Gr. I Signal & Tech Gr. III",
@@ -706,6 +752,7 @@ export const SEO_EXAMS_MAP = {
 
   "bihar-board-class-12-mock-test": makeExamEntry({
     slug: "bihar-board-class-12-mock-test",
+    iconType: "bihar-board",
     path: "/bihar-board-class-12-mock-test",
     category: "Bihar Board (BSEB)",
     badge: "BSEB Inter — Science, Arts & Commerce",
@@ -749,6 +796,7 @@ export const SEO_EXAMS_MAP = {
 
   "bihar-board-class-10-mock-test": makeExamEntry({
     slug: "bihar-board-class-10-mock-test",
+    iconType: "bihar-board",
     path: "/bihar-board-class-10-mock-test",
     category: "Bihar Board (BSEB)",
     badge: "BSEB Class 10th Matric",

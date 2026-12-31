@@ -2,7 +2,6 @@ const express = require("express");
 const router = express.Router();
 const Question = require("../models/Question");
 const Test = require("../models/Test");
-const TestSeries = require("../models/TestSeries");
 
 const SITE_URL = "https://rankpe.in";
 
@@ -39,19 +38,16 @@ router.get("/api/public/seo-stats", async (req, res) => {
       return res.status(200).json({ success: true, cached: true, data: statsCache.data });
     }
 
-    const [totalQuestions, totalPublishedTests, totalFreeTests, totalTestSeries] =
-      await Promise.all([
-        Question.countDocuments({}),
-        Test.countDocuments({ status: "published" }),
-        Test.countDocuments({ status: "published", isPaid: { $ne: true } }),
-        TestSeries.countDocuments({ isPublished: true }),
-      ]);
+    const [totalQuestions, totalPublishedTests, totalFreeTests] = await Promise.all([
+      Question.countDocuments({}),
+      Test.countDocuments({ status: "published" }),
+      Test.countDocuments({ status: "published", isPaid: { $ne: true } }),
+    ]);
 
     const data = {
       totalQuestions,
       totalPublishedTests,
       totalFreeTests,
-      totalTestSeries,
       languages: ["English", "Hindi"],
       updatedAt: new Date().toISOString(),
     };
@@ -66,7 +62,6 @@ router.get("/api/public/seo-stats", async (req, res) => {
         totalQuestions: 100000,
         totalPublishedTests: 0,
         totalFreeTests: 0,
-        totalTestSeries: 0,
         languages: ["English", "Hindi"],
         updatedAt: new Date().toISOString(),
       },

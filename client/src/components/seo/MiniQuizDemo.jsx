@@ -74,6 +74,8 @@ function MiniQuizDemo({ questions = [], lang = "en", ctaPath = "/register" }) {
           const picked = selectedMap[q.id];
           const isAnswered = Boolean(picked);
           const isCorrect = picked === q.correctKey;
+          const rankerItems = q.explanation?.rankerPoint?.[lang] || q.explanation?.rankerPoint?.en;
+          const rankerList = Array.isArray(rankerItems) ? rankerItems : rankerItems ? [rankerItems] : [];
 
           return (
             <div
@@ -135,38 +137,46 @@ function MiniQuizDemo({ questions = [], lang = "en", ctaPath = "/register" }) {
               </div>
 
               {isAnswered && q.explanation && (
-                <div className="mt-4 space-y-2.5 rounded-2xl border border-cyan-200 bg-white p-4 shadow-xs">
-                  <div className="flex items-start gap-2.5 rounded-xl bg-blue-50/80 p-3">
+                <div className="mt-4 space-y-3 rounded-2xl border border-cyan-200 bg-white p-4 shadow-xs">
+                  {/* Concept */}
+                  <div className="flex items-start gap-2.5 rounded-xl bg-blue-50/80 p-3.5">
                     <BookOpen size={17} className="mt-0.5 shrink-0 text-blue-700" />
                     <div className="text-sm leading-relaxed text-slate-800">
                       <span className="block font-extrabold text-blue-900">
-                        {lang === "hi" ? "Concept (मुख्य अवधारणा):" : "Concept:"}
+                        {lang === "hi" ? "व्याख्या (Concept):" : "Concept:"}
                       </span>
-                      <span className="mt-0.5 block font-medium">
+                      <span className="mt-1 block font-medium">
                         {q.explanation.concept[lang] || q.explanation.concept.en}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-2.5 rounded-xl bg-amber-50/85 p-3">
+                  {/* Ranker's Point (Multi-Bullet Separate Lines) */}
+                  <div className="flex items-start gap-2.5 rounded-xl bg-amber-50/90 p-3.5">
                     <Lightbulb size={17} className="mt-0.5 shrink-0 text-amber-700" />
                     <div className="text-sm leading-relaxed text-slate-800">
                       <span className="block font-extrabold text-amber-900">
-                        {lang === "hi" ? "Ranker's Point (रैंकर टिप):" : "Ranker's Point:"}
+                        Ranker&apos;s Point:
                       </span>
-                      <span className="mt-0.5 block font-medium">
-                        {q.explanation.rankerPoint[lang] || q.explanation.rankerPoint.en}
-                      </span>
+                      <ul className="mt-1.5 space-y-1.5">
+                        {rankerList.map((pt, i) => (
+                          <li key={i} className="flex items-start gap-2 font-medium">
+                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600" />
+                            <span>{pt}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-2.5 rounded-xl bg-slate-100/90 p-3">
+                  {/* Option Analysis */}
+                  <div className="flex items-start gap-2.5 rounded-xl bg-slate-100/90 p-3.5">
                     <ListChecks size={17} className="mt-0.5 shrink-0 text-slate-700" />
                     <div className="text-sm leading-relaxed text-slate-800">
                       <span className="block font-extrabold text-slate-900">
-                        {lang === "hi" ? "Option Analysis (विकल्प विश्लेषण):" : "Option Analysis:"}
+                        {lang === "hi" ? "Option Analysis (अन्य विकल्प):" : "Option Analysis:"}
                       </span>
-                      <span className="mt-0.5 block font-medium">
+                      <span className="mt-1 block font-medium">
                         {q.explanation.optionAnalysis[lang] || q.explanation.optionAnalysis.en}
                       </span>
                     </div>

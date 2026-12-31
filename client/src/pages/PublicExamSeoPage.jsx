@@ -19,6 +19,7 @@ import { useSeoMeta } from "../hooks/useSeoMeta";
 import PublicNavbar from "../components/seo/PublicNavbar";
 import MiniQuizDemo from "../components/seo/MiniQuizDemo";
 import SeoFooter from "../components/seo/SeoFooter";
+import ExamBadgeIcon from "../components/seo/ExamBadgeIcon";
 
 const API_BASE =
   import.meta.env.VITE_API_BASE_URL || "https://student-class-test-system.onrender.com/api";
@@ -114,10 +115,15 @@ function PublicExamSeoPage({ slug }) {
 
         <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-[#0B162C] via-[#102542] to-[#0E4B68] p-6 text-white shadow-xl sm:p-9">
           <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1 text-xs font-extrabold text-cyan-200 sm:text-sm">
-              <ShieldCheck size={15} />
-              {exam.badge}
-            </span>
+            <div className="flex items-center gap-3.5">
+              <ExamBadgeIcon type={exam.iconType} size="lg" />
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 text-xs font-extrabold text-cyan-200 sm:text-sm">
+                  <ShieldCheck size={14} />
+                  {exam.badge}
+                </span>
+              </div>
+            </div>
 
             <h1 className="mt-4 text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-[42px]">
               {exam.h1[lang] || exam.h1.en}
@@ -189,6 +195,7 @@ function PublicExamSeoPage({ slug }) {
             </div>
           </div>
 
+          {/* Clean Live Platform Metrics (Bilingual Qs + Live CBT Mocks + Hindi/EN + Zero Ads — NO Test Series Count, NO Student Count) */}
           <div className="mt-7 grid grid-cols-2 gap-3 border-t border-white/15 pt-5 sm:grid-cols-4">
             <div className="rounded-xl bg-white/10 p-3">
               <p className="text-lg font-black text-cyan-300 sm:text-xl">{formattedQuestionCount}</p>
@@ -196,15 +203,13 @@ function PublicExamSeoPage({ slug }) {
             </div>
             <div className="rounded-xl bg-white/10 p-3">
               <p className="text-lg font-black text-cyan-300 sm:text-xl">
-                {liveStats?.totalPublishedTests > 0 ? `${liveStats.totalPublishedTests}+` : "100% Free"}
+                {liveStats?.totalPublishedTests > 0 ? `${liveStats.totalPublishedTests}+` : "Live CBT"}
               </p>
-              <p className="text-xs font-semibold text-slate-200">{lang === "hi" ? "लाइव मॉक टेस्ट्स" : "Live CBT Mock Tests"}</p>
+              <p className="text-xs font-semibold text-slate-200">{lang === "hi" ? "लाइव CBT मॉक टेस्ट्स" : "Live CBT Mock Tests"}</p>
             </div>
             <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-lg font-black text-cyan-300 sm:text-xl">
-                {liveStats?.totalTestSeries > 0 ? `${liveStats.totalTestSeries}+` : "Hindi + EN"}
-              </p>
-              <p className="text-xs font-semibold text-slate-200">{lang === "hi" ? "संरचित टेस्ट सीरीज" : "Structured Test Series"}</p>
+              <p className="text-lg font-black text-cyan-300 sm:text-xl">Hindi + EN</p>
+              <p className="text-xs font-semibold text-slate-200">{lang === "hi" ? "तुरंत भाषा स्विच" : "Instant Bilingual Switch"}</p>
             </div>
             <div className="rounded-xl bg-white/10 p-3">
               <p className="text-lg font-black text-emerald-300 sm:text-xl">Zero Ads</p>
@@ -359,7 +364,10 @@ function PublicExamSeoPage({ slug }) {
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {relatedExams.map((rel) => (
               <Link key={rel.slug} to={rel.path} className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm font-extrabold text-slate-900 transition hover:border-cyan-400 hover:bg-cyan-50/50">
-                <span>{rel.h1[lang] || rel.h1.en}</span>
+                <span className="flex items-center gap-2.5">
+                  <ExamBadgeIcon type={rel.iconType} size="md" />
+                  <span>{rel.h1[lang] || rel.h1.en}</span>
+                </span>
                 <ArrowRight size={15} className="shrink-0 text-cyan-700" />
               </Link>
             ))}

@@ -28,6 +28,7 @@ import { useSeoMeta } from "../hooks/useSeoMeta";
 import PublicNavbar from "../components/seo/PublicNavbar";
 import MiniQuizDemo from "../components/seo/MiniQuizDemo";
 import SeoFooter from "../components/seo/SeoFooter";
+import ExamBadgeIcon from "../components/seo/ExamBadgeIcon";
 
 const API_BASE =
   import.meta.env.VITE_API_BASE_URL || "https://student-class-test-system.onrender.com/api";
@@ -256,6 +257,7 @@ function LandingPage() {
                   </span>
                 </div>
 
+                {/* Only Bilingual Questions & Live CBT Mocks (NO Student Count, NO Test Series Count) */}
                 <div className="mt-4 grid grid-cols-2 gap-2.5">
                   <div className="rounded-xl bg-white/10 p-3">
                     <p className="text-lg font-black text-cyan-300">{formattedQuestionCount}</p>
@@ -265,10 +267,10 @@ function LandingPage() {
                   </div>
                   <div className="rounded-xl bg-white/10 p-3">
                     <p className="text-lg font-black text-cyan-300">
-                      {liveStats?.totalPublishedTests > 0 ? `${liveStats.totalPublishedTests}+` : "100% Free"}
+                      {liveStats?.totalPublishedTests > 0 ? `${liveStats.totalPublishedTests}+` : "Live CBT"}
                     </p>
                     <p className="text-xs font-semibold text-slate-200">
-                      {lang === "hi" ? "लाइव मॉक टेस्ट्स" : "Live CBT Mocks"}
+                      {lang === "hi" ? "लाइव CBT मॉक टेस्ट्स" : "Live CBT Mocks"}
                     </p>
                   </div>
                 </div>
@@ -292,6 +294,7 @@ function LandingPage() {
           </div>
         </section>
 
+        {/* 3x2 Exam Hub Grid with Proper Exam Emblems/Logos */}
         <section id="exam-hubs" className="mt-7">
           <div className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-sm sm:p-8">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
@@ -315,12 +318,17 @@ function LandingPage() {
               {EXAM_HUB_CARDS.map((hub) => (
                 <div key={hub.id} className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/80 p-5 transition hover:-translate-y-0.5 hover:border-cyan-400 hover:bg-white hover:shadow-md">
                   <div>
-                    <div className={`inline-block rounded-lg bg-gradient-to-r ${hub.accent} px-3 py-1 text-xs font-extrabold text-white`}>
-                      {hub.title[lang] || hub.title.en}
+                    <div className="flex items-start gap-3.5">
+                      <ExamBadgeIcon type={hub.iconType} size="md" />
+                      <div>
+                        <span className={`inline-block rounded-lg bg-gradient-to-r ${hub.accent} px-2.5 py-0.5 text-xs font-extrabold text-white`}>
+                          {hub.title[lang] || hub.title.en}
+                        </span>
+                        <p className="mt-2 text-sm font-semibold leading-relaxed text-slate-700">
+                          {hub.subtitle[lang] || hub.subtitle.en}
+                        </p>
+                      </div>
                     </div>
-                    <p className="mt-2.5 text-sm font-semibold leading-relaxed text-slate-700">
-                      {hub.subtitle[lang] || hub.subtitle.en}
-                    </p>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200/80 pt-3.5">
                     {hub.links.map((lnk) => (

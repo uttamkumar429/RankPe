@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Heart, Sparkles } from "lucide-react";
 import BrandLogo from "../common/BrandLogo";
 import { LEGAL_CONFIG } from "../../constants/legalConfig";
 
@@ -7,6 +8,32 @@ function SeoFooter() {
 
   return (
     <footer className="mt-10 border-t border-slate-800 bg-[#0B162C] text-slate-300">
+      {/* Student-First Promise Strip */}
+      <div className="border-b border-slate-800/80 bg-[#0E203C]/80">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-4 py-5 sm:flex-row sm:items-center sm:px-6">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
+              <Sparkles size={18} />
+            </span>
+            <div>
+              <p className="text-sm font-extrabold text-white sm:text-base">
+                Built for Serious Students — Village to City, Equal Exam Preparation
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-slate-300 sm:text-sm">
+                No ad popups, no time waste — just exam-level bilingual mock tests, deep
+                Concept &amp; Ranker&apos;s Point explanations, and your personal Mistake Notebook.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/register"
+            className="shrink-0 rounded-xl bg-cyan-500 px-4 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-cyan-400 sm:text-sm"
+          >
+            Join Free Today →
+          </Link>
+        </div>
+      </div>
+
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
@@ -14,7 +41,7 @@ function SeoFooter() {
               <BrandLogo size="sidebar" theme="dark" subtitle="Online Mock Test Platform" />
             </Link>
             <p className="text-sm leading-relaxed text-slate-400">
-              Distraction-free bilingual CBT mock tests, free test series, chapter-wise
+              Distraction-free bilingual CBT mock tests, structured test series, chapter-wise
               drills, and PYQs for UPSC, BPSC, SSC, Railway, Bihar Police &amp; Bihar Board
               (10th &amp; 12th).
             </p>
@@ -75,7 +102,9 @@ function SeoFooter() {
           <p className="font-semibold text-slate-300">
             © {year} {LEGAL_CONFIG.brandName}. All Rights Reserved.
           </p>
-          <p>{LEGAL_CONFIG.address}</p>
+          <p className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
+            Made with <Heart size={13} className="fill-rose-500 text-rose-500" /> for Indian Students &amp; Aspirants
+          </p>
         </div>
       </div>
     </footer>
