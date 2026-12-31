@@ -2,6 +2,7 @@ const ExcelJS = require("exceljs");
 const multer = require("multer");
 const asyncHandler = require("../middleware/asyncHandler");
 const ApiError = require("../utils/ApiError");
+const { normalizeTargetExam: canonicalNormalizeTargetExam } = require("../utils/examAlias");
 const { successResponse } = require("../utils/response");
 const Question = require("../models/Question");
 const Test = require("../models/Test");
@@ -62,27 +63,7 @@ const normalizeKey = (h) =>
 const normalizeTargetExam = (raw) => {
   const s = cellToText(raw);
   if (!s) return "";
-  const lower = s.toLowerCase();
-
-  if (lower.includes("ntpc")) return "Railway - NTPC";
-  if (lower.includes("group d") || lower.includes("group-d")) return "Railway - Group D";
-  if (lower.includes("alp")) return "Railway - ALP";
-  if (lower.includes("ssc") && lower.includes("gd")) return "SSC - GD";
-  if (lower.includes("ssc") && lower.includes("cgl")) return "SSC - CGL";
-  if (lower.includes("ssc") && lower.includes("chsl")) return "SSC - CHSL";
-  if (lower.includes("ssc") && lower.includes("mts")) return "SSC - MTS";
-  if (lower.includes("ssc") && lower.includes("cpo")) return "SSC - CPO";
-  if (lower.includes("12th") || lower.includes("class 12") || lower.includes("inter")) {
-    return "Class 12th (Board Exam)";
-  }
-  if (lower.includes("10th") || lower.includes("class 10") || lower.includes("matric")) {
-    return "Class 10th (Board Exam)";
-  }
-  if (lower.includes("daroga") || lower.includes("si")) return "Bihar Police SI";
-  if (lower.includes("bihar police")) return "Bihar Police";
-  if (lower.includes("bpsc")) return "BPSC";
-
-  return s;
+  return canonicalNormalizeTargetExam(s);
 };
 
 const escapeRegex = (text) =>
@@ -94,61 +75,6 @@ const escapeRegex = (text) =>
  * questions into multiple Mock Tests (e.g. 500 Qs / 100 = 5 Mock Tests).
  * Automatically normalizes targetExam (e.g. "RRB NTPC CBT-1..." -> "Railway - NTPC").
  */
-
-function parseCustomSectionDurations(raw) {
-  if (!raw) return [];
-  return String(raw)
-    .split(/[,\s]+/)
-    .map((v) => parseInt(v.trim(), 10))
-    .filter((n) => Number.isFinite(n) && n >= 1 && n <= 180);
-}
-
-/**
- * Groups a mock test's questions by subject into contiguous ordered sections
- * for SSC 2026 Sectional Timing (e.g., 4 sections x 25 Qs x 15 min = 60 min).
- */
-function buildSectionsFromChunk(chunk, defaultSectionMinutes = 15, customDurationsRaw = "") {
-  const safeDefaultMin = Math.max(1, Math.min(180, parseInt(defaultSectionMinutes, 10) || 15));
-  const customDurations = parseCustomSectionDurations(customDurationsRaw);
-
-  // Preserve first-appearance subject order and keep each subject's questions contiguous
-  const subjectOrder = [];
-  const buckets = new Map();
-  for (const q of chunk) {
-    const subj = String(q.subject || "General").trim() || "General";
-    const key = subj.toLowerCase();
-    if (!buckets.has(key)) {
-      buckets.set(key, { label: subj, items: [] });
-      subjectOrder.push(key);
-    }
-    buckets.get(key).items.push(q);
-  }
-
-  const orderedChunk = [];
-  const sections = [];
-  let cursor = 0;
-
-  subjectOrder.forEach((key, idx) => {
-    const bucket = buckets.get(key);
-    const count = bucket.items.length;
-    const durationMinutes =
-      customDurations[idx] !== undefined ? customDurations[idx] : safeDefaultMin;
-    orderedChunk.push(...bucket.items);
-    sections.push({
-      name: bucket.label,
-      subject: bucket.label,
-      startIndex: cursor,
-      endIndex: cursor + count - 1,
-      questionCount: count,
-      durationMinutes,
-    });
-    cursor += count;
-  });
-
-  const totalDurationMinutes = sections.reduce((sum, s) => sum + s.durationMinutes, 0);
-  return { orderedChunk, sections, totalDurationMinutes };
-}
-
 exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   if (!req.file || !req.file.buffer) {
     throw new ApiError(400, "Please upload an Excel (.xlsx) file.");
@@ -167,13 +93,6 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   const autoPublish =
     String(req.body.autoPublish ?? "true").toLowerCase() !== "false";
   const mockFormat = cellToText(req.body.mockFormat);
-  const sectionalTimingRequested =
-    String(req.body.sectionalTiming ?? "false").toLowerCase() === "true";
-  const sectionDuration = Math.max(
-    1,
-    Math.min(180, parseInt(req.body.sectionDuration, 10) || 15)
-  );
-  const sectionDurationsRaw = cellToText(req.body.sectionDurations);
 
   const workbook = new ExcelJS.Workbook();
   try {
@@ -304,54 +223,23 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   const endTime = new Date("2030-12-31T23:59:59.000Z");
 
   for (let idx = 0; idx < chunks.length; idx++) {
-    const rawChunk = chunks[idx];
-    let chunk = rawChunk;
-    let sections = [];
-    let effectiveDuration = duration;
-    let effectiveSectionalTiming = false;
+    const chunk = chunks[idx];
+    const mockNum = startNumber + idx;
+    let title = `${baseTitle} ${mockNum}`.trim();
 
-    if (sectionalTimingRequested) {
-      const built = buildSectionsFromChunk(
-        rawChunk,
-        sectionDuration,
-        sectionDurationsRaw
-      );
-      chunk = built.orderedChunk;
-      if (built.sections.length > 1) {
-        sections = built.sections;
-        effectiveDuration = built.totalDurationMinutes;
-        effectiveSectionalTiming = true;
-      }
+    const exists = await Test.findOne({
+      title: { $regex: `^${escapeRegex(title)}$`, $options: "i" },
+    }).lean();
+    if (exists) {
+      title = `${title} (${Date.now().toString().slice(-4)})`;
     }
 
-    const mockNum = startNumber + idx;
     const totalMarks = chunk.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
     const chunkSubject = subjectOverride || chunk[0].subject || "General";
     const chunkTargetExam =
       targetExamOverride ||
       normalizeTargetExam(chunk[0].targetExam || "") ||
       "";
-
-    let title = `${baseTitle} ${mockNum}`.trim();
-
-    // Scope duplicate title check strictly to the SAME targetExam
-    // so "Mock Test 1" in Railway - Group D never collides with "Mock Test 1" in SSC - GD
-    const dupQuery = {
-      title: { $regex: `^${escapeRegex(title)}$`, $options: "i" },
-    };
-    if (chunkTargetExam) {
-      dupQuery.targetExam = {
-        $regex: `^${escapeRegex(chunkTargetExam)}$`,
-        $options: "i",
-      };
-    } else {
-      dupQuery.targetExam = { $in: ["", null] };
-    }
-
-    const exists = await Test.findOne(dupQuery).lean();
-    if (exists) {
-      title = `${title} (${Date.now().toString().slice(-4)})`;
-    }
 
     const testPayload = {
       title,
@@ -361,9 +249,7 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
         `${title} — ${chunk.length} bilingual questions (${totalMarks} marks).`,
       isPaid: false,
       price: 0,
-      duration: effectiveDuration,
-      sectionalTiming: effectiveSectionalTiming,
-      sections,
+      duration,
       questions: chunk.map((q) => q._id),
       totalQuestions: chunk.length,
       totalMarks,
@@ -391,8 +277,6 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
         price: createdTest.price,
         materials: createdTest.materials || [],
         duration: createdTest.duration,
-        sectionalTiming: createdTest.sectionalTiming,
-        sections: createdTest.sections || [],
         totalMarks: createdTest.totalMarks,
         totalQuestions: createdTest.totalQuestions,
         startTime: createdTest.startTime,
@@ -434,9 +318,6 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
       totalQuestions: createdTest.totalQuestions,
       totalMarks: createdTest.totalMarks,
       status: createdTest.status,
-      duration: createdTest.duration,
-      sectionalTiming: createdTest.sectionalTiming,
-      sections: createdTest.sections || [],
     });
   }
 
@@ -451,79 +332,5 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
       totalTestsCreated: createdTests.length,
       tests: createdTests,
     }
-  );
-});
-
-
-// ======================================================
-// CLEAN RANDOM 4-DIGIT SUFFIXES "(1234)" PER TARGET EXAM
-// POST /api/tests/clean-title-suffixes
-// ======================================================
-exports.cleanTitleSuffixes = asyncHandler(async (req, res) => {
-  const targetExam = String(req.body?.targetExam || "").trim();
-  const suffixRegex = /\s*\(\d{4}\)$/;
-
-  const findFilter = { title: { $regex: suffixRegex } };
-  if (targetExam) {
-    findFilter.targetExam = {
-      $regex: `^${escapeRegex(targetExam)}$`,
-      $options: "i",
-    };
-  }
-
-  const candidates = await Test.find(findFilter).sort({ createdAt: 1 }).lean();
-  let cleanedCount = 0;
-  let skippedCount = 0;
-  const updatedTitles = [];
-
-  for (const t of candidates) {
-    const cleanTitle = String(t.title || "").replace(suffixRegex, "").trim();
-    if (!cleanTitle || cleanTitle === t.title) {
-      skippedCount += 1;
-      continue;
-    }
-
-    const examVal = String(t.targetExam || "").trim();
-    const conflictQuery = {
-      _id: { $ne: t._id },
-      title: { $regex: `^${escapeRegex(cleanTitle)}$`, $options: "i" },
-    };
-    if (examVal) {
-      conflictQuery.targetExam = {
-        $regex: `^${escapeRegex(examVal)}$`,
-        $options: "i",
-      };
-    } else {
-      conflictQuery.targetExam = { $in: ["", null] };
-    }
-
-    const conflict = await Test.findOne(conflictQuery).select("_id").lean();
-    if (conflict) {
-      skippedCount += 1;
-      continue;
-    }
-
-    await Test.updateOne({ _id: t._id }, { $set: { title: cleanTitle } });
-    await TestSnapshot.updateMany(
-      { testId: t._id },
-      { $set: { title: cleanTitle } }
-    );
-
-    cleanedCount += 1;
-    updatedTitles.push({
-      id: t._id,
-      targetExam: examVal,
-      oldTitle: t.title,
-      newTitle: cleanTitle,
-    });
-  }
-
-  return successResponse(
-    res,
-    200,
-    cleanedCount > 0
-      ? `Cleaned ${cleanedCount} test title(s) successfully${skippedCount > 0 ? ` (${skippedCount} skipped due to same-exam duplicate)` : ""}.`
-      : "No test titles with 4-digit suffixes needed cleaning.",
-    { cleanedCount, skippedCount, updatedTitles }
   );
 });
