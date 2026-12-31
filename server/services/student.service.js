@@ -77,6 +77,7 @@ const getDashboard = async (studentId) => {
     "MIX_TEST",
     "SECTIONAL",
     "WEEKLY_TEST",
+    "CHAPTER_WISE",
     "PRE_BOARD",
     "DAILY_QUIZ",
     "GENERAL",

@@ -480,9 +480,8 @@ function TestForm({
           <optgroup label="Available Exams (Coaching / Scheduled)">
             <option value="MIX_TEST">Mix Test (Available Exams)</option>
             <option value="WEEKLY_TEST">Weekly Test (Available Exams)</option>
-            <option value="PRE_BOARD">Pre-Board Exam (Available Exams)</option>
+            <option value="CHAPTER_WISE">Chapter Wise Test (Available Exams)</option>
             <option value="DAILY_QUIZ">Daily Quiz (Available Exams)</option>
-            <option value="GENERAL">General Class Test (Available Exams)</option>
           </optgroup>
         </select>
         <p className="mt-1 text-xs text-slate-500">

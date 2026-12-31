@@ -23,7 +23,7 @@ const testSchema = new mongoose.Schema(
     },
     mockType: {
       type: String,
-      enum: ["FULL_LENGTH", "HALF_LENGTH", "SECTIONAL", "MIX_TEST", "WEEKLY_TEST", "PRE_BOARD", "DAILY_QUIZ", "GENERAL"],
+      enum: ["FULL_LENGTH", "HALF_LENGTH", "SECTIONAL", "MIX_TEST", "WEEKLY_TEST", "CHAPTER_WISE", "PRE_BOARD", "DAILY_QUIZ", "GENERAL"],
       default: "FULL_LENGTH",
       index: true,
     },
@@ -62,22 +62,6 @@ const testSchema = new mongoose.Schema(
       required: true,
       min: 1,
     },
-
-    sectionalTiming: {
-      type: Boolean,
-      default: false,
-    },
-
-    sections: [
-      {
-        name: { type: String, trim: true, required: true },
-        subject: { type: String, trim: true, default: "" },
-        startIndex: { type: Number, required: true, min: 0 },
-        endIndex: { type: Number, required: true, min: 0 },
-        questionCount: { type: Number, required: true, min: 1 },
-        durationMinutes: { type: Number, required: true, min: 1 },
-      },
-    ],
 
     totalMarks: {
       type: Number,

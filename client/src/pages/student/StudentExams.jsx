@@ -61,6 +61,7 @@ function StudentExams() {
         "MIX_TEST",
         "SECTIONAL",
         "WEEKLY_TEST",
+        "CHAPTER_WISE",
         "PRE_BOARD",
         "DAILY_QUIZ",
         "GENERAL",
@@ -73,7 +74,7 @@ function StudentExams() {
       { id: "ALL", label: "All Exams" },
       { id: "MIX_TEST", label: "Mix Test" },
       { id: "WEEKLY_TEST", label: "Weekly Test" },
-      { id: "PRE_BOARD", label: "Pre-Board" },
+      { id: "CHAPTER_WISE", label: "Chapter Wise Test" },
       { id: "DAILY_QUIZ", label: "Daily Quiz" },
       { id: "SECTIONAL", label: "Sectional" },
     ],
@@ -93,6 +94,7 @@ function StudentExams() {
       ALL: scheduledExams.length,
       MIX_TEST: 0,
       WEEKLY_TEST: 0,
+      CHAPTER_WISE: 0,
       PRE_BOARD: 0,
       DAILY_QUIZ: 0,
       SECTIONAL: 0,
@@ -278,7 +280,7 @@ function StudentExams() {
           </h1>
 
           <p className="mt-1 text-slate-500">
-            Mix Tests, Weekly Tests, Pre-Board, Daily Quizzes & Sectional Tests.
+            Mix Tests, Weekly Tests, Chapter Wise Tests, Daily Quizzes & Sectional Tests.
           </p>
         </div>
 
@@ -356,7 +358,7 @@ function StudentExams() {
 
           <p className="mt-3 text-slate-500">
             {profile?.preferredExam
-              ? `No Mix Test, Weekly Test, Pre-Board, Daily Quiz, or Sectional test found for ${profile.preferredExam} right now.`
+              ? `No Mix Test, Weekly Test, Chapter Wise Test, Daily Quiz, or Sectional test found for ${profile.preferredExam} right now.`
               : "Your upcoming coaching & scheduled exams will appear here. Set your Exam Preference in Profile first."}
           </p>
 
