@@ -178,8 +178,8 @@ function LandingPage() {
 
               <p className="mt-4 max-w-xl text-base font-medium leading-relaxed text-slate-100 sm:text-lg">
                 {lang === "hi"
-                  ? "UPSC, BPSC, SSC, Railway, Bihar Police और Bihar Board (10वीं व 12वीं) के लिए द्विभाषी CBT मॉक टेस्ट, PYQs और अलग-अलग लाइन में Concept व Ranker's Point व्याख्या — बिना किसी विज्ञापन के।"
-                  : "Practice real bilingual CBT mock tests, structured test series, and PYQs for UPSC, BPSC, SSC, Railway, Bihar Police & Bihar Board (10th & 12th) — zero ads, zero clutter."}
+                  ? "UPSC, BPSC, SSC, Railway, Bihar Police, Bihar Daroga और Bihar Board (10th & 12th) के लिए असली द्विभाषी CBT मॉक टेस्ट, स्ट्रक्चर्ड टेस्ट सीरीज और PYQs का अभ्यास करें।"
+                  : "Practice real bilingual CBT mock tests, structured test series, and PYQs for UPSC, BPSC, SSC, Railway, Bihar Police, Bihar Daroga & Bihar Board (10th & 12th)."}
               </p>
 
               <div className="relative mt-5 max-w-xl">
@@ -261,46 +261,83 @@ function LandingPage() {
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-white/15 bg-white/[0.08] p-5 backdrop-blur-sm sm:p-6">
-                <div className="flex items-center justify-between border-b border-white/15 pb-3">
-                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-cyan-200 sm:text-base">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 text-slate-900 shadow-2xl shadow-slate-950/30 sm:p-6">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+                  <h2 className="text-sm font-black uppercase tracking-wider text-slate-950 sm:text-base">
                     {lang === "hi" ? "RankPe पर क्या मिलता है" : "What RankPe Provides"}
                   </h2>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-200">
-                    <Globe size={13} /> Hindi + EN
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                    <Globe size={13} /> Hindi &bull; EN
                   </span>
                 </div>
 
-                {/* Only Bilingual Questions & Live CBT Mocks (NO Student Count, NO Test Series Count) */}
-                <div className="mt-4 grid grid-cols-2 gap-2.5">
-                  <div className="rounded-xl bg-white/10 p-3">
-                    <p className="text-lg font-black text-cyan-300">{formattedQuestionCount}</p>
-                    <p className="text-xs font-semibold text-slate-200">
+                {/* Live Asset Metrics Grid */}
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-slate-100 bg-slate-50/90 px-3.5 py-3">
+                    <p className="text-xl font-extrabold tracking-tight text-slate-950">
+                      {formattedQuestionCount}
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-slate-500">
                       {lang === "hi" ? "द्विभाषी प्रश्न" : "Bilingual Questions"}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-white/10 p-3">
-                    <p className="text-lg font-black text-cyan-300">
-                      {liveStats?.totalPublishedTests > 0 ? `${liveStats.totalPublishedTests}+` : "Live CBT"}
+                  <div className="rounded-xl border border-slate-100 bg-slate-50/90 px-3.5 py-3">
+                    <p className="text-xl font-extrabold tracking-tight text-slate-950">
+                      {liveStats?.totalPublishedTests > 0
+                        ? `${liveStats.totalPublishedTests}+`
+                        : "100% Free"}
                     </p>
-                    <p className="text-xs font-semibold text-slate-200">
-                      {lang === "hi" ? "लाइव CBT मॉक टेस्ट्स" : "Live CBT Mocks"}
+                    <p className="mt-0.5 text-xs font-medium text-slate-500">
+                      {lang === "hi" ? "लाइव मॉक टेस्ट्स" : "Live CBT Mocks"}
                     </p>
                   </div>
                 </div>
 
-                <ul className="mt-4 space-y-3 text-sm font-medium leading-relaxed text-white sm:text-[15px]">
-                  <li className="flex items-start gap-2.5">
-                    <BarChart3 size={18} className="mt-0.5 shrink-0 text-cyan-300" />
-                    <span><strong className="font-extrabold">Timed CBT Tests</strong> with auto-scoring, accuracy, and leaderboard rank.</span>
+                <ul className="mt-4 space-y-3.5 border-t border-slate-100 pt-4">
+                  <li className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                      <Timer size={18} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900">
+                        {lang === "hi" ? "टाइम्ड CBT मॉक टेस्ट" : "Timed CBT Tests"}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                        {lang === "hi"
+                          ? "ऑटो-स्कोरिंग, एक्यूरेसी और लाइव लीडरबोर्ड रैंक"
+                          : "Auto-scoring, accuracy & leaderboard rank"}
+                      </p>
+                    </div>
                   </li>
-                  <li className="flex items-start gap-2.5">
-                    <FileText size={18} className="mt-0.5 shrink-0 text-amber-300" />
-                    <span><strong className="font-extrabold">Multi-Line Explanations</strong> with separate Concept, Ranker&apos;s Point &amp; Option Analysis.</span>
+                  <li className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                      <BookOpen size={18} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900">
+                        {lang === "hi" ? "मल्टी-लाइन एक्सप्लेनेशन" : "Multi-Line Explanations"}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                        {lang === "hi"
+                          ? "अलग-अलग Concept, Ranker's Point और Option Analysis"
+                          : "Separate Concept, Ranker's Point & Option Analysis"}
+                      </p>
+                    </div>
                   </li>
-                  <li className="flex items-start gap-2.5">
-                    <NotebookPen size={18} className="mt-0.5 shrink-0 text-rose-300" />
-                    <span><strong className="font-extrabold">Mistake Notebook &amp; PYQs</strong> for focused last-minute revision.</span>
+                  <li className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                      <NotebookPen size={18} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900">
+                        {lang === "hi" ? "मिस्टेक नोटबुक और PYQs" : "Mistake Notebook & PYQs"}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                        {lang === "hi"
+                          ? "अंतिम समय के फोकस्ड रिवीज़न के लिए"
+                          : "Focused last-minute revision"}
+                      </p>
+                    </div>
                   </li>
                 </ul>
               </div>
