@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BSEB_STREAM_OPTIONS,
-  detectBsebStreamTag,
+  countMatchingSeriesTests,
+  detectSeriesStreamTag,
   getSavedBsebStream,
   isClass12Board,
-  matchesBsebStream,
+  matchesSeriesStream,
   saveBsebStream,
 } from "../../utils/bsebStream";
 import { useNavigate } from "react-router-dom";
@@ -22,11 +23,6 @@ import {
   Settings2,
 } from "lucide-react";
 import testSeriesService from "../../services/testSeriesService";
-import {
-  getSubExamConfig,
-  matchesSubExamPill,
-  resolveGoalHub,
-} from "../../constants/examPreferences";
 
 function TestSeriesPage() {
   const navigate = useNavigate();
@@ -35,13 +31,7 @@ function TestSeriesPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedStream, setSelectedStream] = useState(() => getSavedBsebStream());
-  const [subExamFilter, setSubExamFilter] = useState("ALL");
 
-  const displayGoalHub = resolveGoalHub(preferredExam) || preferredExam;
-  const subExamConfig = useMemo(
-    () => getSubExamConfig(preferredExam),
-    [preferredExam]
-  );
   const showStreamFilter = isClass12Board(preferredExam);
 
   const handleStreamChange = (val) => {
@@ -49,49 +39,12 @@ function TestSeriesPage() {
     saveBsebStream(val);
   };
 
-  const subExamCounts = useMemo(() => {
-    if (!subExamConfig) return {};
-    const map = { ALL: items.length };
-    subExamConfig.pills.forEach((pill) => {
-      map[pill.id] = items.filter((series) =>
-        matchesSubExamPill(
-          pill,
-          series.examCategory,
-          series.title,
-          series.description
-        )
-      ).length;
-    });
-    return map;
-  }, [items, subExamConfig]);
-
   const filteredItems = useMemo(() => {
-    let list = items;
-    if (showStreamFilter) {
-      list = list.filter((series) =>
-        matchesBsebStream(
-          selectedStream,
-          series.examCategory,
-          series.title,
-          series.description
-        )
-      );
-    }
-    if (subExamConfig && subExamFilter !== "ALL") {
-      const pill = subExamConfig.pills.find((p) => p.id === subExamFilter);
-      if (pill) {
-        list = list.filter((series) =>
-          matchesSubExamPill(
-            pill,
-            series.examCategory,
-            series.title,
-            series.description
-          )
-        );
-      }
-    }
-    return list;
-  }, [items, showStreamFilter, selectedStream, subExamConfig, subExamFilter]);
+    if (!showStreamFilter) return items;
+    return items.filter((series) =>
+      matchesSeriesStream(selectedStream, series)
+    );
+  }, [items, showStreamFilter, selectedStream]);
 
   const loadSeries = async (q = search) => {
     try {
@@ -111,13 +64,6 @@ function TestSeriesPage() {
 
   useEffect(() => {
     loadSeries("");
-    const onGoalChanged = () => {
-      setSubExamFilter("ALL");
-      setSearch("");
-      loadSeries("");
-    };
-    window.addEventListener("rankpe:exam-changed", onGoalChanged);
-    return () => window.removeEventListener("rankpe:exam-changed", onGoalChanged);
   }, []);
 
   const handleSearchSubmit = (e) => {
@@ -136,7 +82,7 @@ function TestSeriesPage() {
               <span>Exam-Oriented Full Mock Test Series</span>
             </div>
             <h1 className="text-2xl font-bold sm:text-3xl">
-              {displayGoalHub ? `${displayGoalHub} Test Series` : "Test Series"}
+              {preferredExam ? `${preferredExam} Test Series` : "Test Series"}
             </h1>
             <p className="max-w-xl text-sm text-blue-100 sm:text-base">
               {preferredExam
@@ -178,7 +124,7 @@ function TestSeriesPage() {
               <div className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white">
                 <Sparkles size={14} className="text-amber-300" />
                 <span>
-                  Your Exam Goal: <strong>{displayGoalHub}</strong>
+                  Your Exam Preference: <strong>{preferredExam}</strong>
                 </span>
               </div>
               {showStreamFilter && (
@@ -216,62 +162,6 @@ function TestSeriesPage() {
           )}
         </div>
       </div>
-
-      {/* Multi-Exam Hub Sub-Exam Filter Pills */}
-      {subExamConfig && !loading && (
-        <div className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
-          <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Exam:
-          </span>
-          <button
-            type="button"
-            onClick={() => setSubExamFilter("ALL")}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
-              subExamFilter === "ALL"
-                ? "bg-gradient-to-r from-[#0B162C] to-[#0E7490] text-white shadow-xs"
-                : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-800"
-            }`}
-          >
-            <span>{subExamConfig.allLabel}</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                subExamFilter === "ALL"
-                  ? "bg-white/20 text-white"
-                  : "bg-slate-200/80 text-slate-700"
-              }`}
-            >
-              {subExamCounts.ALL ?? 0}
-            </span>
-          </button>
-          {subExamConfig.pills.map((pill) => {
-            const active = subExamFilter === pill.id;
-            const cnt = subExamCounts[pill.id] ?? 0;
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setSubExamFilter(pill.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                  active
-                    ? "bg-gradient-to-r from-[#0B162C] to-[#0E7490] text-white shadow-xs"
-                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-800"
-                }`}
-              >
-                <span>{pill.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-200/80 text-slate-600"
-                  }`}
-                >
-                  {cnt}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {/* Series Grid */}
       {loading ? (
@@ -335,11 +225,7 @@ function TestSeriesPage() {
                       {series.examCategory}
                     </span>
                     {showStreamFilter && (() => {
-                      const sTag = detectBsebStreamTag(
-                        series.examCategory,
-                        series.title,
-                        series.description
-                      );
+                      const sTag = detectSeriesStreamTag(series);
                       if (sTag === "All") return null;
                       return (
                         <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700">
@@ -368,7 +254,7 @@ function TestSeriesPage() {
                   <div className="flex items-center gap-1.5">
                     <BookOpen size={14} className="text-blue-600" />
                     <span>
-                      <strong>{series.totalTests}</strong> Total Tests
+                      <strong>{showStreamFilter && selectedStream !== "All" && Array.isArray(series.testsMeta) && series.testsMeta.length > 0 ? countMatchingSeriesTests(selectedStream, series) : series.totalTests}</strong> {showStreamFilter && selectedStream !== "All" && Array.isArray(series.testsMeta) && series.testsMeta.length > 0 && countMatchingSeriesTests(selectedStream, series) !== series.totalTests ? `${selectedStream} Tests` : "Total Tests"}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">

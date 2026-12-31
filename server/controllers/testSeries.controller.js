@@ -5,7 +5,6 @@ const ExamAttempt = require("../models/ExamAttempt");
 const StudentAnswer = require("../models/StudentAnswer");
 const TestPurchase = require("../models/TestPurchase");
 const Profile = require("../models/Profile");
-const { matchesExamPreference } = require("../utils/examAlias");
 const {
   isBoardExamText,
   getActiveSubscription,
@@ -158,6 +157,10 @@ exports.listPublishedSeries = async (req, res, next) => {
         badge: s.badge,
         isPaid: isSeriesPaid,
         totalTests,
+        testsMeta: validTests.map((t) => ({
+          subject: t.snapshotId?.subject || "",
+          title: t.snapshotId?.title || "",
+        })),
         freeTestsCount,
         fullLengthCount,
         attemptedCount,
@@ -165,7 +168,7 @@ exports.listPublishedSeries = async (req, res, next) => {
         totalParticipants: uniqueStudents.size,
         matchesPreference:
           Boolean(preferredExam) &&
-          matchesExamPreference(preferredExam, s.examCategory),
+          s.examCategory.toLowerCase() === preferredExam.toLowerCase(),
         createdAt: s.createdAt,
       };
     });

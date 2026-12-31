@@ -40,38 +40,51 @@ const ECONOMICS_RE = /\beconomics\b|\becon\b|अर्थशास्त्र/i
 const COMMERCE_SUBJECT_RE =
   /accountancy|\baccounts\b|business\s*stud|\bbst\b|entrepreneurship|\beps\b|\bauditing\b|लेखाशास्त्र|व्यवसाय\s*अध्ययन|उद्यमिता/i;
 const SCIENCE_SUBJECT_RE =
-  /\bphysics\b|\bchemistry\b|\bbiology\b|\bmathematics\b|\bmaths?\b|भौतिकी|रसायन|जीव\s*विज्ञान|गणित/i;
+  /\bphysics\b|\bphy\b|\bchemistry\b|\bchem\b|\bbiology\b|\bbio\b|\bmathematics\b|\bmaths?\b|भौतिकी|रसायन|जीव\s*विज्ञान|गणित/i;
 
 const stripSafeSciencePhrases = (text) =>
   text.replace(/political\s*science|home\s*science|computer\s*science/gi, " ");
 
-const classifyText = (rawText = "") => {
+const stripMediumPhrases = (text, isDescription = false) => {
+  let cleaned = text;
+  if (isDescription) {
+    cleaned = cleaned.replace(
+      /\b(?:in\s+)?(?:hindi\s*(?:&|and|\/)\s*english|english\s*(?:&|and|\/)\s*hindi)(?:\s+medium)?\b/gi,
+      " "
+    );
+  }
+  cleaned = cleaned.replace(/\b(?:hindi|english)\s+medium\b/gi, " ");
+  return cleaned;
+};
+
+const classifyText = (rawText = "", { isDescription = false } = {}) => {
   const text = String(rawText || "").toLowerCase().trim();
   if (!text) return null;
 
   const cleanedForStreamWord = stripSafeSciencePhrases(text);
+  const cleanedForLang = stripMediumPhrases(text, isDescription);
 
-  const hasArts =
-    ARTS_SUBJECT_RE.test(text) ||
-    /(^|\W)arts(\W|$)|humanities/i.test(cleanedForStreamWord);
-  const hasCommerce =
-    COMMERCE_SUBJECT_RE.test(text) ||
-    /(^|\W)commerce(\W|$)/i.test(cleanedForStreamWord);
-  const hasScience =
-    SCIENCE_SUBJECT_RE.test(text) ||
+  const hasScienceSubject = SCIENCE_SUBJECT_RE.test(text);
+  const hasArtsSubject = ARTS_SUBJECT_RE.test(text);
+  const hasCommerceSubject = COMMERCE_SUBJECT_RE.test(text);
+  const hasEconomics = ECONOMICS_RE.test(text);
+  const hasOptional = OPTIONAL_OTHERS_RE.test(text);
+  const hasCommonLang = COMPULSORY_COMMON_RE.test(cleanedForLang);
+
+  const hasArtsStreamWord = /(^|\W)arts(\W|$)|humanities/i.test(cleanedForStreamWord);
+  const hasCommerceStreamWord = /(^|\W)commerce(\W|$)/i.test(cleanedForStreamWord);
+  const hasScienceStreamWord =
     /(^|\W)pcmb?(\W|$)|(^|\W)pcb(\W|$)|(^|\W)science(\W|$)/i.test(
       cleanedForStreamWord
     );
-  const hasEconomics = ECONOMICS_RE.test(text);
-  const hasOptional = OPTIONAL_OTHERS_RE.test(text);
-  const hasCommonLang = COMPULSORY_COMMON_RE.test(text);
 
-  // 1. Pure Compulsory Common Language (Hindi / English) without any stream-specific subject/tag
+  // 1. Compulsory Common Languages (Hindi / English):
+  // Always "Common" (Science + Arts + Commerce) when no stream-specific subject is present
   if (
     hasCommonLang &&
-    !hasScience &&
-    !hasArts &&
-    !hasCommerce &&
+    !hasScienceSubject &&
+    !hasArtsSubject &&
+    !hasCommerceSubject &&
     !hasEconomics &&
     !hasOptional
   ) {
@@ -79,14 +92,24 @@ const classifyText = (rawText = "") => {
   }
 
   // 2. Optional / Additional subjects (Computer Science, Urdu, Sanskrit, Agriculture, etc.)
-  if (hasOptional && !hasScience && !hasArts && !hasCommerce && !hasEconomics) {
+  if (
+    hasOptional &&
+    !hasScienceSubject &&
+    !hasArtsSubject &&
+    !hasCommerceSubject &&
+    !hasEconomics
+  ) {
     return "Others";
   }
 
   // 3. Economics (strictly Arts & Commerce only)
-  if (hasEconomics && !hasScience) {
+  if (hasEconomics && !hasScienceSubject) {
     return "Arts & Commerce";
   }
+
+  const hasScience = hasScienceSubject || hasScienceStreamWord;
+  const hasArts = hasArtsSubject || hasArtsStreamWord;
+  const hasCommerce = hasCommerceSubject || hasCommerceStreamWord;
 
   // 4. Single-stream strict match
   const matchedStreams = [
@@ -99,7 +122,6 @@ const classifyText = (rawText = "") => {
     return matchedStreams[0];
   }
 
-  // Multi-stream bundle mentioning 2+ streams (e.g. "Science, Arts & Commerce")
   if (matchedStreams.length > 1) {
     if (hasCommonLang) return "Common";
     return "Others";
@@ -113,17 +135,13 @@ export const detectBsebStreamTag = (
   title = "",
   description = ""
 ) => {
-  // Primary signal: subject + title (prevents generic description words like
-  // "for Science, Arts & Commerce" from hijacking Hindi/English into Science!)
   const primary = `${subject || ""} ${title || ""}`.trim();
-  const primaryTag = classifyText(primary);
+  const primaryTag = classifyText(primary, { isDescription: false });
   if (primaryTag) return primaryTag;
 
-  // Fallback signal: description ONLY when subject + title have no subject/stream keywords
-  const descTag = classifyText(description);
+  const descTag = classifyText(description, { isDescription: true });
   if (descTag) return descTag;
 
-  // Unclassified / optional / generic items go strictly to "Others" (and "All Streams")
   return "Others";
 };
 
@@ -150,11 +168,56 @@ export const matchesBsebStream = (
     );
   }
 
-  // Economics appears strictly in Arts & Commerce (never Science or Others)
+  // Economics appears strictly in Arts & Commerce
   if (tag === "Arts & Commerce") {
     return selectedStream === "Arts" || selectedStream === "Commerce";
   }
 
-  // Strict 1-to-1 stream isolation (Science != Arts != Commerce != Others)
+  // Strict 1-to-1 stream isolation
   return tag === selectedStream;
+};
+
+export const detectSeriesStreamTag = (series = {}) => {
+  const testsMeta = Array.isArray(series?.testsMeta) ? series.testsMeta : [];
+  if (testsMeta.length > 0) {
+    const tags = testsMeta.map((t) => detectBsebStreamTag(t.subject, t.title));
+    const specific = new Set(tags.filter((t) => t !== "Common"));
+    if (specific.size === 0) return "Common";
+    if (specific.size === 1) return Array.from(specific)[0];
+    if (specific.size === 2) {
+      if (specific.has("Arts") && specific.has("Arts & Commerce")) return "Arts";
+      if (specific.has("Commerce") && specific.has("Arts & Commerce")) return "Commerce";
+      if (specific.has("Arts") && specific.has("Commerce")) return "Arts & Commerce";
+    }
+  }
+  return detectBsebStreamTag(
+    series?.examCategory,
+    series?.title,
+    series?.description
+  );
+};
+
+export const countMatchingSeriesTests = (selectedStream, series = {}) => {
+  const testsMeta = Array.isArray(series?.testsMeta) ? series.testsMeta : [];
+  if (testsMeta.length === 0) return series?.totalTests || 0;
+  if (!selectedStream || selectedStream === "All") return testsMeta.length;
+  return testsMeta.filter((t) =>
+    matchesBsebStream(selectedStream, t.subject, t.title)
+  ).length;
+};
+
+export const matchesSeriesStream = (selectedStream, series = {}) => {
+  if (!selectedStream || selectedStream === "All") return true;
+  const testsMeta = Array.isArray(series?.testsMeta) ? series.testsMeta : [];
+  if (testsMeta.length > 0) {
+    return testsMeta.some((t) =>
+      matchesBsebStream(selectedStream, t.subject, t.title)
+    );
+  }
+  return matchesBsebStream(
+    selectedStream,
+    series?.examCategory,
+    series?.title,
+    series?.description
+  );
 };

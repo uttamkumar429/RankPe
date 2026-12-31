@@ -10,7 +10,6 @@ import {
   PlayCircle,
   Lock,
   Trophy,
-  BookOpenCheck,
   Globe,
   CalendarClock,
   Crown,
@@ -18,6 +17,13 @@ import {
   RotateCcw,
 } from "lucide-react";
 import testSeriesService from "../../services/testSeriesService";
+import {
+  BSEB_STREAM_OPTIONS,
+  getSavedBsebStream,
+  isClass12Board,
+  matchesBsebStream,
+  saveBsebStream,
+} from "../../utils/bsebStream";
 
 const formatRemainingBadge = (seconds) => {
   if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) {
@@ -45,6 +51,14 @@ function TestSeriesDetailPage() {
   const [series, setSeries] = useState(null);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState("All");
+  const [selectedStream, setSelectedStream] = useState(() => getSavedBsebStream());
+
+  const showStreamFilter = isClass12Board(series?.examCategory);
+
+  const handleStreamChange = (val) => {
+    setSelectedStream(val);
+    saveBsebStream(val);
+  };
 
   useEffect(() => {
     const loadDetail = async () => {
@@ -61,25 +75,36 @@ function TestSeriesDetailPage() {
     loadDetail();
   }, [id]);
 
+  const streamTests = useMemo(() => {
+    if (!series?.tests) return [];
+    if (!showStreamFilter || selectedStream === "All") return series.tests;
+    return series.tests.filter((t) =>
+      matchesBsebStream(
+        selectedStream,
+        t.exam?.subject,
+        t.exam?.title,
+        t.exam?.description
+      )
+    );
+  }, [series, showStreamFilter, selectedStream]);
+
   const availableFilters = useMemo(() => {
-    if (!series?.tests) return ["All"];
     return TYPE_FILTERS.filter((f) => {
       if (f === "All") return true;
       if (f === "Free Only") {
-        return series.tests.some((t) => !t.exam.isPaid);
+        return streamTests.some((t) => !t.exam.isPaid);
       }
-      return series.tests.some((t) => t.testType === f);
+      return streamTests.some((t) => t.testType === f);
     });
-  }, [series]);
+  }, [streamTests]);
 
   const filteredTests = useMemo(() => {
-    if (!series?.tests) return [];
-    if (typeFilter === "All") return series.tests;
+    if (typeFilter === "All") return streamTests;
     if (typeFilter === "Free Only") {
-      return series.tests.filter((t) => !t.exam.isPaid);
+      return streamTests.filter((t) => !t.exam.isPaid);
     }
-    return series.tests.filter((t) => t.testType === typeFilter);
-  }, [series, typeFilter]);
+    return streamTests.filter((t) => t.testType === typeFilter);
+  }, [streamTests, typeFilter]);
 
   const passLabel =
     series?.requiredCategory === "BOARD"
@@ -181,6 +206,20 @@ function TestSeriesDetailPage() {
           <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs text-blue-100">
             <Globe size={12} /> {series.language}
           </span>
+          {showStreamFilter && (
+            <select
+              value={selectedStream}
+              onChange={(e) => handleStreamChange(e.target.value)}
+              aria-label="Select 12th Board Stream"
+              className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-indigo-800 shadow-xs outline-none focus:ring-2 focus:ring-white/60"
+            >
+              {BSEB_STREAM_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{series.title}</h1>
@@ -326,26 +365,14 @@ function TestSeriesDetailPage() {
 
                 <div className="shrink-0">
                   {isAttempted ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleAction(item)}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 sm:flex-none sm:text-sm"
-                      >
-                        <Trophy size={15} />
-                        <span>Analysis</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate(`/student/result/${item.attemptId}/review`)
-                        }
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0E5A7A] to-[#06B6D4] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:from-[#0B162C] hover:to-[#0891B2] sm:flex-none sm:text-sm"
-                      >
-                        <BookOpenCheck size={15} />
-                        <span>Solutions</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleAction(item)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 sm:w-auto"
+                    >
+                      <Trophy size={16} />
+                      <span>View Result</span>
+                    </button>
                   ) : exam.status === "UPCOMING" ? (
                     <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-700">
                       <CalendarClock size={15} />
