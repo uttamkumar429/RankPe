@@ -106,13 +106,13 @@ function PublicNavbar({ lang = "en", setLang }) {
       <div className="border-t border-white/10 bg-[#081122]/85 lg:hidden">
         <nav
           aria-label="Quick Mobile Exam Navigation"
-          className="mx-auto flex max-w-6xl items-center gap-2 overflow-x-auto px-3.5 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 overflow-x-auto px-3.5 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-2.5 sm:px-6"
         >
           {MOBILE_EXAM_PILLS.map((pill) => (
             <Link
               key={pill.to}
               to={pill.to}
-              className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-1 text-xs font-bold text-slate-100 transition hover:border-cyan-400/50 hover:bg-cyan-500/20 hover:text-cyan-200"
+              className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-1.5 text-center text-xs font-bold text-slate-100 transition hover:border-cyan-400/50 hover:bg-cyan-500/20 hover:text-cyan-200 sm:flex-1 sm:px-3"
             >
               {lang === "hi" ? pill.labelHi : pill.label}
             </Link>

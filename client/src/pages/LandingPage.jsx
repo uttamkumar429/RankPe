@@ -218,7 +218,7 @@ function LandingPage() {
                 )}
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 {isAuthenticated && user ? (
                   <Link
                     to={dashboardPath}
