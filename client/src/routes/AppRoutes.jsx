@@ -1,5 +1,6 @@
 import { Routes, Route } from "react-router-dom";
 import LandingPage from "../pages/LandingPage";
+import PublicExamSeoPage from "../pages/PublicExamSeoPage";
 import LoginPage from "../pages/auth/LoginPage";
 import RegisterPage from "../pages/auth/RegisterPage";
 import VerifyOtpPage from "../pages/auth/VerifyOtpPage";
@@ -63,6 +64,23 @@ function AppRoutes() {
     <Routes>
       {/* Public Routes */}
       <Route path="/" element={<LandingPage />} />
+
+      {/* Public Crawlable SEO Exam Landing Pages (Zero Login Required) */}
+      <Route path="/free-mock-test" element={<PublicExamSeoPage slug="free-mock-test" />} />
+      <Route path="/free-test-series" element={<PublicExamSeoPage slug="free-test-series" />} />
+      <Route path="/upsc-mock-test" element={<PublicExamSeoPage slug="upsc-mock-test" />} />
+      <Route path="/bpsc-mock-test" element={<PublicExamSeoPage slug="bpsc-mock-test" />} />
+      <Route path="/bihar-police-daroga-bssc-mock-test" element={<PublicExamSeoPage slug="bihar-police-daroga-bssc-mock-test" />} />
+      <Route path="/ssc-cgl-mock-test" element={<PublicExamSeoPage slug="ssc-cgl-mock-test" />} />
+      <Route path="/ssc-chsl-mock-test" element={<PublicExamSeoPage slug="ssc-chsl-mock-test" />} />
+      <Route path="/ssc-gd-mock-test" element={<PublicExamSeoPage slug="ssc-gd-mock-test" />} />
+      <Route path="/ssc-mts-cpo-steno-mock-test" element={<PublicExamSeoPage slug="ssc-mts-cpo-steno-mock-test" />} />
+      <Route path="/rrb-ntpc-mock-test" element={<PublicExamSeoPage slug="rrb-ntpc-mock-test" />} />
+      <Route path="/rrb-group-d-mock-test" element={<PublicExamSeoPage slug="rrb-group-d-mock-test" />} />
+      <Route path="/rrb-alp-technician-mock-test" element={<PublicExamSeoPage slug="rrb-alp-technician-mock-test" />} />
+      <Route path="/bihar-board-class-12-mock-test" element={<PublicExamSeoPage slug="bihar-board-class-12-mock-test" />} />
+      <Route path="/bihar-board-class-10-mock-test" element={<PublicExamSeoPage slug="bihar-board-class-10-mock-test" />} />
+
 
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />

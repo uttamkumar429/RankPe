@@ -1,0 +1,85 @@
+import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { CheckCircle2, Globe } from "lucide-react";
+import BrandLogo from "../common/BrandLogo";
+
+function PublicNavbar({ lang = "en", setLang }) {
+  const { user, isAuthenticated } = useSelector((state) => state.auth);
+  const dashboardPath =
+    user?.role === "admin" || user?.role === "superAdmin"
+      ? "/admin/dashboard"
+      : "/student/dashboard";
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-700/60 bg-[#0B162C]/95 text-white backdrop-blur">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+        <Link to="/" className="flex shrink-0 items-center" aria-label="RankPe Home">
+          <div className="rounded-xl bg-white/95 px-2.5 py-1 shadow-sm">
+            <BrandLogo size="sm" />
+          </div>
+        </Link>
+
+        <nav
+          aria-label="Primary Exam Navigation"
+          className="hidden items-center gap-5 text-sm font-bold text-slate-200 lg:flex"
+        >
+          <Link to="/free-mock-test" className="transition hover:text-cyan-300">
+            {lang === "hi" ? "फ्री मॉक टेस्ट" : "Free Mocks"}
+          </Link>
+          <Link to="/free-test-series" className="transition hover:text-cyan-300">
+            {lang === "hi" ? "टेस्ट सीरीज" : "Test Series"}
+          </Link>
+          <Link to="/upsc-mock-test" className="transition hover:text-cyan-300">UPSC</Link>
+          <Link to="/bpsc-mock-test" className="transition hover:text-cyan-300">BPSC</Link>
+          <Link to="/ssc-cgl-mock-test" className="transition hover:text-cyan-300">SSC</Link>
+          <Link to="/rrb-ntpc-mock-test" className="transition hover:text-cyan-300">Railway</Link>
+          <Link to="/bihar-board-class-12-mock-test" className="transition hover:text-cyan-300">Bihar Board</Link>
+        </nav>
+
+        <div className="flex items-center gap-2">
+          {typeof setLang === "function" && (
+            <button
+              type="button"
+              onClick={() => setLang(lang === "en" ? "hi" : "en")}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-extrabold text-cyan-200 transition hover:bg-cyan-500/25 sm:text-sm"
+              title="Switch Language (English / Hindi)"
+            >
+              <Globe size={14} />
+              <span>{lang === "en" ? "EN | हिंदी" : "हिंदी | EN"}</span>
+            </button>
+          )}
+
+          {isAuthenticated && user ? (
+            <Link
+              to={dashboardPath}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-cyan-500 sm:text-sm"
+            >
+              <CheckCircle2 size={15} />
+              <span className="hidden sm:inline">
+                {user.fullName ? `${user.fullName.split(" ")[0]} • Dashboard` : "Dashboard"}
+              </span>
+              <span className="sm:hidden">Dashboard</span>
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="rounded-xl border border-white/20 px-3.5 py-2 text-xs font-bold text-slate-100 transition hover:bg-white/10 sm:text-sm"
+              >
+                {lang === "hi" ? "लॉगिन" : "Login"}
+              </Link>
+              <Link
+                to="/register"
+                className="rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-cyan-500 sm:text-sm"
+              >
+                {lang === "hi" ? "फ्री रजिस्टर" : "Start Free"}
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export default PublicNavbar;

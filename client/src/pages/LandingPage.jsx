@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
   ArrowRight,
@@ -6,55 +7,54 @@ import {
   BarChart3,
   BookmarkCheck,
   BookOpen,
-  CheckCircle2,
   FileText,
   Globe,
   MessageCircle,
   Newspaper,
   NotebookPen,
+  Search,
   ShieldCheck,
   Sparkles,
   Timer,
   Trophy,
 } from "lucide-react";
-import BrandLogo from "../components/common/BrandLogo";
 import { LEGAL_CONFIG } from "../constants/legalConfig";
+import {
+  ALL_SEO_EXAMS,
+  EXAM_HUB_CARDS,
+  HOMEPAGE_DEMO_QUESTIONS,
+} from "../data/seoExamsData";
+import { useSeoMeta } from "../hooks/useSeoMeta";
+import PublicNavbar from "../components/seo/PublicNavbar";
+import MiniQuizDemo from "../components/seo/MiniQuizDemo";
+import SeoFooter from "../components/seo/SeoFooter";
 
-const EXAM_TAGS = [
-  "Bihar Board 10th & 12th",
-  "Bihar Daroga (BPSSC SI)",
-  "SSC CGL / CHSL / GD",
-  "Railway NTPC & Group D",
-  "Banking & Teaching",
-];
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL || "https://student-class-test-system.onrender.com/api";
 
 const SPECIAL_FEATURES = [
   {
     icon: NotebookPen,
     title: "Mistake Notebook",
-    description:
-      "Every wrong answer is saved automatically so you can revise weak questions directly before exam day.",
+    description: "Every wrong answer is saved automatically so you can revise weak questions directly before exam day.",
     tone: "bg-rose-500/10 text-rose-700 border-rose-200",
   },
   {
     icon: BookmarkCheck,
     title: "Saved Questions",
-    description:
-      "Bookmark tricky or important questions during practice and review them anytime in one place.",
+    description: "Bookmark tricky or important questions during practice and review them anytime in one place.",
     tone: "bg-amber-500/10 text-amber-700 border-amber-200",
   },
   {
     icon: Newspaper,
     title: "Daily Current Affairs",
-    description:
-      "Stay updated with concise, exam-focused daily current affairs right inside your student portal.",
+    description: "Stay updated with concise, exam-focused daily current affairs right inside your student portal.",
     tone: "bg-sky-500/10 text-sky-700 border-sky-200",
   },
   {
     icon: Trophy,
     title: "Live Leaderboard",
-    description:
-      "Compare your score, accuracy, and speed with other serious students after every test attempt.",
+    description: "Compare your score, accuracy, and speed with other serious students after every test attempt.",
     tone: "bg-emerald-500/10 text-emerald-700 border-emerald-200",
   },
 ];
@@ -63,120 +63,164 @@ const PLATFORM_FEATURES = [
   {
     icon: Timer,
     title: "Real CBT Mock Tests",
-    description:
-      "Timed online tests with Hindi & English switch, question palette, and negative marking just like real exams.",
+    description: "Timed online tests with Hindi & English switch, question palette, and negative marking just like real exams.",
     tone: "bg-blue-500/10 text-blue-700 border-blue-200",
   },
   {
     icon: FileText,
     title: "PYQs & Study Notes",
-    description:
-      "Attempt Previous Year Questions as interactive quizzes or read clean PDF papers and chapter notes.",
+    description: "Attempt Previous Year Questions as interactive quizzes or read clean PDF papers and chapter notes.",
     tone: "bg-indigo-500/10 text-indigo-700 border-indigo-200",
   },
   {
     icon: BookOpen,
     title: "Chapter-Wise Tests",
-    description:
-      "Build concepts topic-by-topic with chapter tests and structured Test Series tailored to your exam.",
+    description: "Build concepts topic-by-topic with chapter tests and structured Test Series tailored to your exam.",
     tone: "bg-violet-500/10 text-violet-700 border-violet-200",
   },
   {
     icon: Award,
     title: "Anti-Cheat Exam Mode",
-    description:
-      "Fullscreen lock, tab-switch alerts, and instant automated evaluation built for fair serious practice.",
+    description: "Fullscreen lock, tab-switch alerts, and instant automated evaluation built for fair serious practice.",
     tone: "bg-teal-500/10 text-teal-700 border-teal-200",
   },
 ];
 
 function LandingPage() {
+  const navigate = useNavigate();
   const { user, isAuthenticated } = useSelector((state) => state.auth);
+  const [lang, setLang] = useState("en");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [liveStats, setLiveStats] = useState(null);
 
   const dashboardPath =
     user?.role === "admin" || user?.role === "superAdmin"
       ? "/admin/dashboard"
       : "/student/dashboard";
 
+  useSeoMeta({
+    title: "RankPe — Free Online Mock Test, Test Series & Exam Practice Platform",
+    description:
+      "RankPe (rankpe.in) is India's distraction-free online mock test and free test series platform for UPSC, BPSC, SSC CGL, CHSL, GD, RRB NTPC, Group D, ALP, Bihar Police Daroga & Bihar Board (10th & 12th).",
+    keywords:
+      "RankPe, rankpe.in, online mock test, free mock test, free test series, online practice platform, UPSC mock test, BPSC mock test, SSC CGL mock test, RRB NTPC mock test, Bihar Board mock test",
+    path: "/",
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/public/seo-stats`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json?.success && json.data) {
+          setLiveStats(json.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const searchMatches = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return [];
+    return ALL_SEO_EXAMS.filter(
+      (item) =>
+        item.h1.en.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.keywords.toLowerCase().includes(q) ||
+        item.subExams.some((s) => s.toLowerCase().includes(q))
+    ).slice(0, 6);
+  }, [searchTerm]);
+
+  const formattedQuestionCount = liveStats?.totalQuestions
+    ? `${Math.floor(liveStats.totalQuestions / 1000) * 1000}+`.replace(
+        /\B(?=(\d{3})+(?!\d))/g,
+        ","
+      )
+    : "1,00,000+";
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#e9eef6] via-[#f1f5fb] to-[#e7ecf8] text-slate-900">
-      {/* Compact Sticky Navbar */}
-      <header className="sticky top-0 z-40 border-b border-slate-300/60 bg-[#0f172a]/95 text-white backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
-          <Link to="/" className="flex shrink-0 items-center">
-            <div className="rounded-xl bg-white/95 px-3 py-1.5 shadow-sm">
-              <BrandLogo size="sm" />
-            </div>
-          </Link>
+      <PublicNavbar lang={lang} setLang={setLang} />
 
-          <nav className="hidden items-center gap-6 text-base font-bold text-slate-100 md:flex">
-            <a href="#special" className="transition hover:text-white">
-              What&apos;s Special
-            </a>
-            <a href="#about" className="transition hover:text-white">
-              Features
-            </a>
-            <a href="#telegram" className="transition hover:text-white">
-              Telegram
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {isAuthenticated && user ? (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-slate-100 sm:text-sm">
-                <CheckCircle2 size={15} className="text-emerald-400" />
-                {user.fullName || user.role || "Signed in"}
-              </span>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="rounded-xl border border-white/20 px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-white/10 sm:text-base"
-                >
-                  Login
-                </Link>
-                <Link
-                  to="/register"
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-blue-500 sm:text-base"
-                >
-                  Register
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
-        {/* Hero Card — Clear, Simple, Single Primary Action */}
-        <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-[#0f172a] via-[#13203d] to-[#1e1b4b] p-6 text-white shadow-xl shadow-slate-900/15 sm:p-9 lg:p-10">
+      <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
+        <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-[#0B162C] via-[#102542] to-[#0E4B68] p-6 text-white shadow-xl shadow-slate-900/15 sm:p-9 lg:p-10">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/15 px-3.5 py-1.5 text-xs font-bold text-blue-100 sm:text-sm">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-extrabold text-cyan-200 sm:text-sm">
                 <ShieldCheck size={15} />
-                RankPe • Online Exam Practice Platform
+                {lang === "hi"
+                  ? "RankPe • फ्री ऑनलाइन मॉक टेस्ट और प्रैक्टिस प्लेटफॉर्म"
+                  : "RankPe • Free Online Mock Test & Practice Platform"}
               </span>
 
               <h1 className="mt-4 text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
-                Simple, Focused Online{" "}
-                <span className="bg-gradient-to-r from-blue-300 to-cyan-200 bg-clip-text text-transparent">
-                  Mock Tests &amp; PYQs
-                </span>
+                {lang === "hi" ? (
+                  <>
+                    स्मार्ट, फोकस्ड ऑनलाइन{" "}
+                    <span className="bg-gradient-to-r from-cyan-300 to-sky-200 bg-clip-text text-transparent">
+                      मॉक टेस्ट और फ्री टेस्ट सीरीज
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Simple, Focused Online{" "}
+                    <span className="bg-gradient-to-r from-cyan-300 to-sky-200 bg-clip-text text-transparent">
+                      Mock Tests &amp; Free Test Series
+                    </span>
+                  </>
+                )}
               </h1>
 
               <p className="mt-4 max-w-xl text-base font-medium leading-relaxed text-slate-100 sm:text-lg">
-                RankPe is an online practice portal built for Board and
-                Competitive exam students. Attempt timed bilingual tests, solve
-                Previous Year Questions, read study notes, and track your real
-                rank — all in one clean workspace.
+                {lang === "hi"
+                  ? "UPSC, BPSC, SSC, Railway, Bihar Police और Bihar Board (10वीं व 12वीं) के लिए द्विभाषी CBT मॉक टेस्ट, PYQs और अलग-अलग लाइन में Concept व Ranker's Point व्याख्या — बिना किसी विज्ञापन के।"
+                  : "Practice real bilingual CBT mock tests, structured test series, and PYQs for UPSC, BPSC, SSC, Railway, Bihar Police & Bihar Board (10th & 12th) — zero ads, zero clutter."}
               </p>
 
-              {/* Single Primary CTA (Go to Dashboard ONLY here when logged in) */}
+              <div className="relative mt-5 max-w-xl">
+                <div className="flex items-center rounded-2xl border border-white/25 bg-white/10 px-4 py-3 backdrop-blur">
+                  <Search size={19} className="mr-2.5 shrink-0 text-cyan-300" />
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder={
+                      lang === "hi"
+                        ? "अपनी परीक्षा खोजें (UPSC, BPSC, SSC CGL, RRB NTPC, Bihar Board...)"
+                        : "Search your exam (UPSC, BPSC, SSC CGL, RRB NTPC, Bihar Board...)"
+                    }
+                    className="w-full bg-transparent text-sm font-semibold text-white placeholder-slate-300 focus:outline-none sm:text-base"
+                  />
+                </div>
+
+                {searchMatches.length > 0 && (
+                  <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                    {searchMatches.map((m) => (
+                      <button
+                        key={m.slug}
+                        type="button"
+                        onClick={() => {
+                          setSearchTerm("");
+                          navigate(m.path);
+                        }}
+                        className="flex w-full items-center justify-between border-b border-slate-100 px-4 py-3 text-left text-sm font-bold text-slate-800 last:border-0 hover:bg-cyan-50"
+                      >
+                        <span>{m.h1[lang] || m.h1.en}</span>
+                        <span className="text-xs font-extrabold text-cyan-700">{m.category}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 {isAuthenticated && user ? (
                   <Link
                     to={dashboardPath}
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-base font-extrabold text-white shadow-lg shadow-blue-900/40 transition hover:bg-blue-500"
+                    className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-6 py-3.5 text-base font-extrabold text-slate-950 shadow-lg transition hover:bg-cyan-400"
                   >
                     Go to Dashboard
                     <ArrowRight size={18} />
@@ -184,68 +228,63 @@ function LandingPage() {
                 ) : (
                   <Link
                     to="/register"
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-base font-extrabold text-white shadow-lg shadow-blue-900/40 transition hover:bg-blue-500"
+                    className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-6 py-3.5 text-base font-extrabold text-slate-950 shadow-lg transition hover:bg-cyan-400"
                   >
-                    Start Practicing Free
+                    {lang === "hi" ? "फ्री प्रैक्टिस शुरू करें" : "Start Practicing Free"}
                     <ArrowRight size={18} />
                   </Link>
                 )}
 
                 <a
-                  href="#special"
+                  href="#try-demo-quiz"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-base font-bold text-white transition hover:bg-white/20"
                 >
                   <Sparkles size={17} />
-                  What&apos;s Special
+                  {lang === "hi" ? "3 प्रश्न अभी हल करें" : "Try 3 Live Questions"}
                 </a>
-              </div>
-
-              {/* Supported Exams */}
-              <div className="mt-6 flex flex-wrap gap-2">
-                {EXAM_TAGS.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white sm:text-sm"
-                  >
-                    {tag}
-                  </span>
-                ))}
               </div>
             </div>
 
-            {/* Right Clean Platform Summary */}
             <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-white/15 bg-white/[0.07] p-5 backdrop-blur-sm sm:p-6">
+              <div className="rounded-2xl border border-white/15 bg-white/[0.08] p-5 backdrop-blur-sm sm:p-6">
                 <div className="flex items-center justify-between border-b border-white/15 pb-3">
-                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-blue-200 sm:text-base">
-                    What RankPe Provides
+                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-cyan-200 sm:text-base">
+                    {lang === "hi" ? "RankPe पर क्या मिलता है" : "What RankPe Provides"}
                   </h2>
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-200">
                     <Globe size={13} /> Hindi + EN
                   </span>
                 </div>
 
-                <ul className="mt-4 space-y-3.5 text-sm font-medium leading-relaxed text-white sm:text-base">
-                  <li className="flex items-start gap-3">
-                    <BarChart3 size={19} className="mt-0.5 shrink-0 text-blue-300" />
-                    <span>
-                      <strong className="font-extrabold">Timed CBT Tests</strong> with auto-scoring,
-                      accuracy, and leaderboard rank.
-                    </span>
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl bg-white/10 p-3">
+                    <p className="text-lg font-black text-cyan-300">{formattedQuestionCount}</p>
+                    <p className="text-xs font-semibold text-slate-200">
+                      {lang === "hi" ? "द्विभाषी प्रश्न" : "Bilingual Questions"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/10 p-3">
+                    <p className="text-lg font-black text-cyan-300">
+                      {liveStats?.totalPublishedTests > 0 ? `${liveStats.totalPublishedTests}+` : "100% Free"}
+                    </p>
+                    <p className="text-xs font-semibold text-slate-200">
+                      {lang === "hi" ? "लाइव मॉक टेस्ट्स" : "Live CBT Mocks"}
+                    </p>
+                  </div>
+                </div>
+
+                <ul className="mt-4 space-y-3 text-sm font-medium leading-relaxed text-white sm:text-[15px]">
+                  <li className="flex items-start gap-2.5">
+                    <BarChart3 size={18} className="mt-0.5 shrink-0 text-cyan-300" />
+                    <span><strong className="font-extrabold">Timed CBT Tests</strong> with auto-scoring, accuracy, and leaderboard rank.</span>
                   </li>
-                  <li className="flex items-start gap-3">
-                    <FileText size={19} className="mt-0.5 shrink-0 text-amber-300" />
-                    <span>
-                      <strong className="font-extrabold">Interactive PYQs &amp; Notes</strong> organized
-                      by your selected exam.
-                    </span>
+                  <li className="flex items-start gap-2.5">
+                    <FileText size={18} className="mt-0.5 shrink-0 text-amber-300" />
+                    <span><strong className="font-extrabold">Multi-Line Explanations</strong> with separate Concept, Ranker&apos;s Point &amp; Option Analysis.</span>
                   </li>
-                  <li className="flex items-start gap-3">
-                    <NotebookPen size={19} className="mt-0.5 shrink-0 text-rose-300" />
-                    <span>
-                      <strong className="font-extrabold">Mistake Notebook &amp; Bookmarks</strong> for
-                      smart last-minute revision.
-                    </span>
+                  <li className="flex items-start gap-2.5">
+                    <NotebookPen size={18} className="mt-0.5 shrink-0 text-rose-300" />
+                    <span><strong className="font-extrabold">Mistake Notebook &amp; PYQs</strong> for focused last-minute revision.</span>
                   </li>
                 </ul>
               </div>
@@ -253,136 +292,130 @@ function LandingPage() {
           </div>
         </section>
 
-        {/* What Makes RankPe Special + Official Telegram Channels */}
-        <section id="special" className="mt-6">
+        <section id="exam-hubs" className="mt-7">
           <div className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-sm sm:p-8">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div className="max-w-2xl">
-                <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-blue-700 sm:text-sm">
-                  <Sparkles size={15} />
-                  Extra Inside RankPe
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-widest text-cyan-700 sm:text-sm">
+                  {lang === "hi" ? "अपनी परीक्षा चुनें" : "Choose Your Exam Goal"}
                 </p>
-                <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-                  What Makes RankPe Special for Students
+                <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
+                  {lang === "hi"
+                    ? "सभी प्रमुख सरकारी और बोर्ड परीक्षाओं के फ्री मॉक टेस्ट"
+                    : "Free Mock Tests & Test Series by Exam"}
                 </h2>
-                <p className="mt-1.5 text-base font-semibold leading-relaxed text-slate-700 sm:text-lg">
-                  Beyond regular mock tests, built-in tools help you fix weak
-                  topics and stay exam-ready every day.
-                </p>
               </div>
+              <Link to="/free-mock-test" className="inline-flex items-center gap-1 text-sm font-extrabold text-cyan-700 hover:underline">
+                {lang === "hi" ? "सभी फ्री मॉक टेस्ट देखें" : "View All Free Mocks"}
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {EXAM_HUB_CARDS.map((hub) => (
+                <div key={hub.id} className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/80 p-5 transition hover:-translate-y-0.5 hover:border-cyan-400 hover:bg-white hover:shadow-md">
+                  <div>
+                    <div className={`inline-block rounded-lg bg-gradient-to-r ${hub.accent} px-3 py-1 text-xs font-extrabold text-white`}>
+                      {hub.title[lang] || hub.title.en}
+                    </div>
+                    <p className="mt-2.5 text-sm font-semibold leading-relaxed text-slate-700">
+                      {hub.subtitle[lang] || hub.subtitle.en}
+                    </p>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200/80 pt-3.5">
+                    {hub.links.map((lnk) => (
+                      <Link key={lnk.path} to={lnk.path} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-extrabold text-slate-800 transition hover:border-cyan-500 hover:bg-cyan-50 hover:text-cyan-900">
+                        {lnk.label}
+                        <ArrowRight size={12} />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <MiniQuizDemo
+          questions={HOMEPAGE_DEMO_QUESTIONS}
+          lang={lang}
+          ctaPath={isAuthenticated && user ? dashboardPath : "/register"}
+        />
+
+        <section id="special" className="mt-7">
+          <div className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-sm sm:p-8">
+            <div className="max-w-2xl">
+              <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-cyan-700 sm:text-sm">
+                <Sparkles size={15} /> Extra Inside RankPe
+              </p>
+              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
+                What Makes RankPe Special for Students
+              </h2>
+              <p className="mt-1.5 text-base font-semibold leading-relaxed text-slate-700 sm:text-lg">
+                Beyond regular mock tests, built-in tools help you fix weak topics and stay exam-ready every day.
+              </p>
             </div>
 
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {SPECIAL_FEATURES.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <div
-                    key={item.title}
-                    className="rounded-2xl border border-slate-200/90 bg-slate-50/90 p-5 transition hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-md sm:p-6"
-                  >
-                    <div
-                      className={`inline-flex h-12 w-12 items-center justify-center rounded-xl border ${item.tone}`}
-                    >
+                  <div key={item.title} className="rounded-2xl border border-slate-200/90 bg-slate-50/90 p-5 transition hover:-translate-y-0.5 hover:border-cyan-400 hover:bg-white hover:shadow-md sm:p-6">
+                    <div className={`inline-flex h-12 w-12 items-center justify-center rounded-xl border ${item.tone}`}>
                       <Icon size={24} />
                     </div>
-                    <h3 className="mt-4 text-lg font-extrabold tracking-tight text-slate-950 sm:text-[19px]">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-[15px] font-semibold leading-relaxed text-slate-700 sm:text-base">
-                      {item.description}
-                    </p>
+                    <h3 className="mt-4 text-lg font-extrabold tracking-tight text-slate-950 sm:text-[19px]">{item.title}</h3>
+                    <p className="mt-2 text-[15px] font-semibold leading-relaxed text-slate-700 sm:text-base">{item.description}</p>
                   </div>
                 );
               })}
             </div>
 
-            {/* Clean Official Telegram Channels Strip */}
-            <div
-              id="telegram"
-              className="mt-6 grid grid-cols-1 gap-3.5 border-t border-slate-200/80 pt-6 sm:grid-cols-2"
-            >
-              <a
-                href={LEGAL_CONFIG.telegramBoard}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-4 text-sky-950 transition hover:bg-sky-100 sm:px-5"
-              >
+            <div id="telegram" className="mt-6 grid grid-cols-1 gap-3.5 border-t border-slate-200/80 pt-6 sm:grid-cols-2">
+              <a href={LEGAL_CONFIG.telegramBoard} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-4 text-sky-950 transition hover:bg-sky-100 sm:px-5">
                 <span className="flex items-center gap-3">
                   <MessageCircle size={22} className="shrink-0 text-sky-600" />
                   <span>
-                    <span className="block text-base font-extrabold sm:text-lg">
-                      Bihar Board Telegram
-                    </span>
-                    <span className="mt-0.5 block text-sm font-semibold text-sky-800">
-                      Daily Class 10th &amp; 12th tests &amp; updates
-                    </span>
+                    <span className="block text-base font-extrabold sm:text-lg">Bihar Board Telegram</span>
+                    <span className="mt-0.5 block text-sm font-semibold text-sky-800">Daily Class 10th &amp; 12th tests &amp; updates</span>
                   </span>
                 </span>
-                <span className="shrink-0 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-extrabold text-sky-800 shadow-xs sm:text-sm">
-                  @RankPeBoard
-                </span>
+                <span className="shrink-0 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-extrabold text-sky-800 shadow-xs sm:text-sm">@RankPeBoard</span>
               </a>
 
-              <a
-                href={LEGAL_CONFIG.telegramGovt}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-indigo-950 transition hover:bg-indigo-100 sm:px-5"
-              >
+              <a href={LEGAL_CONFIG.telegramGovt} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-indigo-950 transition hover:bg-indigo-100 sm:px-5">
                 <span className="flex items-center gap-3">
                   <MessageCircle size={22} className="shrink-0 text-indigo-600" />
                   <span>
-                    <span className="block text-base font-extrabold sm:text-lg">
-                      Govt Exams Telegram
-                    </span>
-                    <span className="mt-0.5 block text-sm font-semibold text-indigo-800">
-                      Daily SSC, Railway &amp; Bihar Daroga practice
-                    </span>
+                    <span className="block text-base font-extrabold sm:text-lg">Govt Exams Telegram</span>
+                    <span className="mt-0.5 block text-sm font-semibold text-indigo-800">Daily UPSC, BPSC, SSC, Railway &amp; Daroga practice</span>
                   </span>
                 </span>
-                <span className="shrink-0 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-extrabold text-indigo-800 shadow-xs sm:text-sm">
-                  @RankPeIn
-                </span>
+                <span className="shrink-0 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-extrabold text-indigo-800 shadow-xs sm:text-sm">@RankPeIn</span>
               </a>
             </div>
           </div>
         </section>
 
-        {/* Systematic 4-Card Section — Core Exam Features */}
-        <section id="about" className="mt-6">
+        <section id="about" className="mt-7">
           <div className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-sm sm:p-8">
             <div className="max-w-2xl">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-blue-700 sm:text-sm">
-                Core Platform Features
-              </p>
-              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-                Built Strictly for Exam Practice — Nothing Extra
-              </h2>
+              <p className="text-xs font-extrabold uppercase tracking-widest text-cyan-700 sm:text-sm">Core Platform Features</p>
+              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Built Strictly for Exam Practice — Nothing Extra</h2>
               <p className="mt-1.5 text-base font-semibold leading-relaxed text-slate-700 sm:text-lg">
-                Every section inside RankPe is organized around one goal: help
-                students practice consistently and track improvement clearly.
+                Every section inside RankPe is organized around one goal: help students practice consistently and track improvement clearly.
               </p>
             </div>
-
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {PLATFORM_FEATURES.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <div
-                    key={item.title}
-                    className="rounded-2xl border border-slate-200/90 bg-slate-50/90 p-5 transition hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-md sm:p-6"
-                  >
-                    <div
-                      className={`inline-flex h-12 w-12 items-center justify-center rounded-xl border ${item.tone}`}
-                    >
+                  <div key={item.title} className="rounded-2xl border border-slate-200/90 bg-slate-50/90 p-5 transition hover:-translate-y-0.5 hover:border-cyan-400 hover:bg-white hover:shadow-md sm:p-6">
+                    <div className={`inline-flex h-12 w-12 items-center justify-center rounded-xl border ${item.tone}`}>
                       <Icon size={24} />
                     </div>
-                    <h3 className="mt-4 text-lg font-extrabold tracking-tight text-slate-950 sm:text-[19px]">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-[15px] font-semibold leading-relaxed text-slate-700 sm:text-base">
-                      {item.description}
-                    </p>
+                    <h3 className="mt-4 text-lg font-extrabold tracking-tight text-slate-950 sm:text-[19px]">{item.title}</h3>
+                    <p className="mt-2 text-[15px] font-semibold leading-relaxed text-slate-700 sm:text-base">{item.description}</p>
                   </div>
                 );
               })}
@@ -391,28 +424,7 @@ function LandingPage() {
         </section>
       </main>
 
-      {/* Minimal Consistent Footer with Legal & Support Links */}
-      <footer className="mt-4 border-t border-slate-300/70 bg-[#0f172a] py-5 text-slate-200">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-sm sm:flex-row sm:px-6">
-          <p className="font-semibold text-slate-100">
-            © {new Date().getFullYear()} {LEGAL_CONFIG.brandName} • {LEGAL_CONFIG.address}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-4 font-semibold">
-            <Link to="/privacy-policy" className="hover:text-white">
-              Privacy Policy
-            </Link>
-            <Link to="/terms" className="hover:text-white">
-              Terms
-            </Link>
-            <Link to="/refund-policy" className="hover:text-white">
-              Refund Policy
-            </Link>
-            <Link to="/contact" className="hover:text-white">
-              Contact Us
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <SeoFooter />
     </div>
   );
 }

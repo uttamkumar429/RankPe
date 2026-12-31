@@ -59,6 +59,7 @@ const studentStudyMaterialRoutes =
   require("./routes/studentStudyMaterial.routes");
 const adminPYQRoutes = require("./routes/adminPYQ.routes");
 const studentPYQRoutes = require("./routes/studentPYQ.routes");
+const publicSeoRoutes = require("./routes/publicSeo.routes");
 // =========================
 // =========================
 // Global Middleware
@@ -212,6 +213,9 @@ if(process.env.NODE_ENV!=="production"){
 
 }
 // =========================
+// Public SEO Stats & Dynamic Sitemap
+app.use("/", publicSeoRoutes);
+
 // 404 Route
 // =========================
 app.use((req, res) => {
