@@ -61,7 +61,7 @@ function PublicNavbar({ lang = "en", setLang }) {
             <button
               type="button"
               onClick={() => setLang(lang === "en" ? "hi" : "en")}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-1.5 text-xs font-extrabold text-cyan-200 transition hover:bg-cyan-500/25 sm:px-3 sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-2 text-[13px] font-extrabold text-cyan-200 transition hover:bg-cyan-500/25 sm:px-3.5 sm:text-sm"
               title="Switch Language (English / Hindi)"
             >
               <Globe size={14} className="shrink-0" />
@@ -74,7 +74,7 @@ function PublicNavbar({ lang = "en", setLang }) {
           {isAuthenticated && user ? (
             <Link
               to={dashboardPath}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-cyan-500 sm:px-3.5 sm:py-2 sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3.5 py-2 text-[13px] font-extrabold text-white shadow-sm transition hover:bg-cyan-500 sm:px-4 sm:text-sm"
             >
               <CheckCircle2 size={15} />
               <span className="hidden sm:inline">
@@ -86,7 +86,7 @@ function PublicNavbar({ lang = "en", setLang }) {
             <>
               <Link
                 to="/login"
-                className="whitespace-nowrap rounded-xl border border-white/25 bg-white/5 px-3.5 py-1.5 text-xs font-bold text-slate-100 transition hover:bg-white/15 sm:py-2 sm:text-sm"
+                className="whitespace-nowrap rounded-xl border border-white/25 bg-white/5 px-4 py-2 text-[13px] font-bold text-slate-100 transition hover:bg-white/15 sm:text-sm"
               >
                 {lang === "hi" ? "लॉगिन" : "Login"}
               </Link>
@@ -106,13 +106,13 @@ function PublicNavbar({ lang = "en", setLang }) {
       <div className="border-t border-white/10 bg-[#081122]/85 lg:hidden">
         <nav
           aria-label="Quick Mobile Exam Navigation"
-          className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 overflow-x-auto px-3.5 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-2.5 sm:px-6"
+          className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2.5 overflow-x-auto px-3.5 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3 sm:px-6"
         >
           {MOBILE_EXAM_PILLS.map((pill) => (
             <Link
               key={pill.to}
               to={pill.to}
-              className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-1.5 text-center text-xs font-bold text-slate-100 transition hover:border-cyan-400/50 hover:bg-cyan-500/20 hover:text-cyan-200 sm:flex-1 sm:px-3"
+              className="shrink-0 whitespace-nowrap rounded-full border border-white/20 bg-white/[0.10] px-4 py-2 text-center text-sm font-extrabold tracking-wide text-white transition hover:border-cyan-400/60 hover:bg-cyan-500/25 hover:text-cyan-200 sm:flex-1 sm:px-4"
             >
               {lang === "hi" ? pill.labelHi : pill.label}
             </Link>
