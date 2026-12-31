@@ -30,7 +30,7 @@ function MiniQuizDemo({ questions = [], lang = "en", ctaPath = "/register" }) {
   return (
     <section
       id="try-demo-quiz"
-      className="mt-7 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8"
+      className="mt-7 scroll-mt-28 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8"
     >
       <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end">
         <div>

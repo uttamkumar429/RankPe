@@ -222,7 +222,7 @@ function LandingPage() {
                 {isAuthenticated && user ? (
                   <Link
                     to={dashboardPath}
-                    className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-6 py-3.5 text-base font-extrabold text-slate-950 shadow-lg transition hover:bg-cyan-400"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-6 py-3.5 text-base font-extrabold text-slate-950 shadow-lg transition hover:bg-cyan-400 sm:w-auto"
                   >
                     Go to Dashboard
                     <ArrowRight size={18} />
@@ -230,7 +230,7 @@ function LandingPage() {
                 ) : (
                   <Link
                     to="/register"
-                    className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-6 py-3.5 text-base font-extrabold text-slate-950 shadow-lg transition hover:bg-cyan-400"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-6 py-3.5 text-base font-extrabold text-slate-950 shadow-lg transition hover:bg-cyan-400 sm:w-auto"
                   >
                     {lang === "hi" ? "फ्री प्रैक्टिस शुरू करें" : "Start Practicing Free"}
                     <ArrowRight size={18} />
@@ -239,7 +239,7 @@ function LandingPage() {
 
                 <a
                   href="#try-demo-quiz"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-base font-bold text-white transition hover:bg-white/20"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-base font-bold text-white transition hover:bg-white/20 sm:w-auto"
                 >
                   <Sparkles size={17} />
                   {lang === "hi" ? "3 प्रश्न अभी हल करें" : "Try 3 Live Questions"}
@@ -256,8 +256,8 @@ function LandingPage() {
                 </p>
                 <p className="mt-1 text-sm font-semibold leading-relaxed text-white/95">
                   {lang === "hi"
-                    ? "आपका सपना सच्ची मेहनत का हक़दार है — विज्ञापनों और रुकावटों का नहीं। यहाँ हल किया गया हर एक सवाल आपको आपके सिलेक्शन के एक कदम और करीब ले जाता है।"
-                    : "Your dream deserves honest practice — not ad popups or costly barriers. Every question you master here brings your selection one step closer."}
+                    ? "देर रात की हर पढ़ाई के पीछे आपका एक सपना और परिवार की उम्मीद जुड़ी है। यहाँ हल किया गया हर सवाल आपको उस पल के एक कदम और करीब ले जाता है।"
+                    : "Behind every late-night study session is a quiet dream and a family's hope. Every question you practice here brings you one honest step closer to that moment."}
                 </p>
               </div>
 
