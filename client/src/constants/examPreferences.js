@@ -152,21 +152,25 @@ export const SUB_EXAM_HUBS = {
     pills: [
       { id: "NTPC", label: "NTPC", patterns: [/\bntpc\b/i] },
       { id: "GROUP_D", label: "Group D", patterns: [/group\s*d/i] },
-      { id: "ALP", label: "ALP", patterns: [/\balp\b/i] },
+      {
+        id: "ALP",
+        label: "ALP",
+        patterns: [
+          /^(?!.*tech(?:nician)?\b.*?(?:gr(?:ade)?\.?\s*[-??]?\s*(?:1|i|3|iii)\b|\bsignal\b)).*\balp\b/i,
+        ],
+      },
       {
         id: "TECH_GR1",
         label: "Tech Gr. I Signal",
         patterns: [
-          /tech(nician)?.*?(gr(ade)?\.?\s*(1|i)\b|signal)/i,
-          /\btechnician\b(?!.*gr(ade)?\.?\s*(3|iii)\b)/i,
+          /tech(?:nician)?\b.*?(?:gr(?:ade)?\.?\s*[-??]?\s*(?:1|i)\b|\bsignal\b)/i,
         ],
       },
       {
         id: "TECH_GR3",
         label: "Tech Gr. III",
         patterns: [
-          /tech(nician)?.*?gr(ade)?\.?\s*(3|iii)\b/i,
-          /\btechnician\b(?!.*(gr(ade)?\.?\s*(1|i)\b|signal))/i,
+          /tech(?:nician)?\b.*?gr(?:ade)?\.?\s*[-??]?\s*(?:3|iii)\b/i,
         ],
       },
       { id: "RPF", label: "RPF", patterns: [/\brpf\b/i] },
@@ -187,8 +191,8 @@ export const SUB_EXAM_HUBS = {
     hubLabel: "Bihar Police & BSSC",
     allLabel: "All Bihar Exams",
     pills: [
-      { id: "POLICE", label: "Bihar Police", patterns: [/bihar\s*police|\bcsbc\b/i] },
-      { id: "DAROGA", label: "Daroga (SI)", patterns: [/daroga|\bbpssc\b|bihar\s*si/i] },
+      { id: "POLICE", label: "Bihar Police", patterns: [/bihar\s*police(?!\s*si\b)|\bcsbc\b/i] },
+      { id: "DAROGA", label: "Daroga (SI)", patterns: [/daroga|\bbpssc\b|bihar\s*(?:police\s*)?si\b/i] },
       { id: "BSSC", label: "BSSC", patterns: [/\bbssc\b|bihar\s*ssc/i] },
       { id: "CIVIL_COURT", label: "Civil Court", patterns: [/civil\s*court/i] },
       { id: "BELTRON", label: "Beltron / DEO", patterns: [/beltron|\bdeo\b/i] },
