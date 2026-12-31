@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { normalizeTargetExam, buildTargetExamFilter } = require("../utils/examAlias");
 const ExcelJS = require("exceljs");
+const { loadWorkbookSafely, prependRowImages } = require("../utils/safeExcelLoader");
 const Question = require("../models/Question");
 
 const asyncHandler = require("../middleware/asyncHandler");
@@ -324,8 +325,7 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Please upload an Excel (.xlsx) file.");
   }
 
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(req.file.buffer);
+  const { workbook, rowImages } = await loadWorkbookSafely(req.file.buffer);
 
   const sheet = workbook.worksheets[0];
   if (!sheet || sheet.rowCount < 2) {
@@ -356,7 +356,13 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
     const subject = getField(row, "subject");
     const chapter = getField(row, "chapter");
     const rawDifficulty = getField(row, "difficulty") || "Medium";
-    const question = getField(row, "question");
+    const rawQuestionText = getField(row, "question");
+    const imgCol = getField(row, "imageUrl") || getField(row, "chartImage");
+    const rowImgs = [
+      ...(rowImages.get(rowNumber) || []),
+      ...(imgCol && /^https?:\/\//i.test(imgCol) ? [imgCol] : []),
+    ];
+    const question = prependRowImages(rawQuestionText, rowImgs);
     const optionA = getField(row, "optionA");
     const optionB = getField(row, "optionB");
     const optionC = getField(row, "optionC");
@@ -367,7 +373,8 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
     const explanation = getField(row, "explanation");
 
     // Fallback to English if Hindi columns were left empty so partial sheets still import cleanly
-    const questionHindi = getField(row, "questionHindi") || question;
+    const rawQuestionHi = getField(row, "questionHindi");
+    const questionHindi = rawQuestionHi ? prependRowImages(rawQuestionHi, rowImgs) : question;
     const optionAHindi = getField(row, "optionAHindi") || optionA;
     const optionBHindi = getField(row, "optionBHindi") || optionB;
     const optionCHindi = getField(row, "optionCHindi") || optionC;

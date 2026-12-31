@@ -1,4 +1,5 @@
 const ExcelJS = require("exceljs");
+const { loadWorkbookSafely, prependRowImages } = require("../utils/safeExcelLoader");
 const multer = require("multer");
 const asyncHandler = require("../middleware/asyncHandler");
 const ApiError = require("../utils/ApiError");
@@ -156,17 +157,14 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
   );
   const sectionDurationsRaw = cellToText(req.body.sectionDurations);
 
-  const workbook = new ExcelJS.Workbook();
+  let workbook;
+  let rowImages = new Map();
   try {
-    await workbook.xlsx.load(req.file.buffer);
+    const loaded = await loadWorkbookSafely(req.file.buffer);
+    workbook = loaded.workbook;
+    rowImages = loaded.rowImages;
   } catch (err) {
     const msg = String(err?.message || "");
-    if (msg.includes("anchors")) {
-      throw new ApiError(
-        400,
-        "Excel file contains embedded charts/drawings which crash ExcelJS. Please remove chart sheets and re-upload."
-      );
-    }
     throw new ApiError(400, `Could not read Excel file: ${msg}`);
   }
 
@@ -213,8 +211,13 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
       getVal(row, ["correctanswer", "correctoption", "answer", "correct"])
     );
 
-    const finalQEn = qEn || qHi;
-    const finalQHi = qHi || qEn;
+    const imgUrlCol = getVal(row, ["imageurl", "chartimage", "questionimage", "diimage"]);
+    const rowImgs = [
+      ...(rowImages.get(r) || []),
+      ...(imgUrlCol && /^https?:\/\//i.test(imgUrlCol) ? [imgUrlCol] : []),
+    ];
+    const finalQEn = prependRowImages(qEn || qHi, rowImgs);
+    const finalQHi = prependRowImages(qHi || qEn, rowImgs);
 
     if (!finalQEn || !optionA || !optionB || !optionC || !optionD || !correctAnswer) {
       skippedRows.push(r);
