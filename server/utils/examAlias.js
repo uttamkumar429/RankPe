@@ -165,6 +165,7 @@ const EXAM_CATEGORY_GROUPS = [
       "SSC - Selection Post",
       "SSC - JE",
     ],
+    isolatedMembers: ["SSC - GD"],
     extraPatterns: [/^ssc\b/i],
   },
   {
@@ -240,8 +241,9 @@ const getExamCategoryGroup = (preferredExam = "") => {
 
   for (const group of EXAM_CATEGORY_GROUPS) {
     if (group.hub.toLowerCase() === low) return group;
-    if (group.members.some((m) => m.toLowerCase() === low)) return group;
     if (group.hubPatterns.some((re) => re.test(cleaned))) return group;
+    if (Array.isArray(group.isolatedMembers) && group.isolatedMembers.some((m) => m.toLowerCase() === low)) return null;
+    if (group.members.some((m) => m.toLowerCase() === low)) return group;
   }
 
   return null;
