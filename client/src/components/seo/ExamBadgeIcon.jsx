@@ -11,13 +11,13 @@ const LOGO_MAP = {
 
 function ExamBadgeIcon({ type = "all-free", size = "md" }) {
   const [imgErr, setImgErr] = useState(false);
-  const dim = size === "lg" ? "h-16 w-16" : "h-14 w-14";
+  const dim = size === "lg" ? "h-20 w-20 sm:h-[84px] sm:w-[84px]" : "h-[72px] w-[72px] sm:h-20 sm:w-20";
   const cfg = LOGO_MAP[type];
 
   if (cfg && !imgErr) {
     return (
       <div
-        className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-1 shadow-sm ${dim}`}
+        className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-sm ${dim}`}
       >
         <img
           src={cfg.src}

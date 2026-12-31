@@ -383,7 +383,7 @@ function LandingPage() {
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200/80 pt-3.5">
                     {hub.links.map((lnk) => (
-                      <Link key={lnk.path} to={lnk.path} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-extrabold text-slate-800 transition hover:border-cyan-500 hover:bg-cyan-50 hover:text-cyan-900">
+                      <Link key={lnk.path} to={lnk.path} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-800 shadow-2xs transition hover:border-cyan-500 hover:bg-cyan-50 hover:text-cyan-900 sm:text-[13px]">
                         {lnk.label}
                         <ArrowRight size={12} />
                       </Link>
