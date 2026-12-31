@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f8fafc"/>
+    </radialGradient>
+    <linearGradient id="goldRing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="treeGreen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#166534"/>
+    </linearGradient>
+    <linearGradient id="brickRed" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b91c1c"/>
+      <stop offset="100%" stop-color="#7f1d1d"/>
+    </linearGradient>
+  </defs>
+  <circle cx="80" cy="80" r="76" fill="url(#bgGrad)" stroke="url(#goldRing)" stroke-width="4.5"/>
+  <circle cx="80" cy="80" r="70" fill="none" stroke="#1e3a8a" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <text x="80" y="25" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="800" fill="#1e3a8a" letter-spacing="0.8">GOVT. OF BIHAR</text>
+  <g fill="url(#treeGreen)">
+    <circle cx="80" cy="48" r="14"/>
+    <circle cx="65" cy="56" r="12"/>
+    <circle cx="95" cy="56" r="12"/>
+    <circle cx="57" cy="68" r="10"/>
+    <circle cx="103" cy="68" r="10"/>
+    <circle cx="71" cy="68" r="12"/>
+    <circle cx="89" cy="68" r="12"/>
+    <circle cx="80" cy="61" r="13"/>
+  </g>
+  <g fill="#fbbf24" opacity="0.92">
+    <circle cx="66" cy="54" r="1.7"/><circle cx="73" cy="46" r="1.7"/><circle cx="80" cy="43" r="1.8"/>
+    <circle cx="87" cy="46" r="1.7"/><circle cx="94" cy="54" r="1.7"/><circle cx="60" cy="66" r="1.6"/>
+    <circle cx="100" cy="66" r="1.6"/><circle cx="72" cy="64" r="1.6"/><circle cx="88" cy="64" r="1.6"/>
+  </g>
+  <path d="M76 74 L74 103 L86 103 L84 74 Z" fill="#78350f"/>
+  <path d="M75 78 L66 71 M85 78 L94 71 M80 76 L80 65" stroke="#78350f" stroke-width="2.4" stroke-linecap="round"/>
+  <g transform="translate(33, 74)" stroke="#b45309" stroke-width="3.2" stroke-linecap="square" fill="none">
+    <line x1="0" y1="-9" x2="0" y2="9"/><line x1="-9" y1="0" x2="9" y2="0"/>
+    <line x1="0" y1="-9" x2="8" y2="-9"/><line x1="9" y1="0" x2="9" y2="8"/>
+    <line x1="0" y1="9" x2="-8" y2="9"/><line x1="-9" y1="0" x2="-9" y2="-8"/>
+  </g>
+  <g transform="translate(127, 74)" stroke="#b45309" stroke-width="3.2" stroke-linecap="square" fill="none">
+    <line x1="0" y1="-9" x2="0" y2="9"/><line x1="-9" y1="0" x2="9" y2="0"/>
+    <line x1="0" y1="-9" x2="8" y2="-9"/><line x1="9" y1="0" x2="9" y2="8"/>
+    <line x1="0" y1="9" x2="-8" y2="9"/><line x1="-9" y1="0" x2="-9" y2="-8"/>
+  </g>
+  <rect x="48" y="102" width="64" height="15" rx="2.5" fill="url(#brickRed)" stroke="#7f1d1d" stroke-width="1"/>
+  <line x1="48" y1="109.5" x2="112" y2="109.5" stroke="#fca5a5" stroke-width="0.9" opacity="0.7"/>
+  <line x1="64" y1="102" x2="64" y2="109.5" stroke="#fca5a5" stroke-width="0.9" opacity="0.7"/>
+  <line x1="80" y1="102" x2="80" y2="109.5" stroke="#fca5a5" stroke-width="0.9" opacity="0.7"/>
+  <line x1="96" y1="102" x2="96" y2="109.5" stroke="#fca5a5" stroke-width="0.9" opacity="0.7"/>
+  <line x1="56" y1="109.5" x2="56" y2="117" stroke="#fca5a5" stroke-width="0.9" opacity="0.7"/>
+  <line x1="72" y1="109.5" x2="72" y2="117" stroke="#fca5a5" stroke-width="0.9" opacity="0.7"/>
+  <line x1="88" y1="109.5" x2="88" y2="117" stroke="#fca5a5" stroke-width="0.9" opacity="0.7"/>
+  <line x1="104" y1="109.5" x2="104" y2="117" stroke="#fca5a5" stroke-width="0.9" opacity="0.7"/>
+  <text x="80" y="136" text-anchor="middle" font-family="'Noto Sans Devanagari', 'Mangal', system-ui, sans-serif" font-size="14.5" font-weight="800" fill="#1e293b">बिहार सरकार</text>
+</svg>

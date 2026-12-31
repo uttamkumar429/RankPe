@@ -9,6 +9,7 @@ import {
   BookOpen,
   FileText,
   Globe,
+  Heart,
   MessageCircle,
   Newspaper,
   NotebookPen,
@@ -246,7 +247,20 @@ function LandingPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-5 space-y-4">
+              {/* Heartfelt Student-Connecting Note */}
+              <div className="rounded-2xl border border-amber-300/30 bg-gradient-to-r from-amber-500/15 via-cyan-500/10 to-transparent px-4 py-3.5 backdrop-blur-sm">
+                <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-200">
+                  <Heart size={13} className="fill-rose-400 text-rose-400" />
+                  {lang === "hi" ? "हर मेहनती छात्र के नाम" : "For Every Serious Aspirant"}
+                </p>
+                <p className="mt-1 text-sm font-semibold leading-relaxed text-white/95">
+                  {lang === "hi"
+                    ? "आपका सपना सच्ची मेहनत का हक़दार है — विज्ञापनों और रुकावटों का नहीं। यहाँ हल किया गया हर एक सवाल आपको आपके सिलेक्शन के एक कदम और करीब ले जाता है।"
+                    : "Your dream deserves honest practice — not ad popups or costly barriers. Every question you master here brings your selection one step closer."}
+                </p>
+              </div>
+
               <div className="rounded-2xl border border-white/15 bg-white/[0.08] p-5 backdrop-blur-sm sm:p-6">
                 <div className="flex items-center justify-between border-b border-white/15 pb-3">
                   <h2 className="text-sm font-extrabold uppercase tracking-wider text-cyan-200 sm:text-base">
