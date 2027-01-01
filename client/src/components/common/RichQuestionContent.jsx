@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import PropTypes from "prop-types";
 import {
   ResponsiveContainer,
@@ -50,12 +50,12 @@ const sanitizeSvg = (rawSvg = "") => {
 
 // Detect English & Hindi explanation section markers (even flattened on 1 line with | or /)
 const SECTION_LABEL_REGEX =
-  /(?:^|[\n\r]+|\s*[|•]\s*|\s+)(Solution|Explanation|Concept|Ranker'?s?\s*Points?|Ranker'?s?\s*Tips?|Ranker'?s?\s*Notes?|Shortcut\s*\/\s*Trick|Shortcut|Trick|Formula|Key\s*Facts?|Key\s*Points?|Important\s*Facts?|Bonus\s*Fact|Trap\s*Alert|Common\s*Trap|Exam\s*Alert|Mistake\s*Alert|Caution|Warning|Exam\s*Tip|Pro\s*Tip|Quick\s*Tip|Memory\s*Trick|Memory\s*Hook|Note|व्याख्या|हल|सिद्धांत|अवधारणा|रैंकर\s*पॉइंट|मुख्य\s*तथ्य|महत्वपूर्ण\s*तथ्य|शॉर्टकट\s*\/\s*ट्रिक|शॉर्टकट|ट्रिक|सूत्र|सावधानी|ध्यान\s*दें|परीक्षा\s*टिप|नोट)\s*[:：]\s*/gi;
+  /(?:^|[\n\r]+|\s*[|â€¢]\s*|\s+)(Solution|Explanation|Concept|Ranker'?s?\s*Points?|Ranker'?s?\s*Tips?|Ranker'?s?\s*Notes?|Shortcut\s*\/\s*Trick|Shortcut|Trick|Formula|Key\s*Facts?|Key\s*Points?|Important\s*Facts?|Bonus\s*Fact|Trap\s*Alert|Common\s*Trap|Exam\s*Alert|Mistake\s*Alert|Caution|Warning|Exam\s*Tip|Pro\s*Tip|Quick\s*Tip|Memory\s*Trick|Memory\s*Hook|Note|à¤µà¥à¤¯à¤¾à¤–à¥à¤¯à¤¾|à¤¹à¤²|à¤¸à¤¿à¤¦à¥à¤§à¤¾à¤‚à¤¤|à¤…à¤µà¤§à¤¾à¤°à¤£à¤¾|à¤°à¥ˆà¤‚à¤•à¤°\s*à¤ªà¥‰à¤‡à¤‚à¤Ÿ|à¤®à¥à¤–à¥à¤¯\s*à¤¤à¤¥à¥à¤¯|à¤®à¤¹à¤¤à¥à¤µà¤ªà¥‚à¤°à¥à¤£\s*à¤¤à¤¥à¥à¤¯|à¤¶à¥‰à¤°à¥à¤Ÿà¤•à¤Ÿ\s*\/\s*à¤Ÿà¥à¤°à¤¿à¤•|à¤¶à¥‰à¤°à¥à¤Ÿà¤•à¤Ÿ|à¤Ÿà¥à¤°à¤¿à¤•|à¤¸à¥‚à¤¤à¥à¤°|à¤¸à¤¾à¤µà¤§à¤¾à¤¨à¥€|à¤§à¥à¤¯à¤¾à¤¨\s*à¤¦à¥‡à¤‚|à¤ªà¤°à¥€à¤•à¥à¤·à¤¾\s*à¤Ÿà¤¿à¤ª|à¤¨à¥‹à¤Ÿ)\s*[:ï¼š]\s*/gi;
 
 const classifySection = (rawLabel = "") => {
   const norm = rawLabel.trim().toLowerCase();
 
-  if (/ranker|रैंकर/.test(norm)) {
+  if (/ranker|à¤°à¥ˆà¤‚à¤•à¤°/.test(norm)) {
     return {
       title: "Ranker's Point",
       boxClass:
@@ -65,7 +65,7 @@ const classifySection = (rawLabel = "") => {
     };
   }
 
-  if (/concept|सिद्धांत|अवधारणा/.test(norm)) {
+  if (/concept|à¤¸à¤¿à¤¦à¥à¤§à¤¾à¤‚à¤¤|à¤…à¤µà¤§à¤¾à¤°à¤£à¤¾/.test(norm)) {
     return {
       title: "Concept",
       boxClass:
@@ -75,9 +75,9 @@ const classifySection = (rawLabel = "") => {
     };
   }
 
-  if (/shortcut|trick|formula|शॉर्टकट|ट्रिक|सूत्र/.test(norm)) {
+  if (/shortcut|trick|formula|à¤¶à¥‰à¤°à¥à¤Ÿà¤•à¤Ÿ|à¤Ÿà¥à¤°à¤¿à¤•|à¤¸à¥‚à¤¤à¥à¤°/.test(norm)) {
     return {
-      title: /शॉर्टकट|ट्रिक|सूत्र/.test(norm) ? rawLabel.trim() : "Shortcut / Trick",
+      title: /à¤¶à¥‰à¤°à¥à¤Ÿà¤•à¤Ÿ|à¤Ÿà¥à¤°à¤¿à¤•|à¤¸à¥‚à¤¤à¥à¤°/.test(norm) ? rawLabel.trim() : "Shortcut / Trick",
       boxClass:
         "rounded-lg border border-emerald-200/80 bg-emerald-50/75 px-3 py-2 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100",
       badgeClass:
@@ -85,7 +85,7 @@ const classifySection = (rawLabel = "") => {
     };
   }
 
-  if (/key\s*fact|key\s*point|important\s*fact|bonus\s*fact|मुख्य\s*तथ्य|महत्वपूर्ण\s*तथ्य|exam\s*tip|pro\s*tip|quick\s*tip|परीक्षा\s*टिप/.test(norm)) {
+  if (/key\s*fact|key\s*point|important\s*fact|bonus\s*fact|à¤®à¥à¤–à¥à¤¯\s*à¤¤à¤¥à¥à¤¯|à¤®à¤¹à¤¤à¥à¤µà¤ªà¥‚à¤°à¥à¤£\s*à¤¤à¤¥à¥à¤¯|exam\s*tip|pro\s*tip|quick\s*tip|à¤ªà¤°à¥€à¤•à¥à¤·à¤¾\s*à¤Ÿà¤¿à¤ª/.test(norm)) {
     return {
       title: rawLabel.trim(),
       boxClass:
@@ -95,7 +95,7 @@ const classifySection = (rawLabel = "") => {
     };
   }
 
-  if (/trap|alert|caution|warning|सावधानी|ध्यान\s*दें/.test(norm)) {
+  if (/trap|alert|caution|warning|à¤¸à¤¾à¤µà¤§à¤¾à¤¨à¥€|à¤§à¥à¤¯à¤¾à¤¨\s*à¤¦à¥‡à¤‚/.test(norm)) {
     return {
       title: rawLabel.trim(),
       boxClass:
@@ -106,7 +106,7 @@ const classifySection = (rawLabel = "") => {
   }
 
   return {
-    title: /व्याख्या|हल|नोट/.test(norm) ? rawLabel.trim() : "Solution",
+    title: /à¤µà¥à¤¯à¤¾à¤–à¥à¤¯à¤¾|à¤¹à¤²|à¤¨à¥‹à¤Ÿ/.test(norm) ? rawLabel.trim() : "Solution",
     boxClass:
       "rounded-lg border border-slate-200/80 bg-white/85 px-3 py-2 text-slate-800 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100",
     badgeClass:
@@ -119,14 +119,14 @@ const parseExplanationSections = (text = "") => {
   if (matches.length === 0) return null;
 
   const hasRichMarker = matches.some((m) =>
-    /ranker|concept|solution|explanation|shortcut|trick|fact|trap|alert|caution|warning|tip|bonus|hook|व्याख्या|अवधारणा|रैंकर|मुख्य\s*तथ्य|शॉर्टकट|ट्रिक|सावधानी/i.test(
+    /ranker|concept|solution|explanation|shortcut|trick|fact|trap|alert|caution|warning|tip|bonus|hook|à¤µà¥à¤¯à¤¾à¤–à¥à¤¯à¤¾|à¤…à¤µà¤§à¤¾à¤°à¤£à¤¾|à¤°à¥ˆà¤‚à¤•à¤°|à¤®à¥à¤–à¥à¤¯\s*à¤¤à¤¥à¥à¤¯|à¤¶à¥‰à¤°à¥à¤Ÿà¤•à¤Ÿ|à¤Ÿà¥à¤°à¤¿à¤•|à¤¸à¤¾à¤µà¤§à¤¾à¤¨à¥€/i.test(
       m[1]
     )
   );
   if (!hasRichMarker) return null;
 
   const sections = [];
-  const leading = text.slice(0, matches[0].index).replace(/[|•\s]+$/g, "").trim();
+  const leading = text.slice(0, matches[0].index).replace(/[|â€¢\s]+$/g, "").trim();
   if (leading) {
     sections.push({
       ...classifySection("Solution"),
@@ -138,7 +138,7 @@ const parseExplanationSections = (text = "") => {
     const label = matches[i][1];
     const bodyStart = matches[i].index + matches[i][0].length;
     const bodyEnd = i + 1 < matches.length ? matches[i + 1].index : text.length;
-    const body = text.slice(bodyStart, bodyEnd).replace(/[|•\s]+$/g, "").trim();
+    const body = text.slice(bodyStart, bodyEnd).replace(/[|â€¢\s]+$/g, "").trim();
     if (!body) continue;
     sections.push({
       ...classifySection(label),
@@ -155,7 +155,7 @@ const parseExplanationSections = (text = "") => {
 // =========================================================================
 const parseNumericCell = (val) => {
   if (val == null) return NaN;
-  const cleaned = String(val).replace(/[,%₹$\s]/g, "");
+  const cleaned = String(val).replace(/[,%â‚¹$\s]/g, "");
   if (!cleaned) return NaN;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : NaN;
@@ -170,7 +170,7 @@ const splitPipeCells = (line = "") =>
     .map((c) => c.trim());
 
 const isPipeDividerRow = (line = "") =>
-  /^[\s|:\-—–]+$/.test(line.trim()) && line.includes("-");
+  /^[\s|:\-â€”â€“]+$/.test(line.trim()) && line.includes("-");
 
 const computeNiceScale = (maxVal) => {
   if (maxVal <= 0) return { yTop: 100, step: 25 };
@@ -292,7 +292,7 @@ function AutoDIChartTableCard({ parsed, className = "" }) {
 
       <div className="my-0.5 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-xs">
         <div className="flex items-center justify-between gap-2.5 bg-[#0E5A6D] px-3.5 py-2 text-[13.5px] font-bold text-white">
-          <span>{chartTitle || headers.join(" — ")}</span>
+          <span>{chartTitle || headers.join(" â€” ")}</span>
           <span className="whitespace-nowrap rounded-full bg-white/20 px-2.5 py-0.5 text-[10.5px] font-semibold">
             {canRenderChart ? "Chart + Table" : "Data Table"}
           </span>
@@ -643,7 +643,7 @@ function DIImageBlock({ src, alt }) {
               className="absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white shadow-md"
               aria-label="Close zoom"
             >
-              ✕
+              âœ•
             </button>
           </div>
         </div>
@@ -687,11 +687,11 @@ const renderTextBlock = (text, keyPrefix, className = "") => {
 };
 
 
-// Auto-heal explanations corrupted into 1-char-per-bullet lines ("- स\n- ं\n- व...")
+// Auto-heal explanations corrupted into 1-char-per-bullet lines ("- à¤¸\n- à¤‚\n- à¤µ...")
 const isSingleCharBulletLine = (line = "") => {
   const s = String(line).replace(/\r$/, "");
-  if (/^-\s?$/.test(s)) return true;
-  if (/^-\s[^\s]$/.test(s)) return true;
+  if (/^-\s*$/.test(s)) return true;
+  if (/^-\s[^\s]$/u.test(s)) return true;
   return false;
 };
 
@@ -714,7 +714,7 @@ const healCharSplitBullets = (rawText = "") => {
         let joined = "";
         for (let k = i; k < j; k += 1) {
           const s = lines[k].replace(/\r$/, "");
-          if (/^-\s?$/.test(s)) {
+          if (/^-\s*$/.test(s)) {
             joined += " ";
           } else {
             joined += s.slice(2);
@@ -790,3 +790,4 @@ RichQuestionContent.propTypes = {
 };
 
 export default RichQuestionContent;
+
