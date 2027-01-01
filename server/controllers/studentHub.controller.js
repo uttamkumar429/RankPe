@@ -174,6 +174,17 @@ const SSC_COMMON_NON_GD_EXAMS = [
   "SSC - JE",
 ];
 
+const RAILWAY_CORE_4_EXAMS = [
+  "Railway - Group D",
+  "Railway - ALP",
+  "Railway - Technician Grade III",
+  "Railway - Technician Grade I Signal",
+];
+
+const isRailwayCore4Chapter = (targetExam = "") => {
+  const s = String(targetExam || "").trim();
+  return /group\s*d/i.test(s) && (/\balp\b/i.test(s) || /tech(?:nician)?/i.test(s));
+};
 const isCommonSSCChapter = (targetExam = "") =>
   /^ssc\s*(exams?|common|all)$/i.test(String(targetExam || "").trim());
 
@@ -324,7 +335,9 @@ exports.getChapters = asyncHandler(async (req, res) => {
     .filter((ch) => ch.totalQuestions >= 15)
     .map((ch) => ({
       targetExam: ch.targetExam,
-      targetExams: isCommonSSCChapter(ch.targetExam)
+      targetExams: isRailwayCore4Chapter(ch.targetExam)
+        ? RAILWAY_CORE_4_EXAMS
+        : isCommonSSCChapter(ch.targetExam)
         ? SSC_COMMON_NON_GD_EXAMS
         : ch.targetExam
         ? [ch.targetExam]

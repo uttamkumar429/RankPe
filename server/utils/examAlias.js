@@ -14,6 +14,14 @@ const EXAM_ALIAS_RULES = [
     ],
   },
   {
+    canonical: "Railway - Group D, ALP & Technician",
+    patterns: [
+      /(?:railway|rr[bc]).*group\s*d.*(?:\balp\b|tech(?:nician)?)/i,
+      /group\s*d\s*[,&\/]\s*alp/i,
+      /^railway\s*[-–—]?\s*group\s*d\s*,\s*alp\s*(&|and)\s*technician$/i,
+    ],
+  },
+  {
     canonical: "Railway - Group D",
     patterns: [
       /^railway\s*[-–—]?\s*group\s*d/i,
@@ -173,6 +181,7 @@ const EXAM_CATEGORY_GROUPS = [
     hubPatterns: [/^railway\s*exams?$/i, /^rrb\s*exams?$/i, /^all\s*railway$/i],
     members: [
       "Railway - NTPC",
+      "Railway - Group D, ALP & Technician",
       "Railway - Group D",
       "Railway - ALP & Technician",
       "Railway - RPF (Constable / SI)",
