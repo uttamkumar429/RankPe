@@ -344,6 +344,27 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
     return cellToText(row.getCell(col).value);
   };
 
+  // v22: Optional Multi-Exam visibility array from Admin Upload Checkboxes
+  let parsedVisibleInExams = [];
+  try {
+    const rawVis = req.body?.visibleInExams;
+    if (Array.isArray(rawVis)) {
+      parsedVisibleInExams = rawVis;
+    } else if (typeof rawVis === "string" && rawVis.trim()) {
+      const trimmed = rawVis.trim();
+      parsedVisibleInExams = trimmed.startsWith("[") ? JSON.parse(trimmed) : trimmed.split(",");
+    }
+  } catch {
+    parsedVisibleInExams = [];
+  }
+  parsedVisibleInExams = Array.from(
+    new Set(
+      parsedVisibleInExams
+        .map((e) => normalizeTargetExam(String(e || "").trim()) || String(e || "").trim())
+        .filter(Boolean)
+    )
+  );
+
   const validDocs = [];
   const errors = [];
 
@@ -432,7 +453,8 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
     }
 
     validDocs.push({
-      targetExam,
+      targetExam: targetExam || parsedVisibleInExams[0] || "",
+      visibleInExams: parsedVisibleInExams,
       subject,
       chapter,
       difficulty,

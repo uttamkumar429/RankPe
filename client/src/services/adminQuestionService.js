@@ -47,7 +47,7 @@ const adminQuestionService = {
     return response;
   },
 
-  bulkImportQuestions: async (file, targetExam = "", replaceExisting = false) => {
+  bulkImportQuestions: async (file, targetExam = "", replaceExisting = false, visibleInExams = []) => {
     const formData = new FormData();
     formData.append("file", file);
     if (targetExam) {
@@ -55,6 +55,9 @@ const adminQuestionService = {
     }
     if (replaceExisting) {
       formData.append("replaceExisting", "true");
+    }
+    if (Array.isArray(visibleInExams) && visibleInExams.length > 0) {
+      formData.append("visibleInExams", JSON.stringify(visibleInExams));
     }
 
     const response = await api.post("/questions/bulk/import", formData, {

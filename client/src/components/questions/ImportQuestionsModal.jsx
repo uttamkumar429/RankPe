@@ -12,12 +12,53 @@ import { toast } from "sonner";
 import adminQuestionService from "../../services/adminQuestionService";
 import { EXAM_PREFERENCE_GROUPS } from "../../constants/examPreferences";
 
+const SHARED_EXAM_OPTIONS = [
+  "SSC - CGL",
+  "SSC - CHSL",
+  "SSC - MTS",
+  "SSC - GD",
+  "SSC - CPO",
+  "SSC - Steno",
+  "SSC - Selection Post",
+  "SSC - JE",
+  "Railway - Group D",
+  "Railway - ALP",
+  "Railway - Technician Grade III",
+  "Railway - Technician Grade I Signal",
+  "Railway - NTPC",
+  "Railway - Station Master",
+];
+
+const SHARED_EXAM_PRESETS = [
+  {
+    label: "SSC Maths (CGL, CHSL, CPO, Sel. Post)",
+    exams: ["SSC - CGL", "SSC - CHSL", "SSC - CPO", "SSC - Selection Post"],
+  },
+  {
+    label: "SSC English (6 Exams, No GD/JE)",
+    exams: ["SSC - CGL", "SSC - CHSL", "SSC - MTS", "SSC - CPO", "SSC - Steno", "SSC - Selection Post"],
+  },
+  {
+    label: "SSC Common GK/Reas (7 Exams, No GD)",
+    exams: ["SSC - CGL", "SSC - CHSL", "SSC - MTS", "SSC - CPO", "SSC - Steno", "SSC - Selection Post", "SSC - JE"],
+  },
+  {
+    label: "Railway Core 4 (Group D, ALP, Tech III & I)",
+    exams: ["Railway - Group D", "Railway - ALP", "Railway - Technician Grade III", "Railway - Technician Grade I Signal"],
+  },
+];
 function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
   const fileInputRef = useRef(null);
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [targetExam, setTargetExam] = useState("");
   const [replaceExisting, setReplaceExisting] = useState(false);
+  const [selectedVisibleExams, setSelectedVisibleExams] = useState([]);
+  const toggleVisibleExam = (exam) => {
+    setSelectedVisibleExams((prev) =>
+      prev.includes(exam) ? prev.filter((x) => x !== exam) : [...prev, exam]
+    );
+  };
   const [downloading, setDownloading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState(null);
@@ -29,6 +70,7 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
     setSelectedFile(null);
     setTargetExam("");
     setReplaceExisting(false);
+    setSelectedVisibleExams([]);
     setResult(null);
     onClose?.();
   };
@@ -81,7 +123,8 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
       const response = await adminQuestionService.bulkImportQuestions(
         selectedFile,
         targetExam,
-        replaceExisting
+        replaceExisting,
+        selectedVisibleExams
       );
       const data = response?.data || {};
       setResult(data);
@@ -200,6 +243,60 @@ function ImportQuestionsModal({ isOpen, onClose, onSuccess }) {
             <p className="mt-1 text-xs text-slate-500">
               Leave on Auto-detect if your Excel already has a targetExam column, or pick an exam here to force all imported rows into it.
             </p>
+          </div>
+
+          {/* Step 2B: Multi-Exam Visibility Checkboxes (Big-Platform Tagging) */}
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-indigo-950">
+                Show in Multiple Exams (Optional — Shared Chapter Bank)
+              </p>
+              {selectedVisibleExams.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedVisibleExams([])}
+                  className="text-[11px] font-semibold text-indigo-700 hover:underline"
+                >
+                  Clear ({selectedVisibleExams.length})
+                </button>
+              )}
+            </div>
+            <p className="mt-0.5 text-[11px] text-indigo-900/75">
+              Tick all exams where this chapter should appear. Unticked exams (like SSC GD or MTS) stay 100% excluded automatically.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {SHARED_EXAM_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => setSelectedVisibleExams(preset.exams)}
+                  className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-800 transition hover:bg-indigo-100 disabled:opacity-60"
+                >
+                  + {preset.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {SHARED_EXAM_OPTIONS.map((exam) => {
+                const active = selectedVisibleExams.includes(exam);
+                return (
+                  <button
+                    key={exam}
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => toggleVisibleExam(exam)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      active
+                        ? "border-indigo-600 bg-indigo-600 text-white"
+                        : "border-slate-300 bg-white text-slate-700 hover:border-indigo-400"
+                    }`}
+                  >
+                    {active ? "✓ " : ""}{exam.replace("Railway - ", "").replace("SSC - ", "SSC ")}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Optional Replace Existing Chapter Questions */}

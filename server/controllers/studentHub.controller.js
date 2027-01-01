@@ -256,8 +256,9 @@ exports.getChapters = asyncHandler(async (req, res) => {
   const examFilter = buildTargetExamFilter(preferredExam);
   const excludedMockQuestionIds = await getMockTestQuestionIds();
 
+  // v22_VISIBLE_IN_EXAMS: match either legacy targetExam OR multi-exam visibleInExams array
   const chapterMatch = {
-    targetExam: examFilter,
+    $or: [{ targetExam: examFilter }, { visibleInExams: examFilter }],
     subject: { $exists: true, $ne: "" },
     chapter: { $exists: true, $ne: "" },
     ...(excludedMockQuestionIds.length > 0
@@ -277,6 +278,7 @@ exports.getChapters = asyncHandler(async (req, res) => {
           chapter: "$chapter",
         },
         totalQuestions: { $sum: 1 },
+        visibleInExamsSets: { $addToSet: "$visibleInExams" },
         easyCount: {
           $sum: { $cond: [{ $eq: ["$difficulty", "Easy"] }, 1, 0] },
         },
@@ -295,6 +297,7 @@ exports.getChapters = asyncHandler(async (req, res) => {
         subject: "$_id.subject",
         chapter: "$_id.chapter",
         totalQuestions: 1,
+        visibleInExamsSets: 1,
         easyCount: 1,
         mediumCount: 1,
         hardCount: 1,
@@ -311,6 +314,14 @@ exports.getChapters = asyncHandler(async (req, res) => {
     const cleanChap = String(row.chapter || "").trim();
     if (!normSubj || !cleanChap) continue;
     const key = `${normExam.toLowerCase()}|||${normSubj.toLowerCase()}|||${cleanChap.toLowerCase()}`;
+    const rowVisibleExams = Array.from(
+      new Set(
+        (Array.isArray(row.visibleInExamsSets) ? row.visibleInExamsSets : [])
+          .flat()
+          .map((e) => normalizeTargetExam(String(e || "").trim()) || String(e || "").trim())
+          .filter(Boolean)
+      )
+    );
     const existing = mergedMap.get(key);
 
     if (!existing) {
@@ -322,12 +333,16 @@ exports.getChapters = asyncHandler(async (req, res) => {
         easyCount: row.easyCount || 0,
         mediumCount: row.mediumCount || 0,
         hardCount: row.hardCount || 0,
+        visibleInExams: [...rowVisibleExams],
       });
     } else {
       existing.totalQuestions += row.totalQuestions || 0;
       existing.easyCount += row.easyCount || 0;
       existing.mediumCount += row.mediumCount || 0;
       existing.hardCount += row.hardCount || 0;
+      if (rowVisibleExams.length > 0) {
+        existing.visibleInExams = Array.from(new Set([...(existing.visibleInExams || []), ...rowVisibleExams]));
+      }
     }
   }
 
@@ -335,7 +350,9 @@ exports.getChapters = asyncHandler(async (req, res) => {
     .filter((ch) => ch.totalQuestions >= 15)
     .map((ch) => ({
       targetExam: ch.targetExam,
-      targetExams: isRailwayCore4Chapter(ch.targetExam)
+      targetExams: Array.isArray(ch.visibleInExams) && ch.visibleInExams.length > 0
+        ? ch.visibleInExams
+        : isRailwayCore4Chapter(ch.targetExam)
         ? RAILWAY_CORE_4_EXAMS
         : isCommonSSCChapter(ch.targetExam)
         ? SSC_COMMON_NON_GD_EXAMS
@@ -466,9 +483,9 @@ const findChapterQuestionsResilient = async ({
   const hubExamFilter = preferredExam ? buildTargetExamFilter(preferredExam) : exactExamFilter;
   const subjectFilter = buildSubjectMatchFilter(subject);
 
-  // Tier 1: Exact/variant targetExam + normalized subject + chapter
+  // Tier 1: Exact/variant targetExam OR visibleInExams + normalized subject + chapter
   let query = {
-    targetExam: exactExamFilter,
+    $or: [{ targetExam: exactExamFilter }, { visibleInExams: exactExamFilter }],
     subject: subjectFilter,
     chapter: chapterRegex,
     ...notMockClause,
@@ -479,7 +496,7 @@ const findChapterQuestionsResilient = async ({
   // Tier 2: Exact same hub/exam filter used by getChapters() + normalized subject + chapter
   if (hubExamFilter) {
     query = {
-      targetExam: hubExamFilter,
+      $or: [{ targetExam: hubExamFilter }, { visibleInExams: hubExamFilter }],
       subject: subjectFilter,
       chapter: chapterRegex,
       ...notMockClause,
@@ -489,7 +506,7 @@ const findChapterQuestionsResilient = async ({
 
     // Tier 3: Same hub/exam filter + chapter only (guards against custom Excel subject aliases)
     query = {
-      targetExam: hubExamFilter,
+      $or: [{ targetExam: hubExamFilter }, { visibleInExams: hubExamFilter }],
       chapter: chapterRegex,
       ...notMockClause,
     };
