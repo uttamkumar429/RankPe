@@ -332,9 +332,28 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
       dupQuery.targetExam = { $in: ["", null] };
     }
 
-    const exists = await Test.findOne(dupQuery).lean();
+    // v23_NO_TIMESTAMP_DUPLICATES: Prevent accidental double-upload duplicates & auto-number cleanly
+    let exists = await Test.findOne(dupQuery).select("_id title questions").lean();
     if (exists) {
-      title = `${title} (${Date.now().toString().slice(-4)})`;
+      const existingFirstId = (exists.questions || [])[0];
+      const existingFirstQ = existingFirstId
+        ? await Question.findById(existingFirstId).select("question").lean()
+        : null;
+      const incomingFirstText = String(chunk[0]?.question || "").trim().slice(0, 120).toLowerCase();
+      const existingFirstText = String(existingFirstQ?.question || "").trim().slice(0, 120).toLowerCase();
+      if (incomingFirstText && existingFirstText && incomingFirstText === existingFirstText) {
+        // Exact duplicate upload (double-click / retry) — clean up newly inserted chunk questions and skip
+        await Question.deleteMany({ _id: { $in: chunk.map((q) => q._id) } });
+        continue;
+      }
+      // Different questions with colliding mockNum -> advance to next clean unused mock number
+      let nextNum = mockNum + 1;
+      while (exists) {
+        title = `${baseTitle} ${nextNum}`.trim();
+        dupQuery.title = { $regex: `^${escapeRegex(title)}$`, $options: "i" };
+        exists = await Test.findOne(dupQuery).select("_id").lean();
+        nextNum += 1;
+      }
     }
 
     const testPayload = {
