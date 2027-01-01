@@ -13,8 +13,14 @@ const PUBLIC_AUTH_PATHS = [
   "/auth/reset-password",
 ];
 
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+const MAX_GET_RETRIES = 2;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 30000,
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
@@ -35,17 +41,31 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response Interceptor
+// Response Interceptor with silent auto-retry on transient Render wake-up / network blips
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    const requestUrl = error.config?.url || "";
+  async (error) => {
+    const config = error.config || {};
+    const status = error.response?.status;
+    const method = String(config.method || "get").toLowerCase();
+    const isTransient = !error.response || RETRYABLE_STATUSES.has(status);
+
+    if (method === "get" && isTransient) {
+      config.__retryCount = config.__retryCount || 0;
+      if (config.__retryCount < MAX_GET_RETRIES) {
+        config.__retryCount += 1;
+        await sleep(1200 * config.__retryCount);
+        return api(config);
+      }
+    }
+
+    const requestUrl = config.url || "";
     const isPublicAuthRequest = PUBLIC_AUTH_PATHS.some((path) =>
       requestUrl.includes(path)
     );
 
     if (
-      error.response?.status === 401 &&
+      status === 401 &&
       !isPublicAuthRequest &&
       window.location.pathname !== "/login"
     ) {

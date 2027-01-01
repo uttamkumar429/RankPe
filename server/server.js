@@ -6,10 +6,7 @@ const app = require("./app");
 const connectDB = require("./config/db");
 
 const PORT = process.env.PORT || 5000;
-
-const server = app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+let server = null;
 
 const gracefulShutdown = async (signal) => {
   console.log(`\n${signal} received. Shutting down gracefully...`);
@@ -18,16 +15,19 @@ const gracefulShutdown = async (signal) => {
     await mongoose.connection.close();
     console.log("MongoDB connection closed.");
 
-    server.close(() => {
-      console.log("Server closed.");
+    if (server) {
+      server.close(() => {
+        console.log("Server closed.");
+        process.exit(0);
+      });
+    } else {
       process.exit(0);
-    });
+    }
   } catch (error) {
     console.error(
       "Error during graceful shutdown:",
       error?.message || error
     );
-
     process.exit(1);
   }
 };
@@ -35,11 +35,13 @@ const gracefulShutdown = async (signal) => {
 process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 
-connectDB().catch((error) => {
-  console.error(
-    "Database connection failed:",
-    error?.message || error
-  );
-
-  process.exit(1);
-});
+connectDB()
+  .then(() => {
+    server = app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
+    });
+  })
+  .catch((error) => {
+    console.error("Database connection failed:", error?.message || error);
+    process.exit(1);
+  });

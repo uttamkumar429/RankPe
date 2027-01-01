@@ -686,8 +686,57 @@ const renderTextBlock = (text, keyPrefix, className = "") => {
   );
 };
 
+
+// Auto-heal explanations corrupted into 1-char-per-bullet lines ("- स\n- ं\n- व...")
+const isSingleCharBulletLine = (line = "") => {
+  const s = String(line).replace(/\r$/, "");
+  if (/^-\s?$/.test(s)) return true;
+  if (/^-\s[^\s]$/.test(s)) return true;
+  return false;
+};
+
+const healCharSplitBullets = (rawText = "") => {
+  if (!rawText || typeof rawText !== "string") return rawText;
+  if (!rawText.includes("\n-")) return rawText;
+
+  const lines = rawText.split(/\r?\n/);
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    if (isSingleCharBulletLine(lines[i])) {
+      let j = i;
+      while (j < lines.length && isSingleCharBulletLine(lines[j])) {
+        j += 1;
+      }
+      const runLen = j - i;
+      if (runLen >= 6) {
+        let joined = "";
+        for (let k = i; k < j; k += 1) {
+          const s = lines[k].replace(/\r$/, "");
+          if (/^-\s?$/.test(s)) {
+            joined += " ";
+          } else {
+            joined += s.slice(2);
+          }
+        }
+        out.push(joined.replace(/\s{2,}/g, " ").trim());
+      } else {
+        for (let k = i; k < j; k += 1) out.push(lines[k]);
+      }
+      i = j;
+    } else {
+      out.push(lines[i]);
+      i += 1;
+    }
+  }
+
+  return out.join("\n");
+};
+
 function RichQuestionContent({ content = "", className = "", svgClassName = "" }) {
-  const text = typeof content === "string" ? content : String(content ?? "");
+  const rawText = typeof content === "string" ? content : String(content ?? "");
+  const text = healCharSplitBullets(rawText);
   if (!text) return null;
 
   const hasRichBlock =
