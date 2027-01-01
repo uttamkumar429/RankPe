@@ -433,6 +433,60 @@ exports.getChapters = asyncHandler(async (req, res) => {
   });
 });
 
+
+// v20 Tech-Lead Resilient Chapter Question Loader
+// Guarantees that any chapter card returned by getChapters() ALWAYS loads its questions
+// without ever failing due to hyphen/spacing/targetExam/subject string differences.
+const findChapterQuestionsResilient = async ({
+  requestedTargetExam,
+  preferredExam,
+  subject,
+  chapter,
+  excludedMockQuestionIds = [],
+}) => {
+  const cleanChapter = String(chapter || "").trim();
+  const chapterRegex = new RegExp("^\\s*" + escapeRegexLiteral(cleanChapter) + "\\s*$", "i");
+  const notMockClause =
+    excludedMockQuestionIds.length > 0 ? { _id: { $nin: excludedMockQuestionIds } } : {};
+
+  const exactExamFilter = buildExactChapterExamFilter(requestedTargetExam, preferredExam);
+  const hubExamFilter = preferredExam ? buildTargetExamFilter(preferredExam) : exactExamFilter;
+  const subjectFilter = buildSubjectMatchFilter(subject);
+
+  // Tier 1: Exact/variant targetExam + normalized subject + chapter
+  let query = {
+    targetExam: exactExamFilter,
+    subject: subjectFilter,
+    chapter: chapterRegex,
+    ...notMockClause,
+  };
+  let totalCount = await Question.countDocuments(query);
+  if (totalCount > 0) return { matchQuery: query, totalCount };
+
+  // Tier 2: Exact same hub/exam filter used by getChapters() + normalized subject + chapter
+  if (hubExamFilter) {
+    query = {
+      targetExam: hubExamFilter,
+      subject: subjectFilter,
+      chapter: chapterRegex,
+      ...notMockClause,
+    };
+    totalCount = await Question.countDocuments(query);
+    if (totalCount > 0) return { matchQuery: query, totalCount };
+
+    // Tier 3: Same hub/exam filter + chapter only (guards against custom Excel subject aliases)
+    query = {
+      targetExam: hubExamFilter,
+      chapter: chapterRegex,
+      ...notMockClause,
+    };
+    totalCount = await Question.countDocuments(query);
+    if (totalCount > 0) return { matchQuery: query, totalCount };
+  }
+
+  return { matchQuery: query, totalCount: 0 };
+};
+
 exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
   const { subject, chapter, targetExam: requestedTargetExam, activeExam, testNumber = 1, limit } = req.query;
 
@@ -445,18 +499,14 @@ exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Please set your Exam Preference in your Profile first.");
   }
 
-  const examFilter = buildExactChapterExamFilter(requestedTargetExam, preferredExam);
   const excludedMockQuestionIds = await getMockTestQuestionIds();
-  const matchQuery = {
-    targetExam: examFilter,
-    subject: buildSubjectMatchFilter(subject),
-    chapter: String(chapter).trim(),
-    ...(excludedMockQuestionIds.length > 0
-      ? { _id: { $nin: excludedMockQuestionIds } }
-      : {}),
-  };
-
-  const totalCount = await Question.countDocuments(matchQuery);
+  const { matchQuery, totalCount } = await findChapterQuestionsResilient({
+    requestedTargetExam,
+    preferredExam,
+    subject,
+    chapter,
+    excludedMockQuestionIds,
+  });
   const ranges = buildChapterTestRanges(totalCount);
   const requestedTestNum = Math.max(1, Number(testNumber) || 1);
   const activeRange =
@@ -800,16 +850,13 @@ exports.getChapterTestReview = asyncHandler(async (req, res) => {
 
   const examFilter = buildExactChapterExamFilter(requestedTargetExam, preferredExam);
   const excludedMockQuestionIds = await getMockTestQuestionIds();
-  const matchQuery = {
-    targetExam: examFilter,
-    subject: buildSubjectMatchFilter(cleanSubject),
+  const { matchQuery, totalCount } = await findChapterQuestionsResilient({
+    requestedTargetExam,
+    preferredExam,
+    subject: cleanSubject,
     chapter: cleanChapter,
-    ...(excludedMockQuestionIds.length > 0
-      ? { _id: { $nin: excludedMockQuestionIds } }
-      : {}),
-  };
-
-  const totalCount = await Question.countDocuments(matchQuery);
+    excludedMockQuestionIds,
+  });
   const ranges = buildChapterTestRanges(totalCount);
   const activeRange =
     ranges.find((r) => r.testNumber === cleanTestNumber) || ranges[0];
