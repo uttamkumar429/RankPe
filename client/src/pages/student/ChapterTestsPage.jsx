@@ -305,6 +305,13 @@ function ChapterTestsPage() {
     });
   };
 
+  const getActiveExamContext = (chapterItem) => {
+    if (subExamFilter && subExamFilter !== "ALL") {
+      return FULL_EXAM_BADGE_LABELS[subExamFilter] || subExamFilter;
+    }
+    return preferredExam || chapterItem?.targetExam || "";
+  };
+
   const handleStartPractice = async (
     chapterItem,
     testNum = 1,
@@ -319,6 +326,7 @@ function ChapterTestsPage() {
         subject: chapterItem.subject,
         chapter: chapterItem.chapter,
         targetExam: chapterItem.targetExam,
+        activeExam: getActiveExamContext(chapterItem),
         testNumber: testNum,
       });
 
@@ -372,6 +380,7 @@ function ChapterTestsPage() {
           subject: chapterItem.subject,
           chapter: chapterItem.chapter,
           targetExam: chapterItem.targetExam,
+          activeExam: getActiveExamContext(chapterItem),
           testNumber: testNum,
         });
       } catch {
@@ -380,6 +389,7 @@ function ChapterTestsPage() {
           subject: chapterItem.subject,
           chapter: chapterItem.chapter,
           targetExam: chapterItem.targetExam,
+          activeExam: getActiveExamContext(chapterItem),
           testNumber: testNum,
         });
         if (qData?.questions?.length) {

@@ -154,7 +154,7 @@ const EXAM_ALIAS_RULES = [
 const EXAM_CATEGORY_GROUPS = [
   {
     hub: "SSC Exams",
-    hubPatterns: [/^ssc\s*exams?$/i, /^all\s*ssc$/i],
+    hubPatterns: [/^ssc\s*exams?$/i, /^all\s*ssc$/i, /^ssc\s*common$/i],
     members: [
       "SSC - CGL",
       "SSC - CHSL",

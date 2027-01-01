@@ -161,6 +161,60 @@ const escapeRegexLiteral = (str = "") =>
 
 // Strict single-bucket exam filter so SSC CGL/CHSL questions never mix with SSC GD
 // and Railway Group D/ALP/Technician questions never mix with NTPC
+
+// Common SSC chapters (uploaded once under targetExam = "SSC Exams" / "SSC Common")
+// Shared across all SSC exams EXCEPT SSC GD (which has its own dedicated chapter bank)
+const SSC_COMMON_NON_GD_EXAMS = [
+  "SSC - CGL",
+  "SSC - CHSL",
+  "SSC - MTS",
+  "SSC - CPO",
+  "SSC - Steno",
+  "SSC - Selection Post",
+  "SSC - JE",
+];
+
+const isCommonSSCChapter = (targetExam = "") =>
+  /^ssc\s*(exams?|common|all)$/i.test(String(targetExam || "").trim());
+
+// Dynamic exam-wise official marking scheme for shared/common SSC Chapter Tests
+const resolveDynamicMarkingScheme = (activeExam = "") => {
+  const raw = String(activeExam || "").trim();
+  if (!raw) return null;
+  const low = raw.toLowerCase();
+
+  if (/\bmts\b/.test(low)) {
+    return { exam: "SSC - MTS", marks: 3, negativeMarks: 1 };
+  }
+  if (/\b(cgl|chsl)\b/.test(low) || /selection[\s_\-]*post/.test(low)) {
+    return { exam: normalizeTargetExam(raw) || raw, marks: 2, negativeMarks: 0.5 };
+  }
+  if (/\b(cpo|steno|stenographer|je)\b/.test(low) || /ssc[\s_\-]*je/.test(low)) {
+    return { exam: normalizeTargetExam(raw) || raw, marks: 1, negativeMarks: 0.25 };
+  }
+  return null;
+};
+
+const applyDynamicMarkingToQuestions = (questions = [], chapterTargetExam = "", activeExam = "", preferredExam = "") => {
+  if (!Array.isArray(questions) || questions.length === 0) {
+    return { questions, markingScheme: null };
+  }
+  if (!isCommonSSCChapter(chapterTargetExam)) {
+    return { questions, markingScheme: null };
+  }
+  const examContext = String(activeExam || "").trim() || String(preferredExam || "").trim();
+  const scheme = resolveDynamicMarkingScheme(examContext);
+  if (!scheme) {
+    return { questions, markingScheme: null };
+  }
+  const updated = questions.map((q) => ({
+    ...q,
+    marks: scheme.marks,
+    negativeMarks: scheme.negativeMarks,
+  }));
+  return { questions: updated, markingScheme: scheme };
+};
+
 const buildExactChapterExamFilter = (requestedTargetExam, preferredExam) => {
   const cleanReq = String(requestedTargetExam || "").trim();
   if (!cleanReq) {
@@ -270,7 +324,11 @@ exports.getChapters = asyncHandler(async (req, res) => {
     .filter((ch) => ch.totalQuestions >= 15)
     .map((ch) => ({
       targetExam: ch.targetExam,
-      targetExams: ch.targetExam ? [ch.targetExam] : [],
+      targetExams: isCommonSSCChapter(ch.targetExam)
+        ? SSC_COMMON_NON_GD_EXAMS
+        : ch.targetExam
+        ? [ch.targetExam]
+        : [],
       isCommon: false,
       subject: ch.subject,
       chapter: ch.chapter,
@@ -376,7 +434,7 @@ exports.getChapters = asyncHandler(async (req, res) => {
 });
 
 exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
-  const { subject, chapter, targetExam: requestedTargetExam, testNumber = 1, limit } = req.query;
+  const { subject, chapter, targetExam: requestedTargetExam, activeExam, testNumber = 1, limit } = req.query;
 
   if (!subject || !chapter) {
     throw new ApiError(400, "Subject and chapter are required.");
@@ -424,13 +482,21 @@ exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
 
   const bookmarkedIds = new Set(bookmarks.map((b) => String(b.question)));
 
+  const { questions: markedQuestions, markingScheme } = applyDynamicMarkingToQuestions(
+    questions,
+    requestedTargetExam,
+    activeExam,
+    preferredExam
+  );
+
   return successResponse(res, 200, "Chapter practice questions loaded.", {
     subject,
     chapter,
     testNumber: activeRange.testNumber,
     totalTests: ranges.length || 1,
-    total: questions.length,
-    questions,
+    total: markedQuestions.length,
+    questions: markedQuestions,
+    markingScheme,
     bookmarkedIds: [...bookmarkedIds],
   });
 });
@@ -718,7 +784,7 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
 });
 
 exports.getChapterTestReview = asyncHandler(async (req, res) => {
-  const { subject, chapter, targetExam: requestedTargetExam, testNumber = 1 } = req.query;
+  const { subject, chapter, targetExam: requestedTargetExam, activeExam, testNumber = 1 } = req.query;
   const cleanSubject = normalizeChapterSubject(subject);
   const cleanChapter = String(chapter || "").trim();
   const cleanTestNumber = Math.max(1, Number(testNumber) || 1);
@@ -768,6 +834,14 @@ exports.getChapterTestReview = asyncHandler(async (req, res) => {
   })
     .sort({ updatedAt: -1 })
     .lean();
+
+  const { questions: markedReviewQuestions } = applyDynamicMarkingToQuestions(
+    questions,
+    requestedTargetExam,
+    activeExam,
+    preferredExam
+  );
+  questions.splice(0, questions.length, ...markedReviewQuestions);
 
   const questionIds = questions.map((q) => q._id);
   const bookmarks = await BookmarkedQuestion.find({
