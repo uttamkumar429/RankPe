@@ -1,6 +1,32 @@
 const mongoose = require("mongoose");
 const ExamAttempt = require("../models/ExamAttempt");
 const TestSnapshot = require("../models/TestSnapshot");
+
+// RANKPE_V27_STUDENT_SERVICE_SPEED: Immutable TestSnapshot RAM cache (10 min TTL, max 60 docs)
+const SNAPSHOT_CACHE_TTL_MS = 10 * 60 * 1000;
+const SNAPSHOT_CACHE_MAX = 60;
+const snapshotDocCache = new Map();
+
+const getCachedFullSnapshot = async (snapshotId) => {
+  const key = String(snapshotId || "");
+  if (!key) return null;
+  const now = Date.now();
+  const cached = snapshotDocCache.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.doc;
+  }
+  const doc = await TestSnapshot.findById(key)
+    .select("_id testId title subject duration endTime totalQuestions totalMarks questions")
+    .lean();
+  if (doc) {
+    if (snapshotDocCache.size >= SNAPSHOT_CACHE_MAX) {
+      const oldest = snapshotDocCache.keys().next().value;
+      if (oldest) snapshotDocCache.delete(oldest);
+    }
+    snapshotDocCache.set(key, { doc, expiresAt: now + SNAPSHOT_CACHE_TTL_MS });
+  }
+  return doc;
+};
 const Test = require("../models/Test");
 const Profile = require("../models/Profile");
 const { buildTargetExamFilter } = require("../utils/examAlias");
@@ -2080,24 +2106,19 @@ if (attempt.status !== "IN-PROGRESS") {
   // 4. Load Test Snapshot
   // --------------------------------------
 
-  const snapshot = await TestSnapshot.findById(
-    attempt.testSnapshot
-  )
-    .select(
-      "_id duration endTime totalQuestions totalMarks"
-    )
-    .lean();
+  const [snapshot, answers, passPercentagePrefetch] = await Promise.all([
+    TestSnapshot.findById(attempt.testSnapshot)
+      .select("_id duration endTime totalQuestions totalMarks")
+      .lean(),
+    StudentAnswer.find({ attempt: attempt._id })
+      .select("selectedAnswer isCorrect marksAwarded negativeMarksAwarded")
+      .lean(),
+    getNumberSetting(SETTING_KEYS.PASS_PERCENTAGE),
+  ]);
 
   if (!snapshot) {
-    throw new ApiError(
-      404,
-      "Test snapshot not found."
-    );
+    throw new ApiError(404, "Test snapshot not found.");
   }
-
-  // --------------------------------------
-  // 5. Calculate Exam Deadline
-  // --------------------------------------
 
   const deadline = getExamDeadline({
     startedAt: attempt.startedAt,
@@ -2106,23 +2127,8 @@ if (attempt.status !== "IN-PROGRESS") {
   });
 
   if (!deadline) {
-    throw new ApiError(
-      500,
-      "Unable to determine exam deadline."
-    );
+    throw new ApiError(500, "Unable to determine exam deadline.");
   }
-
-  // --------------------------------------
-  // 6. Load Student Answers
-  // --------------------------------------
-
-  const answers = await StudentAnswer.find({
-    attempt: attempt._id,
-  })
-    .select(
-      "selectedAnswer isCorrect marksAwarded negativeMarksAwarded"
-    )
-    .lean();
 
   // --------------------------------------
   // 7. Calculate Exam Result
@@ -2196,10 +2202,7 @@ if (attempt.status !== "IN-PROGRESS") {
 // 10. Calculate Pass / Fail
 // --------------------------------------
 
-const passPercentage =
-  await getNumberSetting(
-    SETTING_KEYS.PASS_PERCENTAGE
-  );
+const passPercentage = passPercentagePrefetch;
 
 const isPassed =
   percentage >= passPercentage;
@@ -2281,8 +2284,8 @@ if (!submittedAttempt) {
 // 14. Create Result Notification
 // --------------------------------------
 
-try {
-  await notificationService.createNotification({
+setImmediate(() => {
+  notificationService.createNotification({
     studentId,
 
     type: "RESULT",
@@ -2301,15 +2304,10 @@ try {
 
     actionUrl:
       `/student/result/${submittedAttempt._id}`,
+  }).catch((notificationError) => {
+    console.error("Result Notification Error:", notificationError);
   });
-} catch (notificationError) {
-  // Result submission must not fail because
-  // notification delivery failed.
-  console.error(
-    "Result Notification Error:",
-    notificationError
-  );
-}
+});
   // --------------------------------------
   // 15. Return Result
   // --------------------------------------
@@ -2407,36 +2405,32 @@ const getResult = async (
   // 4. Load Test Snapshot
   // --------------------------------------
 
-  const snapshot =
-    await TestSnapshot.findById(
-      attempt.testSnapshot
-    )
-      .select("_id testId title subject questions")
-      .lean();
+  const [snapshot, submittedAttempts, attemptAnswers] = await Promise.all([
+    getCachedFullSnapshot(attempt.testSnapshot),
+    ExamAttempt.find({
+      testSnapshot: attempt.testSnapshot,
+      status: "SUBMITTED",
+    })
+      .select("_id obtainedMarks timeTaken submittedAt")
+      .sort({
+        obtainedMarks: -1,
+        timeTaken: 1,
+        submittedAt: 1,
+        _id: 1,
+      })
+      .lean(),
+    StudentAnswer.find({
+      attempt: attempt._id,
+    })
+      .select(
+        "questionId selectedAnswer initialSelectedAnswer answerChanges confidence isCorrect marksAwarded negativeMarksAwarded timeSpent"
+      )
+      .lean(),
+  ]);
 
   if (!snapshot) {
-    throw new ApiError(
-      404,
-      "Test snapshot not found."
-    );
+    throw new ApiError(404, "Test snapshot not found.");
   }
-
-  // --------------------------------------
-  // 4.5 Calculate Rank & Percentile
-  // --------------------------------------
-
-  const submittedAttempts = await ExamAttempt.find({
-    testSnapshot: attempt.testSnapshot,
-    status: "SUBMITTED",
-  })
-    .select("_id obtainedMarks timeTaken submittedAt")
-    .sort({
-      obtainedMarks: -1,
-      timeTaken: 1,
-      submittedAt: 1,
-      _id: 1,
-    })
-    .lean();
 
   const totalParticipants = submittedAttempts.length;
   const rankIndex = submittedAttempts.findIndex(
@@ -2454,20 +2448,8 @@ const getResult = async (
       ? Number(((countAtOrBelow / totalParticipants) * 100).toFixed(2))
       : 100;
 
-  // --------------------------------------
-  // 4.75 Compute "Why You Lost Marks" Radar
-  // --------------------------------------
-
   const SILLY_THRESHOLD_SEC = 8;
   const TIME_SINK_THRESHOLD_SEC = 90;
-
-  const attemptAnswers = await StudentAnswer.find({
-    attempt: attempt._id,
-  })
-    .select(
-      "questionId selectedAnswer initialSelectedAnswer answerChanges confidence isCorrect marksAwarded negativeMarksAwarded timeSpent"
-    )
-    .lean();
 
   const answerLookup = new Map();
   let hasTimingData = false;
@@ -2938,34 +2920,20 @@ const getReviewAnswers = async (
   // 4. Load Required Snapshot Data
   // ----------------------------------
 
-  const snapshot =
-    await TestSnapshot.findById(
-      attempt.testSnapshot
-    )
-      .select(
-        "title subject questions"
-      )
-      .lean();
-
-  if (!snapshot) {
-    throw new ApiError(
-      404,
-      "Test snapshot not found."
-    );
-  }
-
-  // ----------------------------------
-  // 5. Load Student Answers
-  // ----------------------------------
-
-  const answers =
-    await StudentAnswer.find({
+  const [snapshot, answers] = await Promise.all([
+    getCachedFullSnapshot(attempt.testSnapshot),
+    StudentAnswer.find({
       attempt: attemptId,
     })
-    .select(
-      "questionId selectedAnswer isCorrect marksAwarded negativeMarksAwarded timeSpent"
-    )
-      .lean();
+      .select(
+        "questionId selectedAnswer isCorrect marksAwarded negativeMarksAwarded timeSpent"
+      )
+      .lean(),
+  ]);
+
+  if (!snapshot) {
+    throw new ApiError(404, "Test snapshot not found.");
+  }
 
   // ----------------------------------
   // 6. Create O(1) Answer Lookup

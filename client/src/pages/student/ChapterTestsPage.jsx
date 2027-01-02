@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState , useRef } from "react";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -103,6 +103,8 @@ function ChapterTestsPage() {
   const [elapsedSec, setElapsedSec] = useState(() => Number(initialSession?.elapsedSec) || 0);
   const [starting, setStarting] = useState(false);
   const [loadingReview, setLoadingReview] = useState(false);
+  // RANKPE_V27_REVIEW_CACHE: Instant 0ms Solution/Analysis re-open cache
+  const reviewCacheRef = useRef(new Map());
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
 
   // Solution & Analysis state
@@ -435,6 +437,24 @@ function ChapterTestsPage() {
         ? testOrNum.progress || null
         : null;
 
+    const reviewCacheKey = `${chapterItem.targetExam || ""}||${chapterItem.subject || ""}||${chapterItem.chapter || ""}||${testNum}`;
+    const cachedReview = reviewCacheRef.current.get(reviewCacheKey);
+    if (cachedReview && cachedReview.questions?.length) {
+      setActiveChapter(chapterItem);
+      setActiveTestNumber(testNum);
+      setQuestions(cachedReview.questions);
+      setAnswers(cachedReview.answers || {});
+      setBookmarkedSet(new Set(cachedReview.bookmarkedIds || []));
+      setSavedProgress(cachedReview.progress || fallbackProgress || null);
+      setAnalytics(cachedReview.analytics || null);
+      setElapsedSec(cachedReview.progress?.timeTakenSeconds || 0);
+      setReviewFilter("all");
+      setReviewIdx(0);
+      setMobileReviewPaletteOpen(false);
+      setMode(targetMode);
+      return;
+    }
+
     try {
       setLoadingReview(true);
       let data = null;
@@ -493,6 +513,7 @@ function ChapterTestsPage() {
       setElapsedSec(data.progress?.timeTakenSeconds || 0);
       setReviewFilter("all");
       setReviewIdx(0);
+      reviewCacheRef.current.set(reviewCacheKey, data);
       setMobileReviewPaletteOpen(false);
       setMode(targetMode);
     } catch (err) {
@@ -648,6 +669,14 @@ function ChapterTestsPage() {
       if (saved?.analytics) {
         setAnalytics(saved.analytics);
       }
+      const finishCacheKey = `${activeChapter.targetExam || ""}||${activeChapter.subject || ""}||${activeChapter.chapter || ""}||${activeTestNumber}`;
+      reviewCacheRef.current.set(finishCacheKey, {
+        questions,
+        answers,
+        bookmarkedIds: Array.from(bookmarkedSet || []),
+        progress: saved?.progress || null,
+        analytics: saved?.analytics || null,
+      });
       if (saved?.progress) {
         setSavedProgress(saved.progress);
         const updateChapterObj = (ch) => {

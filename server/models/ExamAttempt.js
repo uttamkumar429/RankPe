@@ -48,4 +48,8 @@ examAttemptSchema.index(
   { unique: true }
 );
 
+// RANKPE_V27_ATTEMPT_INDEXES: Fast Dashboard, Result History & Rank/Percentile
+examAttemptSchema.index({ student: 1, status: 1, submittedAt: -1 });
+examAttemptSchema.index({ testSnapshot: 1, status: 1, obtainedMarks: -1, timeTaken: 1, submittedAt: 1 });
+
 module.exports = mongoose.model("ExamAttempt", examAttemptSchema);

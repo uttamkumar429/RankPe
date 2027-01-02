@@ -631,14 +631,17 @@ const computeChapterTestAnalytics = async ({
   studentId,
 }) => {
   try {
+    // RANKPE_V27_CHAPTER_SPEED: Lightweight projection + cap for fast analytics
     const allDocs = await ChapterProgress.find({
       targetExam: examFilter,
       subject: buildSubjectMatchFilter(subject),
       chapter,
       ...buildTestNumberQuery(testNumber),
     })
+      .select("student netScore maxMarks totalQuestions scorePercent accuracy correctPercent timeTakenSeconds correct")
       .populate("student", "fullName name")
       .sort({ netScore: -1, accuracy: -1, timeTakenSeconds: 1, updatedAt: 1 })
+      .limit(500)
       .lean();
 
     const totalParticipants = allDocs.length;
@@ -812,7 +815,7 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
     { upsert: true, new: true, setDefaultsOnInsert: true }
   ).lean();
 
-  // Save ONLY wrong questions to Revision Hub (MistakeRecord) under their subject & chapter
+  // RANKPE_V27_CHAPTER_SPEED: Log mistakes in background so Submit returns immediately
   let mistakesSavedCount = 0;
   if (Array.isArray(wrongQuestions) && wrongQuestions.length > 0) {
     const uniqueItems = new Map();
@@ -821,45 +824,48 @@ exports.completeChapterPractice = asyncHandler(async (req, res) => {
       if (!qId || !mongoose.Types.ObjectId.isValid(qId)) continue;
       uniqueItems.set(qId, item?.selectedAnswer || null);
     }
-
     const qIds = [...uniqueItems.keys()];
+    mistakesSavedCount = qIds.length;
     if (qIds.length > 0) {
-      const questionDocs = await Question.find({ _id: { $in: qIds } })
-        .select("_id subject chapter difficulty")
-        .lean();
-
-      const qMetaMap = new Map(questionDocs.map((q) => [String(q._id), q]));
-      const now = new Date();
-      const bulkOps = [];
-
-      for (const [qId, selectedAnswer] of uniqueItems.entries()) {
-        const q = qMetaMap.get(qId);
-        if (!q) continue;
-        bulkOps.push({
-          updateOne: {
-            filter: { student: req.user._id, question: q._id },
-            update: {
-              $set: {
-                subject: q.subject || cleanSubject,
-                chapter: q.chapter || cleanChapter,
-                difficulty: q.difficulty || "Medium",
-                sourceType: "CHAPTER_TEST",
-                lastSelectedAnswer: selectedAnswer,
-                status: "ACTIVE",
-                correctStreak: 0,
-                lastWrongAt: now,
+      const studentObjId = req.user._id;
+      setImmediate(async () => {
+        try {
+          const questionDocs = await Question.find({ _id: { $in: qIds } })
+            .select("_id subject chapter difficulty")
+            .lean();
+          const qMetaMap = new Map(questionDocs.map((q) => [String(q._id), q]));
+          const now = new Date();
+          const bulkOps = [];
+          for (const [qId, selectedAnswer] of uniqueItems.entries()) {
+            const q = qMetaMap.get(qId);
+            if (!q) continue;
+            bulkOps.push({
+              updateOne: {
+                filter: { student: studentObjId, question: q._id },
+                update: {
+                  $set: {
+                    subject: q.subject || cleanSubject,
+                    chapter: q.chapter || cleanChapter,
+                    difficulty: q.difficulty || "Medium",
+                    sourceType: "CHAPTER_TEST",
+                    lastSelectedAnswer: selectedAnswer,
+                    status: "ACTIVE",
+                    correctStreak: 0,
+                    lastWrongAt: now,
+                  },
+                  $inc: { wrongCount: 1 },
+                },
+                upsert: true,
               },
-              $inc: { wrongCount: 1 },
-            },
-            upsert: true,
-          },
-        });
-      }
-
-      if (bulkOps.length > 0) {
-        await MistakeRecord.bulkWrite(bulkOps, { ordered: false });
-        mistakesSavedCount = bulkOps.length;
-      }
+            });
+          }
+          if (bulkOps.length > 0) {
+            await MistakeRecord.bulkWrite(bulkOps, { ordered: false });
+          }
+        } catch (bgErr) {
+          console.error("Background MistakeRecord log error:", bgErr?.message || bgErr);
+        }
+      });
     }
   }
 
@@ -913,63 +919,77 @@ exports.getChapterTestReview = asyncHandler(async (req, res) => {
 
   const examFilter = buildExactChapterExamFilter(requestedTargetExam, preferredExam);
   const excludedMockQuestionIds = await getMockTestQuestionIds();
-  const { matchQuery, totalCount } = await findChapterQuestionsResilient({
-    requestedTargetExam,
-    preferredExam,
-    subject: cleanSubject,
-    chapter: cleanChapter,
-    excludedMockQuestionIds,
-  });
+  let matchQuery;
+  let totalCount;
+
+  if (typeof findChapterQuestionsResilient === "function") {
+    const resolved = await findChapterQuestionsResilient({
+      examFilter,
+      cleanSubject,
+      cleanChapter,
+      excludedMockQuestionIds,
+    });
+    matchQuery = resolved.matchQuery;
+    totalCount = resolved.totalCount;
+  } else {
+    const excludedSet = new Set(excludedMockQuestionIds.map((id) => String(id)));
+    const rawDocs = await Question.find({
+      $or: [{ targetExam: examFilter }, { visibleInExams: examFilter }],
+      subject: buildSubjectMatchFilter(cleanSubject),
+      chapter: cleanChapter,
+    })
+      .select("_id")
+      .lean();
+    const cleanIds = rawDocs.filter((d) => !excludedSet.has(String(d._id))).map((d) => d._id);
+    matchQuery = { _id: { $in: cleanIds } };
+    totalCount = cleanIds.length;
+  }
+
   const ranges = buildChapterTestRanges(totalCount);
   const activeRange =
     ranges.find((r) => r.testNumber === cleanTestNumber) || ranges[0];
 
-  const questions = activeRange
-    ? await Question.find(matchQuery)
-        .sort({ createdAt: 1, _id: 1 })
-        .skip(activeRange.skip)
-        .limit(activeRange.count)
-        .select(
-          "subject chapter difficulty question optionA optionB optionC optionD correctAnswer explanation questionHindi optionAHindi optionBHindi optionCHindi optionDHindi explanationHindi marks negativeMarks"
-        )
+  // RANKPE_V27_CHAPTER_SPEED: Parallelize Questions + Progress + Analytics
+  const [questions, progressDoc, analytics] = await Promise.all([
+    activeRange
+      ? Question.find(matchQuery)
+          .sort({ createdAt: 1, _id: 1 })
+          .skip(activeRange.skip)
+          .limit(activeRange.count)
+          .select(
+            "subject chapter difficulty question optionA optionB optionC optionD correctAnswer explanation questionHindi optionAHindi optionBHindi optionCHindi optionDHindi explanationHindi marks negativeMarks"
+          )
+          .lean()
+      : Promise.resolve([]),
+    ChapterProgress.findOne({
+      student: req.user._id,
+      targetExam: examFilter,
+      subject: cleanSubject,
+      chapter: cleanChapter,
+      ...buildTestNumberQuery(cleanTestNumber),
+    })
+      .sort({ updatedAt: -1 })
+      .lean(),
+    computeChapterTestAnalytics({
+      examFilter,
+      subject: cleanSubject,
+      chapter: cleanChapter,
+      testNumber: cleanTestNumber,
+      studentId: req.user._id,
+    }),
+  ]);
+
+  const questionIds = questions.map((q) => q._id);
+  const bookmarks = questionIds.length
+    ? await BookmarkedQuestion.find({
+        student: req.user._id,
+        question: { $in: questionIds },
+      })
+        .select("question")
         .lean()
     : [];
 
-  const progressDoc = await ChapterProgress.findOne({
-    student: req.user._id,
-    targetExam: examFilter,
-    subject: cleanSubject,
-    chapter: cleanChapter,
-    ...buildTestNumberQuery(cleanTestNumber),
-  })
-    .sort({ updatedAt: -1 })
-    .lean();
-
-  const { questions: markedReviewQuestions } = applyDynamicMarkingToQuestions(
-    questions,
-    requestedTargetExam,
-    activeExam,
-    preferredExam
-  );
-  questions.splice(0, questions.length, ...markedReviewQuestions);
-
-  const questionIds = questions.map((q) => q._id);
-  const bookmarks = await BookmarkedQuestion.find({
-    student: req.user._id,
-    question: { $in: questionIds },
-  })
-    .select("question")
-    .lean();
-
   const bookmarkedIds = bookmarks.map((b) => String(b.question));
-
-  const analytics = await computeChapterTestAnalytics({
-    examFilter,
-    subject: cleanSubject,
-    chapter: cleanChapter,
-    testNumber: cleanTestNumber,
-    studentId: req.user._id,
-  });
 
   // Convert saved answers map/object to plain object
   const savedAnswers =

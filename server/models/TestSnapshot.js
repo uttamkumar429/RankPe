@@ -75,4 +75,8 @@ const testSnapshotSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// RANKPE_V27_SNAPSHOT_INDEXES: Fast Dashboard & Mock Test listings
+testSnapshotSchema.index({ targetExam: 1, startTime: 1, endTime: 1 });
+testSnapshotSchema.index({ mockType: 1, startTime: 1, endTime: 1 });
+
 module.exports = mongoose.model("TestSnapshot", testSnapshotSchema);

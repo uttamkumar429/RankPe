@@ -165,6 +165,7 @@ const getDashboard = async (studentId) => {
     liveMocksQuery._id = { $nin: submittedSnapshotIds };
   }
 
+  // RANKPE_V27_DASHBOARD_STABILITY: Safe per-query fallbacks prevent "Failed to load dashboard"
   const [
     upcoming,
     active,
@@ -180,7 +181,8 @@ const getDashboard = async (studentId) => {
       )
       .sort({ startTime: 1 })
       .limit(5)
-      .lean(),
+      .lean()
+      .catch(() => []),
 
     TestSnapshot.find(activeQuery)
       .select(
@@ -188,20 +190,22 @@ const getDashboard = async (studentId) => {
       )
       .sort({ startTime: 1 })
       .limit(5)
-      .lean(),
+      .lean()
+      .catch(() => []),
 
-    TestSnapshot.countDocuments(upcomingQuery),
+    TestSnapshot.countDocuments(upcomingQuery).catch(() => 0),
 
-    TestSnapshot.countDocuments(activeQuery),
+    TestSnapshot.countDocuments(activeQuery).catch(() => 0),
 
-    TestSnapshot.countDocuments(liveMocksQuery),
+    TestSnapshot.countDocuments(liveMocksQuery).catch(() => 0),
 
     TestSnapshot.findOne(liveMocksQuery)
       .select(
         "_id title subject targetExam mockType duration totalMarks totalQuestions startTime endTime isPaid price"
       )
       .sort({ publishedAt: -1, startTime: -1 })
-      .lean(),
+      .lean()
+      .catch(() => null),
 
     MistakeRecord
       ? MistakeRecord.countDocuments({

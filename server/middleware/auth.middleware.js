@@ -1,6 +1,31 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
+// RANKPE_V27_AUTH_CACHE: Short 60s bounded RAM cache to avoid Atlas round-trip on every API call
+const AUTH_USER_CACHE_TTL_MS = 60 * 1000;
+const AUTH_USER_CACHE_MAX = 5000;
+const authUserCache = new Map();
+
+const getCachedAuthUser = async (userId) => {
+  const key = String(userId || "");
+  if (!key) return null;
+  const now = Date.now();
+  const cached = authUserCache.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.user;
+  }
+  const user = await User.findById(key).select("-password").lean();
+  if (user) {
+    if (authUserCache.size >= AUTH_USER_CACHE_MAX) {
+      const oldestKey = authUserCache.keys().next().value;
+      if (oldestKey) authUserCache.delete(oldestKey);
+    }
+    authUserCache.set(key, { user, expiresAt: now + AUTH_USER_CACHE_TTL_MS });
+  }
+  return user;
+};
+
+
 const protect = async (req, res, next) => {
   try {
     let token;
@@ -27,9 +52,7 @@ const protect = async (req, res, next) => {
     );
 
     // Get User
-    const user = await User.findById(decoded.id)
-      .select("-password")
-      .lean();
+    const user = await getCachedAuthUser(decoded.id);
 
     if (!user) {
       return res.status(401).json({
