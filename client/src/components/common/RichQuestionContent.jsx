@@ -657,6 +657,264 @@ DIImageBlock.propTypes = {
   alt: PropTypes.string,
 };
 
+// v24 Universal Zero-Dependency LaTeX Math Renderer
+const LATEX_SYMBOLS = {
+  "\\pi": "π",
+  "\\theta": "θ",
+  "\\alpha": "α",
+  "\\beta": "β",
+  "\\gamma": "γ",
+  "\\delta": "δ",
+  "\\Delta": "Δ",
+  "\\lambda": "λ",
+  "\\mu": "μ",
+  "\\sigma": "σ",
+  "\\omega": "ω",
+  "\\Omega": "Ω",
+  "\\phi": "φ",
+  "\\varphi": "φ",
+  "\\rho": "ρ",
+  "\\eta": "η",
+  "\\epsilon": "ε",
+  "\\times": "×",
+  "\\div": "÷",
+  "\\pm": "±",
+  "\\mp": "∓",
+  "\\cdot": "·",
+  "\\circ": "°",
+  "\\degree": "°",
+  "\\leq": "≤",
+  "\\le": "≤",
+  "\\geq": "≥",
+  "\\ge": "≥",
+  "\\neq": "≠",
+  "\\ne": "≠",
+  "\\approx": "≈",
+  "\\equiv": "≡",
+  "\\propto": "∝",
+  "\\infty": "∞",
+  "\\angle": "∠",
+  "\\triangle": "△",
+  "\\perp": "⊥",
+  "\\parallel": "∥",
+  "\\Rightarrow": "⇒",
+  "\\rightarrow": "→",
+  "\\to": "→",
+  "\\leftarrow": "←",
+  "\\leftrightarrow": "↔",
+  "\\therefore": "∴",
+  "\\because": "∵",
+  "\\in": "∈",
+  "\\notin": "∉",
+  "\\subset": "⊂",
+  "\\cup": "∪",
+  "\\cap": "∩",
+  "\\sum": "∑",
+  "\\int": "∫",
+  "\\partial": "∂",
+  "\\ldots": "…",
+  "\\dots": "…",
+  "\\%": "%",
+};
+
+const readBracedGroup = (str, startIdx) => {
+  if (str[startIdx] !== "{") return null;
+  let depth = 0;
+  for (let i = startIdx; i < str.length; i += 1) {
+    if (str[i] === "{") depth += 1;
+    else if (str[i] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return { content: str.slice(startIdx + 1, i), nextIdx: i + 1 };
+      }
+    }
+  }
+  return null;
+};
+
+const cleanLatexSymbols = (raw = "") => {
+  let out = String(raw)
+    .replace(/\\left\s*([(\[{|.])?/g, "$1")
+    .replace(/\\right\s*([)\]}|.])?/g, "$1")
+    .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}/g, "$1")
+    .replace(/\\(sin|cos|tan|cot|sec|csc|log|ln|lim|max|min)\b/g, "$1")
+    .replace(/\\(?:quad|qquad)/g, "  ")
+    .replace(/\\[,;:]/g, " ")
+    .replace(/\\!/g, "")
+    .replace(/\^\s*\\circ/g, "°")
+    .replace(/\^\{\s*\\circ\s*\}/g, "°");
+
+  for (const [pat, sym] of Object.entries(LATEX_SYMBOLS)) {
+    const escapedPat = "\\" + pat.slice(1);
+    out = out.replace(new RegExp(escapedPat + "(?![a-zA-Z])", "g"), sym);
+  }
+  return out;
+};
+
+const renderMathNodes = (expr, keyPrefix) => {
+  const s = cleanLatexSymbols(expr);
+  const nodes = [];
+  let buf = "";
+  let i = 0;
+  let k = 0;
+
+  const flushBuf = () => {
+    if (buf) {
+      nodes.push(buf);
+      buf = "";
+    }
+  };
+
+  while (i < s.length) {
+    // 1. Stacked Fractions: \frac{num}{den}, \dfrac{num}{den}, \tfrac{num}{den}
+    if (s.startsWith("\\frac", i) || s.startsWith("\\dfrac", i) || s.startsWith("\\tfrac", i)) {
+      const cmdLen = s.startsWith("\\frac", i) ? 5 : 6;
+      let j = i + cmdLen;
+      while (j < s.length && s[j] === " ") j += 1;
+      const numGrp = readBracedGroup(s, j);
+      if (numGrp) {
+        let j2 = numGrp.nextIdx;
+        while (j2 < s.length && s[j2] === " ") j2 += 1;
+        const denGrp = readBracedGroup(s, j2);
+        if (denGrp) {
+          flushBuf();
+          nodes.push(
+            <span
+              key={keyPrefix + "-fr-" + (k++)}
+              className="mx-0.5 inline-flex flex-col items-center align-middle text-[0.84em] leading-tight"
+            >
+              <span className="border-b border-current px-0.5 pb-[1px]">
+                {renderMathNodes(numGrp.content, keyPrefix + "-fn-" + k)}
+              </span>
+              <span className="px-0.5 pt-[1px]">
+                {renderMathNodes(denGrp.content, keyPrefix + "-fd-" + k)}
+              </span>
+            </span>
+          );
+          i = denGrp.nextIdx;
+          continue;
+        }
+      }
+    }
+
+    // 2. Square / nth roots: \sqrt[n]{x} or \sqrt{x}
+    if (s.startsWith("\\sqrt", i)) {
+      let j = i + 5;
+      let rootIndex = "";
+      if (s[j] === "[") {
+        const closeB = s.indexOf("]", j);
+        if (closeB !== -1) {
+          rootIndex = s.slice(j + 1, closeB);
+          j = closeB + 1;
+        }
+      }
+      while (j < s.length && s[j] === " ") j += 1;
+      const radGrp = readBracedGroup(s, j);
+      if (radGrp) {
+        flushBuf();
+        nodes.push(
+          <span key={keyPrefix + "-sq-" + (k++)} className="mx-0.5 inline-flex items-baseline">
+            {rootIndex && <sup className="mr-0.5 text-[0.68em]">{rootIndex}</sup>}
+            <span>√</span>
+            <span className="border-t border-current px-0.5 leading-tight">
+              {renderMathNodes(radGrp.content, keyPrefix + "-sr-" + k)}
+            </span>
+          </span>
+        );
+        i = radGrp.nextIdx;
+        continue;
+      }
+    }
+
+    // 3. Superscripts (^2, ^{n+1}) and Subscripts (_1, _{max})
+    if ((s[i] === "^" || s[i] === "_") && i + 1 < s.length) {
+      const isSup = s[i] === "^";
+      const nextChar = s[i + 1];
+      let content = "";
+      let nextIdx = i + 2;
+
+      if (nextChar === "{") {
+        const grp = readBracedGroup(s, i + 1);
+        if (grp) {
+          content = grp.content;
+          nextIdx = grp.nextIdx;
+        }
+      } else if (/[a-zA-Z0-9°+\-]/.test(nextChar)) {
+        content = nextChar;
+      }
+
+      if (content) {
+        flushBuf();
+        const Tag = isSup ? "sup" : "sub";
+        nodes.push(
+          <Tag key={keyPrefix + "-sc-" + (k++)} className="text-[0.75em] leading-none">
+            {renderMathNodes(content, keyPrefix + "-si-" + k)}
+          </Tag>
+        );
+        i = nextIdx;
+        continue;
+      }
+    }
+
+    // Skip stray LaTeX grouping braces
+    if (s[i] === "{" || s[i] === "}") {
+      i += 1;
+      continue;
+    }
+
+    buf += s[i];
+    i += 1;
+  }
+
+  flushBuf();
+  return nodes;
+};
+
+const MATH_TOKEN_REGEX =
+  /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)([^$\n]+?)(?<!\s)\$)/g;
+
+const renderMathText = (rawText, keyPrefix = "m") => {
+  const str = String(rawText ?? "");
+  if (!str || !/[$\\]/.test(str)) return str;
+
+  const parts = [];
+  let lastIdx = 0;
+  let match;
+  let idx = 0;
+  MATH_TOKEN_REGEX.lastIndex = 0;
+
+  while ((match = MATH_TOKEN_REGEX.exec(str)) !== null) {
+    const token = match[0];
+    if (token.startsWith("$") && !token.startsWith("$$")) {
+      const inner = token.slice(1, -1);
+      if (/^\d[\d,.\s]*(?:to|and|-|–)\s*$/i.test(inner)) {
+        continue;
+      }
+    }
+
+    if (match.index > lastIdx) {
+      parts.push(str.slice(lastIdx, match.index));
+    }
+
+    let innerExpr = token;
+    if (token.startsWith("$$") && token.endsWith("$$")) innerExpr = token.slice(2, -2);
+    else if (token.startsWith("\\[") && token.endsWith("\\]")) innerExpr = token.slice(2, -2);
+    else if (token.startsWith("\\(") && token.endsWith("\\)")) innerExpr = token.slice(2, -2);
+    else if (token.startsWith("$") && token.endsWith("$")) innerExpr = token.slice(1, -1);
+
+    parts.push(
+      <span key={keyPrefix + "-math-" + (idx++)} className="font-serif tracking-[0.01em]">
+        {renderMathNodes(innerExpr, keyPrefix + "-mn-" + idx)}
+      </span>
+    );
+    lastIdx = match.index + token.length;
+  }
+
+  if (lastIdx === 0) return str;
+  if (lastIdx < str.length) parts.push(str.slice(lastIdx));
+  return parts;
+};
+
 const renderTextBlock = (text, keyPrefix, className = "") => {
   const sections = parseExplanationSections(text);
   if (sections) {
@@ -666,7 +924,7 @@ const renderTextBlock = (text, keyPrefix, className = "") => {
           <div key={`${keyPrefix}-sec-${i}`} className={sec.boxClass}>
             <div className={sec.badgeClass}>{sec.title}</div>
             <div className="mt-0.5 whitespace-pre-line leading-relaxed">
-              {sec.body}
+              {renderMathText(sec.body, `${keyPrefix}-sec-${i}`)}
             </div>
           </div>
         ))}
@@ -681,7 +939,7 @@ const renderTextBlock = (text, keyPrefix, className = "") => {
 
   return (
     <span key={keyPrefix} className={`whitespace-pre-line ${className}`}>
-      {text}
+      {renderMathText(text, keyPrefix)}
     </span>
   );
 };
