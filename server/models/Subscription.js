@@ -40,6 +40,26 @@ const subscriptionSchema = new mongoose.Schema(
       min: 0,
     },
 
+    originalAmount: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+
+    discountAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    couponCode: {
+      type: String,
+      default: null,
+      uppercase: true,
+      trim: true,
+      index: true,
+    },
+
     currency: {
       type: String,
       required: true,

@@ -117,7 +117,8 @@ exports.getPurchasedSeries = asyncHandler(async (req, res) => {
 exports.createSubscriptionOrder = asyncHandler(async (req, res) => {
   const result = await createSubscriptionOrder(
     req.user._id,
-    req.body?.plan || "PASS_6M"
+    req.body?.plan || "PASS_6M",
+    req.body?.couponCode || null
   );
 
   const prefill = await buildCheckoutPrefill(req.user._id);

@@ -4,6 +4,7 @@ const TestSnapshot = require("../models/TestSnapshot");
 const TestPurchase = require("../models/TestPurchase");
 const TestSeriesPurchase = require("../models/TestSeriesPurchase");
 const Subscription = require("../models/Subscription");
+const promoService = require("./promo.service"); // RANKPE_PROMO_HOOK_V1
 const PaymentWebhookEvent = require("../models/PaymentWebhookEvent");
 const ApiError = require("../utils/ApiError");
 const {
@@ -1020,17 +1021,39 @@ const activateSubscription = async (
     throw new ApiError(409, "RankPe Pass could not be activated safely.");
   }
 
+  setImmediate(() => {
+    promoService.onPassActivated(updated).catch((err) => {
+      console.error("Promo post-activation hook error:", err?.message || err);
+    });
+  });
+
   return updated;
 };
 
-const createSubscriptionOrder = async (studentId, requestedPlan = "BOARD_6M") => {
+const createSubscriptionOrder = async (studentId, requestedPlan = "BOARD_6M", couponCode = null) => {
   if (!mongoose.isValidObjectId(studentId)) {
     throw new ApiError(400, "Invalid student ID.");
   }
 
   const planConfig = resolvePassPlan(requestedPlan);
   const { keyId } = getRazorpayConfig();
-  const amount = toPaise(planConfig.price);
+
+  let finalPrice = planConfig.price;
+  let discountAmount = 0;
+  let appliedCouponCode = null;
+  if (couponCode && String(couponCode).trim()) {
+    const validated = await promoService.validateCouponForPlan({
+      code: couponCode,
+      studentId,
+      originalPrice: planConfig.price,
+      category: planConfig.category,
+    });
+    finalPrice = validated.finalAmount;
+    discountAmount = validated.discountAmount;
+    appliedCouponCode = validated.code;
+  }
+
+  const amount = toPaise(finalPrice);
   const pendingKey = `${studentId}:${planConfig.code}`;
 
   const activePass = await Subscription.findOne({
@@ -1070,14 +1093,20 @@ const createSubscriptionOrder = async (studentId, requestedPlan = "BOARD_6M") =>
         student: studentId,
         category: planConfig.category,
         plan: planConfig.code,
-        amount: planConfig.price,
+        amount: finalPrice,
+        originalAmount: planConfig.price,
+        discountAmount,
+        couponCode: appliedCouponCode,
         currency: planConfig.currency,
         status: "PENDING",
         razorpayOrderId: mockOrderId,
         pendingKey,
       });
     } else {
-      subscription.amount = planConfig.price;
+      subscription.amount = finalPrice;
+      subscription.originalAmount = planConfig.price;
+      subscription.discountAmount = discountAmount;
+      subscription.couponCode = appliedCouponCode;
       subscription.currency = planConfig.currency;
       subscription.razorpayOrderId = mockOrderId;
       subscription.pendingKey = pendingKey;
@@ -1095,6 +1124,19 @@ const createSubscriptionOrder = async (studentId, requestedPlan = "BOARD_6M") =>
       planName: planConfig.name,
       durationDays: planConfig.days,
     };
+  }
+
+  if (
+    subscription?.razorpayOrderId &&
+    (Number(subscription.amount) !== Number(finalPrice) ||
+      (subscription.couponCode || null) !== appliedCouponCode)
+  ) {
+    subscription.razorpayOrderId = null;
+    subscription.amount = finalPrice;
+    subscription.originalAmount = planConfig.price;
+    subscription.discountAmount = discountAmount;
+    subscription.couponCode = appliedCouponCode;
+    await subscription.save();
   }
 
   if (subscription?.razorpayOrderId) {
@@ -1153,7 +1195,10 @@ const createSubscriptionOrder = async (studentId, requestedPlan = "BOARD_6M") =>
         student: studentId,
         category: planConfig.category,
         plan: planConfig.code,
-        amount: planConfig.price,
+        amount: finalPrice,
+        originalAmount: planConfig.price,
+        discountAmount,
+        couponCode: appliedCouponCode,
         currency: planConfig.currency,
         status: "PENDING",
         razorpayOrderId: null,
@@ -1201,7 +1246,10 @@ const createSubscriptionOrder = async (studentId, requestedPlan = "BOARD_6M") =>
       },
       {
         $set: {
-          amount: planConfig.price,
+          amount: finalPrice,
+          originalAmount: planConfig.price,
+          discountAmount,
+          couponCode: appliedCouponCode,
           currency: planConfig.currency,
           orderCreationLockUntil: new Date(
             Date.now() + ORDER_CREATION_LOCK_MS
@@ -1238,7 +1286,10 @@ const createSubscriptionOrder = async (studentId, requestedPlan = "BOARD_6M") =>
 
     await Subscription.findByIdAndUpdate(subscription._id, {
       $set: {
-        amount: planConfig.price,
+        amount: finalPrice,
+        originalAmount: planConfig.price,
+        discountAmount,
+        couponCode: appliedCouponCode,
         currency: planConfig.currency,
         status: "PENDING",
         razorpayOrderId: order.id,

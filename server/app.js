@@ -51,6 +51,7 @@ const adminRoutes = require("./routes/admin.routes");
 const systemSettingRoutes =
   require("./routes/systemSetting.routes");
 const paymentRoutes = require("./routes/payment.routes");
+const promoRoutes = require("./routes/promo.routes");
 const testMaterialRoutes = require("./routes/testMaterial.routes");
 const adminStudyMaterialRoutes =
   require("./routes/adminStudyMaterial.routes");
@@ -180,6 +181,7 @@ app.use("/api/student/pyq", studentPYQRoutes);
 // Student APIs
 app.use("/api/student", studentRoutes);
 app.use("/api/student/payments", paymentRoutes);
+app.use("/api/promo", promoRoutes);
 app.use(
   "/api/student/settings",
   notificationPreferenceRoutes
