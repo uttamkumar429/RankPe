@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const ExamAttempt = require("../models/ExamAttempt");
 const TestSnapshot = require("../models/TestSnapshot");
+const { resolveSnapshotSectionalTiming } = require("../utils/examSectionalTiming");
 
 // RANKPE_V27_STUDENT_SERVICE_SPEED: Immutable TestSnapshot RAM cache (10 min TTL, max 60 docs)
 const SNAPSHOT_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -1080,7 +1081,7 @@ const getExamQuestions = async (
     attempt.testSnapshot
   )
     .select(
-      "_id title subject duration totalQuestions totalMarks startTime endTime questions sectionalTiming sections"
+      "_id title subject targetExam duration totalQuestions totalMarks startTime endTime questions sectionalTiming sections"
     )
     .lean();
 
@@ -1189,11 +1190,9 @@ for (const answer of savedAnswers) {
   // 10. Return Exam Data
   // -------------------------------------
 
-  const snapshotSections = Array.isArray(snapshot.sections)
-    ? snapshot.sections
-    : [];
-  const isSectional =
-    Boolean(snapshot.sectionalTiming) && snapshotSections.length > 1;
+  const resolvedSectional = resolveSnapshotSectionalTiming(snapshot);
+  const snapshotSections = resolvedSectional.sections;
+  const isSectional = resolvedSectional.sectionalTiming;
 
   let currentSectionIndex = 0;
   let sectionRemainingSeconds = null;
@@ -1831,7 +1830,7 @@ const updateExamProgress = async (
       attempt.testSnapshot
     )
       .select(
-        "questions totalQuestions duration sectionalTiming sections"
+        "title targetExam questions totalQuestions duration sectionalTiming sections"
       )
       .lean();
 
@@ -1936,11 +1935,9 @@ const updateExamProgress = async (
   // 12. Update Progress
   // --------------------------------------
 
-  const snapSections = Array.isArray(snapshot.sections)
-    ? snapshot.sections
-    : [];
-  const isSectionalSnap =
-    Boolean(snapshot.sectionalTiming) && snapSections.length > 1;
+  const resolvedSnapSectional = resolveSnapshotSectionalTiming(snapshot);
+  const snapSections = resolvedSnapSectional.sections;
+  const isSectionalSnap = resolvedSnapSectional.sectionalTiming;
 
   if (isSectionalSnap) {
     const prevSecIdx = Number.isInteger(attempt.currentSectionIndex)
