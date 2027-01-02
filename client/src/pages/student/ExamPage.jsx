@@ -113,6 +113,7 @@ function ExamPage() {
     },
     []
   );
+
   const [currentQuestionTime, setCurrentQuestionTime] =
     useState(0);
   const [confidenceMap, setConfidenceMap] = useState({});
@@ -177,6 +178,200 @@ function ExamPage() {
 
   const activeAttemptId =
     routeAttemptId;
+
+  // RANKPE_OFFLINE_ANSWER_QUEUE_V1: Local persistence + 250ms debounce + auto-retry on 4G drops
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== "undefined" && navigator.onLine === false
+  );
+  const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
+  const [syncingOffline, setSyncingOffline] = useState(false);
+  const answerDebounceTimersRef = useRef({});
+  const pendingDebouncedPayloadsRef = useRef({});
+  const flushingOfflineRef = useRef(false);
+
+  const getOfflineQueueKey = useCallback(
+    (id) => (id ? `rankpe:offline-answer-queue:${id}` : null),
+    []
+  );
+
+  const readOfflineQueue = useCallback(
+    (id) => {
+      const key = getOfflineQueueKey(id);
+      if (!key) return {};
+      try {
+        const raw = window.localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch {
+        return {};
+      }
+    },
+    [getOfflineQueueKey]
+  );
+
+  const writeOfflineQueue = useCallback(
+    (id, queueObj) => {
+      const key = getOfflineQueueKey(id);
+      if (!key) return;
+      const entries = Object.keys(queueObj || {});
+      try {
+        if (entries.length === 0) {
+          window.localStorage.removeItem(key);
+        } else {
+          window.localStorage.setItem(key, JSON.stringify(queueObj));
+        }
+      } catch {
+        // Ignore storage quota errors safely
+      }
+      setPendingOfflineCount(entries.length);
+    },
+    [getOfflineQueueKey]
+  );
+
+  const queueOfflineAnswer = useCallback(
+    (id, payload) => {
+      if (!id || !payload?.questionId) return;
+      const current = readOfflineQueue(id);
+      current[String(payload.questionId)] = payload;
+      writeOfflineQueue(id, current);
+    },
+    [readOfflineQueue, writeOfflineQueue]
+  );
+
+  const isLikelyNetworkError = (err) => {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+    const msg = String(err?.message || err || "").toLowerCase();
+    return (
+      msg.includes("network") ||
+      msg.includes("timeout") ||
+      msg.includes("failed to fetch") ||
+      msg.includes("err_internet") ||
+      msg.includes("econn")
+    );
+  };
+
+  const flushOfflineAnswerQueue = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!activeAttemptId || flushingOfflineRef.current) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+
+      const queue = readOfflineQueue(activeAttemptId);
+      const qIds = Object.keys(queue);
+      if (qIds.length === 0) {
+        setPendingOfflineCount(0);
+        return;
+      }
+
+      flushingOfflineRef.current = true;
+      setSyncingOffline(true);
+      let syncedCount = 0;
+
+      try {
+        for (const qId of qIds) {
+          const payload = queue[qId];
+          try {
+            await enqueueServerWrite(() =>
+              dispatch(
+                saveAnswer({
+                  attemptId: activeAttemptId,
+                  payload,
+                })
+              ).unwrap()
+            );
+            delete queue[qId];
+            syncedCount += 1;
+            writeOfflineQueue(activeAttemptId, queue);
+          } catch (err) {
+            if (isLikelyNetworkError(err)) {
+              break;
+            }
+            // Non-network server rejection: drop stale entry to avoid infinite retry
+            delete queue[qId];
+            writeOfflineQueue(activeAttemptId, queue);
+          }
+        }
+        if (syncedCount > 0 && !silent) {
+          toast.success(`Synced ${syncedCount} offline answer${syncedCount > 1 ? "s" : ""}!`);
+        }
+      } finally {
+        flushingOfflineRef.current = false;
+        setSyncingOffline(false);
+      }
+    },
+    [activeAttemptId, dispatch, enqueueServerWrite, readOfflineQueue, writeOfflineQueue]
+  );
+
+  const flushPendingDebouncedAnswers = useCallback(async () => {
+    const timers = answerDebounceTimersRef.current;
+    const payloads = pendingDebouncedPayloadsRef.current;
+    const qIds = Object.keys(payloads);
+    if (qIds.length === 0) return;
+
+    for (const qId of qIds) {
+      if (timers[qId]) {
+        clearTimeout(timers[qId]);
+        delete timers[qId];
+      }
+      const entry = payloads[qId];
+      delete payloads[qId];
+      if (!entry) continue;
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        queueOfflineAnswer(entry.attemptId, entry.payload);
+        continue;
+      }
+
+      try {
+        await enqueueServerWrite(() =>
+          dispatch(
+            saveAnswer({
+              attemptId: entry.attemptId,
+              payload: entry.payload,
+            })
+          ).unwrap()
+        );
+      } catch (err) {
+        if (isLikelyNetworkError(err)) {
+          queueOfflineAnswer(entry.attemptId, entry.payload);
+        }
+      }
+    }
+  }, [dispatch, enqueueServerWrite, queueOfflineAnswer]);
+
+  useEffect(() => {
+    if (!activeAttemptId) return;
+    const existing = readOfflineQueue(activeAttemptId);
+    const count = Object.keys(existing).length;
+    setPendingOfflineCount(count);
+    if (count > 0 && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+      flushOfflineAnswerQueue({ silent: true });
+    }
+  }, [activeAttemptId, readOfflineQueue, flushOfflineAnswerQueue]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOffline(false);
+      flushPendingDebouncedAnswers().then(() => flushOfflineAnswerQueue());
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+    };
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    const retryInterval = setInterval(() => {
+      if (typeof navigator !== "undefined" && navigator.onLine !== false) {
+        flushOfflineAnswerQueue({ silent: true });
+      }
+    }, 8000);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      clearInterval(retryInterval);
+      Object.values(answerDebounceTimersRef.current).forEach((t) => clearTimeout(t));
+    };
+  }, [flushOfflineAnswerQueue, flushPendingDebouncedAnswers]);
 
   const examQuestions = useMemo(
     () =>
@@ -762,41 +957,63 @@ function ExamPage() {
         const qIdSnapshot = currentQuestionId;
         const qIdxSnapshot = currentQuestionIndex;
         const confSnapshot = confidenceMap[qIdSnapshot] || "SURE";
+        const answerPayload = {
+          questionId: qIdSnapshot,
+          selectedAnswer: selectedOption,
+          currentQuestionIndex: qIdxSnapshot,
+          timeSpent: totalQuestionTime,
+          confidence: confSnapshot,
+        };
 
-        await enqueueServerWrite(() =>
-          dispatch(
-            saveAnswer({
-              attemptId: activeAttemptId,
+        // If offline right now, buffer immediately in localStorage without failing UI
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          queueOfflineAnswer(activeAttemptId, answerPayload);
+          return;
+        }
 
-              payload: {
-                questionId: qIdSnapshot,
+        // Debounce rapid clicks on the same question (250ms) while keeping UI instant
+        const key = String(qIdSnapshot);
+        if (answerDebounceTimersRef.current[key]) {
+          clearTimeout(answerDebounceTimersRef.current[key]);
+        }
+        pendingDebouncedPayloadsRef.current[key] = {
+          attemptId: activeAttemptId,
+          payload: answerPayload,
+        };
 
-                selectedAnswer: selectedOption,
+        answerDebounceTimersRef.current[key] = setTimeout(async () => {
+          delete answerDebounceTimersRef.current[key];
+          const entry = pendingDebouncedPayloadsRef.current[key];
+          delete pendingDebouncedPayloadsRef.current[key];
+          if (!entry) return;
 
-                currentQuestionIndex: qIdxSnapshot,
+          if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            queueOfflineAnswer(entry.attemptId, entry.payload);
+            return;
+          }
 
-                timeSpent: totalQuestionTime,
-
-                confidence: confSnapshot,
-              },
-            })
-          ).unwrap()
-        );
+          try {
+            await enqueueServerWrite(() =>
+              dispatch(
+                saveAnswer({
+                  attemptId: entry.attemptId,
+                  payload: entry.payload,
+                })
+              ).unwrap()
+            );
+          } catch (error) {
+            if (isLikelyNetworkError(error)) {
+              queueOfflineAnswer(entry.attemptId, entry.payload);
+              return;
+            }
+            console.error("Save answer failed:", error);
+            toast.error(error || "Failed to save your answer.");
+            dispatch(fetchExamQuestions(entry.attemptId));
+          }
+        }, 250);
       } catch (error) {
-        console.error(
-          "Save answer failed:",
-          error
-        );
-
-        toast.error(
-          error || "Failed to save your answer."
-        );
-
-        dispatch(
-          fetchExamQuestions(
-            activeAttemptId
-          )
-        );
+        console.error("Save answer failed:", error);
+        toast.error(error || "Failed to save your answer.");
       }
     },
     [
@@ -806,6 +1023,7 @@ function ExamPage() {
       activeAttemptId,
       currentQuestionIndex,
       confidenceMap,
+      queueOfflineAnswer,
     ]
   );
 
@@ -1056,6 +1274,8 @@ function ExamPage() {
       setSubmitting(true);
 
       try {
+        await flushPendingDebouncedAnswers();
+        await flushOfflineAnswerQueue({ silent: true });
         await saveCurrentQuestionTime({ force: true });
         await serverWriteQueueRef.current;
 
@@ -1067,6 +1287,7 @@ function ExamPage() {
 
         setIsSubmitModalOpen(false);
         window.sessionStorage.removeItem(`testveda:exam-warnings:${activeAttemptId}`);
+        writeOfflineQueue(activeAttemptId, {});
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
         }
@@ -1111,6 +1332,8 @@ function ExamPage() {
       setSubmitting(true);
 
       try {
+        await flushPendingDebouncedAnswers();
+        await flushOfflineAnswerQueue({ silent: true });
         await saveCurrentQuestionTime({ force: true });
         await serverWriteQueueRef.current;
 
@@ -1121,6 +1344,7 @@ function ExamPage() {
         ).unwrap();
 
         window.sessionStorage.removeItem(`testveda:exam-warnings:${activeAttemptId}`);
+        writeOfflineQueue(activeAttemptId, {});
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
         }
@@ -1514,6 +1738,31 @@ function ExamPage() {
         currentSectionIndex={currentSectionIndex}
         sectionRemainingSeconds={sectionRemainingSeconds}
       />
+
+      {(isOffline || pendingOfflineCount > 0) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 sm:text-sm"
+        >
+          <span>
+            {isOffline
+              ? `Internet disconnected — ${pendingOfflineCount} answer${pendingOfflineCount === 1 ? "" : "s"} saved safely on your device. Auto-sync will run as soon as you reconnect.`
+              : syncingOffline
+              ? `Reconnected! Syncing ${pendingOfflineCount} saved answer${pendingOfflineCount === 1 ? "" : "s"}...`
+              : `${pendingOfflineCount} saved answer${pendingOfflineCount === 1 ? "" : "s"} waiting to sync.`}
+          </span>
+          {!isOffline && pendingOfflineCount > 0 && !syncingOffline && (
+            <button
+              type="button"
+              onClick={() => flushOfflineAnswerQueue()}
+              className="rounded-lg bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700"
+            >
+              Sync Now
+            </button>
+          )}
+        </div>
+      )}
 
       {supportsFullscreen && !isFullscreen && showFullscreenPrompt && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900 sm:text-sm">
