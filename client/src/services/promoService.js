@@ -79,6 +79,22 @@ const promoService = {
       return null;
     }
   },
+
+  // Admin Coupon Management [RANKPE_PHASE2_1_ADMIN_PROMO_API]
+  async adminListCoupons() {
+    const { data } = await api.get("/promo/admin/coupons");
+    return data;
+  },
+
+  async adminCreateCoupon(payload) {
+    const { data } = await api.post("/promo/admin/coupons", payload);
+    return data;
+  },
+
+  async adminToggleCoupon(couponId) {
+    const { data } = await api.patch(`/promo/admin/coupons/${couponId}/toggle`);
+    return data;
+  },
 };
 
 export default promoService;

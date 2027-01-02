@@ -58,6 +58,7 @@ const MockTestsPage = lazy(() => import("../pages/student/MockTestsPage"));
 const TestSeriesPage = lazy(() => import("../pages/student/TestSeriesPage"));
 const TestSeriesDetailPage = lazy(() => import("../pages/student/TestSeriesDetailPage"));
 const AdminTestSeries = lazy(() => import("../pages/admin/AdminTestSeries"));
+const AdminCoupons = lazy(() => import("../pages/admin/AdminCoupons")); // RANKPE_PHASE2_1_ADMIN_COUPONS_ROUTE
 const NotFoundPage = lazy(() => import("../pages/NotFoundPage"));
 
 
@@ -199,6 +200,14 @@ function AppRoutes() {
         element={
           <RoleProtectedRoute allowedRoles={["admin", "superAdmin"]}>
             <AdminTestSeries />
+          </RoleProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/coupons"
+        element={
+          <RoleProtectedRoute allowedRoles={["admin", "superAdmin"]}>
+            <AdminCoupons />
           </RoleProtectedRoute>
         }
       />

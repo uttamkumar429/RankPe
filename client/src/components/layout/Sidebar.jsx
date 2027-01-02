@@ -11,8 +11,9 @@ import {
   LogOut,
   Newspaper,
   LifeBuoy,
+  Tag,
   X,
-} from "lucide-react";
+} from "lucide-react"; // RANKPE_PHASE2_1_ADMIN_COUPONS_MENU
 
 import { NavLink, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
@@ -97,6 +98,11 @@ function Sidebar({ isOpen = false, onClose }) {
       title: "Announcements",
       icon: Megaphone,
       path: "/admin/announcements",
+    },
+    {
+      title: "Coupons",
+      icon: Tag,
+      path: "/admin/coupons",
     },
     {
       title: "Support Tickets",
