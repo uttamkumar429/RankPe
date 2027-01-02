@@ -1,5 +1,6 @@
 ﻿// console.log("App.js Loaded");
 const mongoSanitize = require("./middleware/mongoSanitize.middleware");
+const gzipCompression = require("./middleware/gzipCompression.middleware"); // RANKPE_BACKEND_HARDENING_V1
 const {
   apiLimiter,
 } = require("./middleware/rateLimiter.middleware");
@@ -68,10 +69,15 @@ const publicSeoRoutes = require("./routes/publicSeo.routes");
 
 app.use(cors(corsOptions));
 
+app.disable("x-powered-by");
+
 app.use(helmet());
+
+app.use(gzipCompression);
 
 app.use(
   express.json({
+    limit: "2mb",
     verify: (req, res, buffer) => {
       if (
         req.originalUrl ===
@@ -86,6 +92,7 @@ app.use(
 app.use(
   express.urlencoded({
     extended: true,
+    limit: "2mb",
   })
 );
 
@@ -116,7 +123,7 @@ app.get("/", (req, res) => {
 
     success: true,
 
-    message: "AbhyasVeda API is running successfully.",
+    message: "RankPe API is running successfully.",
 
   });
 
