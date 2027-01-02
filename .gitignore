@@ -141,3 +141,10 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Local one-time patch scripts & backups
+apply_rankpe_*.js
+fix_rankpe_*.js
+backfill_*.js
+.rankpe_patch_backups/
+server/normalize_and_dedup_ssc_chapters.js
