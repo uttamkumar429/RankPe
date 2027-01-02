@@ -6,6 +6,8 @@ const authController = require("../controllers/auth.controller");
 const otpController = require("../controllers/otp.controller");
 const {
   loginLimiter,
+  otpLimiter,
+  registerLimiter,
 } = require("../middleware/rateLimiter.middleware");
 
 const {
@@ -25,14 +27,14 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 // Register
-router.post("/register", authController.register);
+router.post("/register", registerLimiter, authController.register);
 
 // =====================================
 // VERIFY STUDENT MOBILE OTP
 // =====================================
 router.post(
   "/verify-otp",
-  loginLimiter,
+  otpLimiter,
   otpController.verifyStudentOtp
 );
 
@@ -41,13 +43,13 @@ router.post(
 // =====================================
 router.post(
   "/forgot-password/check",
-  loginLimiter,
+  otpLimiter,
   otpController.checkResetPhone
 );
 
 router.post(
   "/reset-password",
-  loginLimiter,
+  otpLimiter,
   otpController.resetPasswordWithOtp
 );
 
@@ -89,7 +91,7 @@ router.post(
 // =====================================
 router.post(
   "/otp-auth",
-  loginLimiter,
+  otpLimiter,
   otpController.otpLoginOrRegister
 );
 

@@ -1,67 +1,85 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
-import LandingPage from "../pages/LandingPage";
-import PublicExamSeoPage from "../pages/PublicExamSeoPage";
-import LoginPage from "../pages/auth/LoginPage";
-import RegisterPage from "../pages/auth/RegisterPage";
-import VerifyOtpPage from "../pages/auth/VerifyOtpPage";
-import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage";
-import PrivacyPolicyPage from "../pages/legal/PrivacyPolicyPage";
-import TermsPage from "../pages/legal/TermsPage";
-import RefundPolicyPage from "../pages/legal/RefundPolicyPage";
-import ContactUsPage from "../pages/legal/ContactUsPage";
-import AdminDashboard from "../pages/admin/AdminDashboard";
-import Students from "../pages/admin/Students";
-import Exams from "../pages/admin/Exams";
-import Tests from "../pages/admin/Tests";
-import Results from "../pages/admin/Results";
-import Reports from "../pages/admin/Reports";
-import Settings from "../pages/admin/Settings";
-import Announcements from "../pages/admin/Announcements";
-import CreateAnnouncement from "../pages/admin/CreateAnnouncement";
-import EditAnnouncement from "../pages/admin/EditAnnouncement";
-import Notifications from "../pages/student/Notifications";
-import StudentLayout from "../layouts/StudentLayout";
-import StudentDashboard from "../pages/student/StudentDashboard";
-import StudentExams from "../pages/student/StudentExams";
-import ExamInstructions from "../pages/student/ExamInstructions";
-import Questions from "../pages/admin/Questions";
-import CreateQuestion from "../pages/admin/CreateQuestion";
-import EditQuestion from "../pages/admin/EditQuestion";
-import QuestionDetails from "../pages/admin/QuestionDetails";
-import CreateTest from "../pages/admin/CreateTest";
-import TestDetails from "../pages/admin/TestDetails";
-import EditTest from "../pages/admin/EditTest";
-import ProfilePage from "../pages/student/ProfilePage";
-import StudentSettings from "../pages/student/StudentSettings";
-import ResultPage from "../pages/student/ResultPage";
-import ResultHistory from "../pages/student/ResultHistory";
-import ExamPage from "../pages/student/ExamPage";
-import ReviewAnswersPage from "../pages/student/ReviewAnswersPage";
+const LandingPage = lazy(() => import("../pages/LandingPage"));
+const PublicExamSeoPage = lazy(() => import("../pages/PublicExamSeoPage"));
+const LoginPage = lazy(() => import("../pages/auth/LoginPage"));
+const RegisterPage = lazy(() => import("../pages/auth/RegisterPage"));
+const VerifyOtpPage = lazy(() => import("../pages/auth/VerifyOtpPage"));
+const ForgotPasswordPage = lazy(() => import("../pages/auth/ForgotPasswordPage"));
+const PrivacyPolicyPage = lazy(() => import("../pages/legal/PrivacyPolicyPage"));
+const TermsPage = lazy(() => import("../pages/legal/TermsPage"));
+const RefundPolicyPage = lazy(() => import("../pages/legal/RefundPolicyPage"));
+const ContactUsPage = lazy(() => import("../pages/legal/ContactUsPage"));
+const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard"));
+const Students = lazy(() => import("../pages/admin/Students"));
+const Exams = lazy(() => import("../pages/admin/Exams"));
+const Tests = lazy(() => import("../pages/admin/Tests"));
+const Results = lazy(() => import("../pages/admin/Results"));
+const Reports = lazy(() => import("../pages/admin/Reports"));
+const Settings = lazy(() => import("../pages/admin/Settings"));
+const Announcements = lazy(() => import("../pages/admin/Announcements"));
+const CreateAnnouncement = lazy(() => import("../pages/admin/CreateAnnouncement"));
+const EditAnnouncement = lazy(() => import("../pages/admin/EditAnnouncement"));
+const Notifications = lazy(() => import("../pages/student/Notifications"));
+const StudentLayout = lazy(() => import("../layouts/StudentLayout"));
+const StudentDashboard = lazy(() => import("../pages/student/StudentDashboard"));
+const StudentExams = lazy(() => import("../pages/student/StudentExams"));
+const ExamInstructions = lazy(() => import("../pages/student/ExamInstructions"));
+const Questions = lazy(() => import("../pages/admin/Questions"));
+const CreateQuestion = lazy(() => import("../pages/admin/CreateQuestion"));
+const EditQuestion = lazy(() => import("../pages/admin/EditQuestion"));
+const QuestionDetails = lazy(() => import("../pages/admin/QuestionDetails"));
+const CreateTest = lazy(() => import("../pages/admin/CreateTest"));
+const TestDetails = lazy(() => import("../pages/admin/TestDetails"));
+const EditTest = lazy(() => import("../pages/admin/EditTest"));
+const ProfilePage = lazy(() => import("../pages/student/ProfilePage"));
+const StudentSettings = lazy(() => import("../pages/student/StudentSettings"));
+const ResultPage = lazy(() => import("../pages/student/ResultPage"));
+const ResultHistory = lazy(() => import("../pages/student/ResultHistory"));
+const ExamPage = lazy(() => import("../pages/student/ExamPage"));
+const ReviewAnswersPage = lazy(() => import("../pages/student/ReviewAnswersPage"));
 import RoleProtectedRoute from "./RoleProtectedRoute";
-import StudentStudyMaterials from "../pages/student/StudyMaterials";
-import StudyMaterialViewer from "../pages/student/StudyMaterialViewer";
-import AdminStudyMaterials from "../pages/admin/StudyMaterials";
-import SubscriptionPage from "../pages/student/SubscriptionPage";
-import PYQ from "../pages/admin/PYQ";
-import PYQPage from "../pages/student/PYQPage";
-import PYQViewer from "../pages/student/PYQViewer";
-import ChapterTestsPage from "../pages/student/ChapterTestsPage";
-import CurrentAffairsPage from "../pages/student/CurrentAffairsPage";
-import LeaderboardPage from "../pages/student/LeaderboardPage";
-import SavedQuestionsPage from "../pages/student/SavedQuestionsPage";
-import MistakeNotebookPage from "../pages/student/MistakeNotebookPage";
-import AdminCurrentAffairs from "../pages/admin/AdminCurrentAffairs";
-import HelpCentrePage from "../pages/student/HelpCentrePage";
-import AdminSupportTickets from "../pages/admin/AdminSupportTickets";
-import MockTestsPage from "../pages/student/MockTestsPage";
-import TestSeriesPage from "../pages/student/TestSeriesPage";
-import TestSeriesDetailPage from "../pages/student/TestSeriesDetailPage";
-import AdminTestSeries from "../pages/admin/AdminTestSeries";
-import NotFoundPage from "../pages/NotFoundPage";
+const StudentStudyMaterials = lazy(() => import("../pages/student/StudyMaterials"));
+const StudyMaterialViewer = lazy(() => import("../pages/student/StudyMaterialViewer"));
+const AdminStudyMaterials = lazy(() => import("../pages/admin/StudyMaterials"));
+const SubscriptionPage = lazy(() => import("../pages/student/SubscriptionPage"));
+const PYQ = lazy(() => import("../pages/admin/PYQ"));
+const PYQPage = lazy(() => import("../pages/student/PYQPage"));
+const PYQViewer = lazy(() => import("../pages/student/PYQViewer"));
+const ChapterTestsPage = lazy(() => import("../pages/student/ChapterTestsPage"));
+const CurrentAffairsPage = lazy(() => import("../pages/student/CurrentAffairsPage"));
+const LeaderboardPage = lazy(() => import("../pages/student/LeaderboardPage"));
+const SavedQuestionsPage = lazy(() => import("../pages/student/SavedQuestionsPage"));
+const MistakeNotebookPage = lazy(() => import("../pages/student/MistakeNotebookPage"));
+const AdminCurrentAffairs = lazy(() => import("../pages/admin/AdminCurrentAffairs"));
+const HelpCentrePage = lazy(() => import("../pages/student/HelpCentrePage"));
+const AdminSupportTickets = lazy(() => import("../pages/admin/AdminSupportTickets"));
+const MockTestsPage = lazy(() => import("../pages/student/MockTestsPage"));
+const TestSeriesPage = lazy(() => import("../pages/student/TestSeriesPage"));
+const TestSeriesDetailPage = lazy(() => import("../pages/student/TestSeriesDetailPage"));
+const AdminTestSeries = lazy(() => import("../pages/admin/AdminTestSeries"));
+const NotFoundPage = lazy(() => import("../pages/NotFoundPage"));
+
+
+function RouteFallback() {
+  return (
+    <div
+      className="min-h-screen flex items-center justify-center bg-slate-50"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-blue-600" />
+        <span className="text-sm font-medium text-slate-600">Loading RankPe...</span>
+      </div>
+    </div>
+  );
+}
 
 function AppRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
       {/* Public Routes */}
       <Route path="/" element={<LandingPage />} />
 
@@ -310,6 +328,7 @@ function AppRoutes() {
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </Suspense>
   );
 }
 

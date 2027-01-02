@@ -132,4 +132,10 @@ const testSchema = new mongoose.Schema(
   }
 );
 
+
+// Compound indexes (RankPe performance patch)
+testSchema.index({ targetExam: 1, mockType: 1, createdAt: -1 });
+testSchema.index({ status: 1, targetExam: 1, startTime: -1 });
+testSchema.index({ createdBy: 1, createdAt: -1 });
+
 module.exports = mongoose.model("Test", testSchema);

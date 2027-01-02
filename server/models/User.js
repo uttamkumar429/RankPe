@@ -85,4 +85,9 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+
+// Compound indexes (RankPe performance patch)
+userSchema.index({ role: 1, isBlocked: 1, createdAt: -1 });
+userSchema.index({ role: 1, lastLogin: -1 });
+
 module.exports = mongoose.model("User", userSchema);

@@ -55,7 +55,7 @@ const loginLimiter = rateLimit({
 
   windowMs: 15 * 60 * 1000,
 
-  max: 100,
+  max: isProduction ? 10 : 100,
 
   standardHeaders: true,
 
@@ -74,7 +74,43 @@ const loginLimiter = rateLimit({
 
 });
 
+
+// ===============================
+// OTP & Password Reset Limiter (Strict)
+// ===============================
+const otpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isProduction ? 6 : 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) =>
+    process.env.NODE_ENV === "test" || req.method === "OPTIONS",
+  message: {
+    success: false,
+    message: "Too many OTP requests. Please wait 15 minutes before trying again.",
+  },
+});
+
+// ===============================
+// Account Registration Limiter
+// ===============================
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: isProduction ? 10 : 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) =>
+    process.env.NODE_ENV === "test" || req.method === "OPTIONS",
+  message: {
+    success: false,
+    message: "Too many registration attempts from this IP. Please try again after an hour.",
+  },
+});
+
 module.exports = {
+
   apiLimiter,
   loginLimiter,
+  otpLimiter,
+  registerLimiter,
 };

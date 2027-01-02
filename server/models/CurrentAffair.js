@@ -89,4 +89,9 @@ const currentAffairSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+
+// Compound indexes (RankPe performance patch)
+currentAffairSchema.index({ date: -1, category: 1 });
+currentAffairSchema.index({ category: 1, date: -1 });
+
 module.exports = mongoose.model("CurrentAffair", currentAffairSchema);
