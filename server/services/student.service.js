@@ -2448,6 +2448,20 @@ const getResult = async (
       ? Number(((countAtOrBelow / totalParticipants) * 100).toFixed(2))
       : 100;
 
+  // RANKPE_PHASE2_2_SMART_RESULT: Topper & Average score benchmarks
+  const topperScore =
+    totalParticipants > 0
+      ? Number(Number(submittedAttempts[0]?.obtainedMarks || 0).toFixed(2))
+      : Number(currentScore.toFixed(2));
+  const totalScoreSum = submittedAttempts.reduce(
+    (acc, item) => acc + Number(item.obtainedMarks || 0),
+    0
+  );
+  const averageScore =
+    totalParticipants > 0
+      ? Number((totalScoreSum / totalParticipants).toFixed(2))
+      : Number(currentScore.toFixed(2));
+
   const SILLY_THRESHOLD_SEC = 8;
   const TIME_SINK_THRESHOLD_SEC = 90;
 
@@ -2497,6 +2511,9 @@ const getResult = async (
     ? snapshot.questions
     : [];
 
+  const subjectStatsMap = new Map();
+  const chapterStatsMap = new Map();
+
   snapshotQuestions.forEach((q, idx) => {
     const qIdStr = q.questionId.toString();
     const ans = answerLookup.get(qIdStr);
@@ -2510,6 +2527,53 @@ const getResult = async (
 
     const qMarks = Number(q.marks || 1);
     const negDeducted = Number(ans?.negativeMarksAwarded || 0);
+
+    // Track per-subject and per-chapter accuracy breakdown
+    const subjName = String(q.subject || snapshot.subject || "General").trim() || "General";
+    if (!subjectStatsMap.has(subjName)) {
+      subjectStatsMap.set(subjName, {
+        subject: subjName,
+        total: 0,
+        attempted: 0,
+        correct: 0,
+        wrong: 0,
+        skipped: 0,
+      });
+    }
+    const subjStat = subjectStatsMap.get(subjName);
+    subjStat.total += 1;
+    if (!isAnswered) {
+      subjStat.skipped += 1;
+    } else {
+      subjStat.attempted += 1;
+      if (isCorrect) subjStat.correct += 1;
+      else subjStat.wrong += 1;
+    }
+
+    const chapName = String(q.chapter || "").trim();
+    if (chapName) {
+      const chapKey = `${subjName}::${chapName}`;
+      if (!chapterStatsMap.has(chapKey)) {
+        chapterStatsMap.set(chapKey, {
+          chapter: chapName,
+          subject: subjName,
+          total: 0,
+          attempted: 0,
+          correct: 0,
+          wrong: 0,
+          skipped: 0,
+        });
+      }
+      const chapStat = chapterStatsMap.get(chapKey);
+      chapStat.total += 1;
+      if (!isAnswered) {
+        chapStat.skipped += 1;
+      } else {
+        chapStat.attempted += 1;
+        if (isCorrect) chapStat.correct += 1;
+        else chapStat.wrong += 1;
+      }
+    }
 
     const confidence = ans?.confidence === "GUESS" ? "GUESS" : "SURE";
 
@@ -2759,6 +2823,22 @@ const getResult = async (
     resolvedTargetExam = String(studentProfile?.preferredExam || "").trim();
   }
 
+  const subjectBreakdown = Array.from(subjectStatsMap.values())
+    .map((s) => ({
+      ...s,
+      accuracy: s.total > 0 ? Number(((s.correct / s.total) * 100).toFixed(1)) : 0,
+    }))
+    .sort((a, b) => b.total - a.total);
+
+  const weakChapters = Array.from(chapterStatsMap.values())
+    .map((c) => ({
+      ...c,
+      accuracy: c.total > 0 ? Number(((c.correct / c.total) * 100).toFixed(1)) : 0,
+    }))
+    .filter((c) => c.total >= 1 && (c.wrong > 0 || c.skipped > 0) && c.accuracy < 60)
+    .sort((a, b) => b.wrong - a.wrong || a.accuracy - b.accuracy)
+    .slice(0, 6);
+
   return {
     attemptId: attempt._id,
 
@@ -2767,6 +2847,14 @@ const getResult = async (
     totalParticipants,
 
     percentile,
+
+    topperScore,
+
+    averageScore,
+
+    subjectBreakdown,
+
+    weakChapters,
 
     examTitle: snapshot.title,
 

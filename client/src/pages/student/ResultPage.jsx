@@ -8,6 +8,9 @@ import ResultSummary from "../../components/students/result/ResultSummary";
 import StatisticsCards from "../../components/students/result/StatisticsCards";
 import ResultActions from "../../components/students/result/ResultActions";
 import LossRadarSection from "../../components/students/result/LossRadarSection";
+import RankBenchmarkStrip from "../../components/students/result/RankBenchmarkStrip"; // RANKPE_PHASE2_2_RESULT_PAGE_UI
+import CutoffDivisionCard from "../../components/students/result/CutoffDivisionCard";
+import TopicBreakdownCard from "../../components/students/result/TopicBreakdownCard";
 
 function ResultPage() {
   const dispatch = useDispatch();
@@ -81,8 +84,14 @@ function ResultPage() {
   }
 
   const {
+    rank,
+    totalParticipants,
+    percentile,
+    topperScore,
+    averageScore,
     examTitle,
     subject,
+    targetExam,
     obtainedMarks,
     negativeMarksDeducted,
     totalMarks,
@@ -94,6 +103,8 @@ function ResultPage() {
     submittedAt,
     status,
     lossRadar,
+    subjectBreakdown,
+    weakChapters,
   } = result;
 
   return (
@@ -109,6 +120,25 @@ function ResultPage() {
           status={status}
         />
 
+        <RankBenchmarkStrip
+          rank={rank}
+          totalParticipants={totalParticipants}
+          percentile={percentile}
+          obtainedMarks={obtainedMarks}
+          totalMarks={totalMarks}
+          topperScore={topperScore}
+          averageScore={averageScore}
+        />
+
+        <CutoffDivisionCard
+          examTitle={examTitle}
+          targetExam={targetExam}
+          obtainedMarks={obtainedMarks}
+          totalMarks={totalMarks}
+          percentage={percentage}
+          lossRadar={lossRadar}
+        />
+
         <StatisticsCards
           correctAnswers={correctAnswers}
           wrongAnswers={wrongAnswers}
@@ -116,6 +146,13 @@ function ResultPage() {
           negativeMarksDeducted={negativeMarksDeducted}
           timeTaken={timeTaken}
           submittedAt={submittedAt}
+        />
+
+        <TopicBreakdownCard
+          subjectBreakdown={subjectBreakdown}
+          weakChapters={weakChapters}
+          onPracticeWeakChapters={() => navigate("/student/chapter-tests")}
+          onOpenMistakeNotebook={() => navigate("/student/mistake-notebook")}
         />
 
         <ResultActions
