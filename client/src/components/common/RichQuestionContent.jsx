@@ -657,64 +657,64 @@ DIImageBlock.propTypes = {
   alt: PropTypes.string,
 };
 
-// v24 Universal Zero-Dependency LaTeX Math Renderer
-const LATEX_SYMBOLS = {
-  "\\pi": "π",
-  "\\theta": "θ",
-  "\\alpha": "α",
-  "\\beta": "β",
-  "\\gamma": "γ",
-  "\\delta": "δ",
-  "\\Delta": "Δ",
-  "\\lambda": "λ",
-  "\\mu": "μ",
-  "\\sigma": "σ",
-  "\\omega": "ω",
-  "\\Omega": "Ω",
-  "\\phi": "φ",
-  "\\varphi": "φ",
-  "\\rho": "ρ",
-  "\\eta": "η",
-  "\\epsilon": "ε",
-  "\\times": "×",
-  "\\div": "÷",
-  "\\pm": "±",
-  "\\mp": "∓",
-  "\\cdot": "·",
-  "\\circ": "°",
-  "\\degree": "°",
-  "\\leq": "≤",
-  "\\le": "≤",
-  "\\geq": "≥",
-  "\\ge": "≥",
-  "\\neq": "≠",
-  "\\ne": "≠",
-  "\\approx": "≈",
-  "\\equiv": "≡",
-  "\\propto": "∝",
-  "\\infty": "∞",
-  "\\angle": "∠",
-  "\\triangle": "△",
-  "\\perp": "⊥",
-  "\\parallel": "∥",
-  "\\Rightarrow": "⇒",
-  "\\rightarrow": "→",
-  "\\to": "→",
-  "\\leftarrow": "←",
-  "\\leftrightarrow": "↔",
-  "\\therefore": "∴",
-  "\\because": "∵",
-  "\\in": "∈",
-  "\\notin": "∉",
-  "\\subset": "⊂",
-  "\\cup": "∪",
-  "\\cap": "∩",
-  "\\sum": "∑",
-  "\\int": "∫",
-  "\\partial": "∂",
-  "\\ldots": "…",
-  "\\dots": "…",
-  "\\%": "%",
+// v25 Clean Atomic LaTeX Command Map (Zero Leftover Backslashes)
+const LATEX_CMD_MAP = {
+  pi: "π",
+  theta: "θ",
+  alpha: "α",
+  beta: "β",
+  gamma: "γ",
+  delta: "δ",
+  Delta: "Δ",
+  lambda: "λ",
+  mu: "μ",
+  sigma: "σ",
+  omega: "ω",
+  Omega: "Ω",
+  phi: "φ",
+  varphi: "φ",
+  rho: "ρ",
+  eta: "η",
+  epsilon: "ε",
+  times: "×",
+  div: "÷",
+  pm: "±",
+  mp: "∓",
+  cdot: "·",
+  circ: "°",
+  degree: "°",
+  leq: "≤",
+  le: "≤",
+  geq: "≥",
+  ge: "≥",
+  neq: "≠",
+  ne: "≠",
+  approx: "≈",
+  equiv: "≡",
+  propto: "∝",
+  infty: "∞",
+  angle: "∠",
+  triangle: "△",
+  perp: "⊥",
+  parallel: "∥",
+  Rightarrow: "⇒",
+  rightarrow: "→",
+  to: "→",
+  leftarrow: "←",
+  leftrightarrow: "↔",
+  therefore: "∴",
+  because: "∵",
+  in: "∈",
+  notin: "∉",
+  subset: "⊂",
+  cup: "∪",
+  cap: "∩",
+  sum: "∑",
+  int: "∫",
+  partial: "∂",
+  ldots: "…",
+  dots: "…",
+  "%": "%",
 };
 
 const readBracedGroup = (str, startIdx) => {
@@ -733,7 +733,7 @@ const readBracedGroup = (str, startIdx) => {
 };
 
 const cleanLatexSymbols = (raw = "") => {
-  let out = String(raw)
+  const out = String(raw)
     .replace(/\\left\s*([(\[{|.])?/g, "$1")
     .replace(/\\right\s*([)\]}|.])?/g, "$1")
     .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}/g, "$1")
@@ -744,11 +744,11 @@ const cleanLatexSymbols = (raw = "") => {
     .replace(/\^\s*\\circ/g, "°")
     .replace(/\^\{\s*\\circ\s*\}/g, "°");
 
-  for (const [pat, sym] of Object.entries(LATEX_SYMBOLS)) {
-    const escapedPat = "\\" + pat.slice(1);
-    out = out.replace(new RegExp(escapedPat + "(?![a-zA-Z])", "g"), sym);
-  }
-  return out;
+  return out.replace(/\\([a-zA-Z]+|%)/g, (full, cmd) =>
+    Object.prototype.hasOwnProperty.call(LATEX_CMD_MAP, cmd)
+      ? LATEX_CMD_MAP[cmd]
+      : full
+  );
 };
 
 const renderMathNodes = (expr, keyPrefix) => {
