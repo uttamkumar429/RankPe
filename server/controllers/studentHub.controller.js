@@ -274,6 +274,69 @@ const buildExactChapterExamFilter = (requestedTargetExam, preferredExam) => {
   };
 };
 
+// RANKPE_V36_CHAPTER_CATALOG_CACHE: 3-minute per-exam RAM cache (eliminates 5s $nin MongoDB scans)
+const CHAPTER_CATALOG_TTL_MS = 3 * 60 * 1000;
+const chapterCatalogCache = new Map();
+
+const getCachedRawChapters = async (preferredExam, examFilter, excludedMockQuestionIds) => {
+  const cacheKey = String(preferredExam || "").trim().toLowerCase();
+  const cached = chapterCatalogCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.rawChapters;
+  }
+
+  const excludedSet =
+    (typeof mockQidCache !== "undefined" && mockQidCache.idSet) ||
+    new Set(excludedMockQuestionIds.map((id) => String(id)));
+
+  // Lightweight index-backed lean scan (NO 30,000-element $nin in MongoDB!)
+  const docs = await Question.find({
+    $or: [{ targetExam: examFilter }, { visibleInExams: examFilter }],
+    subject: { $exists: true, $ne: "" },
+    chapter: { $exists: true, $ne: "" },
+  })
+    .select("_id targetExam subject chapter difficulty visibleInExams")
+    .lean();
+
+  const groupMap = new Map();
+  for (let i = 0; i < docs.length; i++) {
+    const d = docs[i];
+    if (excludedSet.has(String(d._id))) continue;
+    const tExam = String(d.targetExam || "");
+    const subj = String(d.subject || "");
+    const chap = String(d.chapter || "");
+    const gKey = `${tExam}||${subj}||${chap}`;
+    let entry = groupMap.get(gKey);
+    if (!entry) {
+      entry = {
+        targetExam: tExam,
+        subject: subj,
+        chapter: chap,
+        totalQuestions: 0,
+        visibleInExamsSets: [],
+        easyCount: 0,
+        mediumCount: 0,
+        hardCount: 0,
+      };
+      groupMap.set(gKey, entry);
+    }
+    entry.totalQuestions += 1;
+    if (d.difficulty === "Easy") entry.easyCount += 1;
+    else if (d.difficulty === "Medium") entry.mediumCount += 1;
+    else if (d.difficulty === "Hard") entry.hardCount += 1;
+    if (Array.isArray(d.visibleInExams) && d.visibleInExams.length > 0 && entry.visibleInExamsSets.length === 0) {
+      entry.visibleInExamsSets.push(d.visibleInExams);
+    }
+  }
+
+  const rawChapters = Array.from(groupMap.values());
+  chapterCatalogCache.set(cacheKey, {
+    rawChapters,
+    expiresAt: Date.now() + CHAPTER_CATALOG_TTL_MS,
+  });
+  return rawChapters;
+};
+
 exports.getChapters = asyncHandler(async (req, res) => {
   const preferredExam = await getStudentPreferredExam(req.user._id);
 
@@ -288,55 +351,11 @@ exports.getChapters = asyncHandler(async (req, res) => {
 
   const examFilter = buildTargetExamFilter(preferredExam);
   const excludedMockQuestionIds = await getMockTestQuestionIds();
-
-  // v22_VISIBLE_IN_EXAMS: match either legacy targetExam OR multi-exam visibleInExams array
-  const chapterMatch = {
-    $or: [{ targetExam: examFilter }, { visibleInExams: examFilter }],
-    subject: { $exists: true, $ne: "" },
-    chapter: { $exists: true, $ne: "" },
-    ...(excludedMockQuestionIds.length > 0
-      ? { _id: { $nin: excludedMockQuestionIds } }
-      : {}),
-  };
-
-  const rawChapters = await Question.aggregate([
-    {
-      $match: chapterMatch,
-    },
-    {
-      $group: {
-        _id: {
-          targetExam: "$targetExam",
-          subject: "$subject",
-          chapter: "$chapter",
-        },
-        totalQuestions: { $sum: 1 },
-        visibleInExamsSets: { $addToSet: "$visibleInExams" },
-        easyCount: {
-          $sum: { $cond: [{ $eq: ["$difficulty", "Easy"] }, 1, 0] },
-        },
-        mediumCount: {
-          $sum: { $cond: [{ $eq: ["$difficulty", "Medium"] }, 1, 0] },
-        },
-        hardCount: {
-          $sum: { $cond: [{ $eq: ["$difficulty", "Hard"] }, 1, 0] },
-        },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        targetExam: "$_id.targetExam",
-        subject: "$_id.subject",
-        chapter: "$_id.chapter",
-        totalQuestions: 1,
-        visibleInExamsSets: 1,
-        easyCount: 1,
-        mediumCount: 1,
-        hardCount: 1,
-      },
-    },
-  ]);
+  const rawChapters = await getCachedRawChapters(
+    preferredExam,
+    examFilter,
+    excludedMockQuestionIds
+  );
 
   // Merge normalized subjects (e.g. "Elementary Mathematics" -> "Mathematics") ONLY within the SAME targetExam
   // Never merge SSC GD (226 Qs) with SSC CGL & CHSL (300 Qs) or NTPC with Group D/ALP/Technician
@@ -932,10 +951,12 @@ exports.getChapterTestReview = asyncHandler(async (req, res) => {
   let totalCount;
 
   if (typeof findChapterQuestionsResilient === "function") {
+    // RANKPE_V36_REVIEW_RESILIENT_FIX
     const resolved = await findChapterQuestionsResilient({
-      examFilter,
-      cleanSubject,
-      cleanChapter,
+      requestedTargetExam,
+      preferredExam,
+      subject: cleanSubject,
+      chapter: cleanChapter,
       excludedMockQuestionIds,
     });
     matchQuery = resolved.matchQuery;
