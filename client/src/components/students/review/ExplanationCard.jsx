@@ -63,7 +63,7 @@ function ExplanationCard({ explanation = "", questionKey }) {
         <div className="border-t border-amber-200/70 p-3 sm:p-4">
           {hasExplanation ? (
             <div className="rounded-lg border border-amber-100 bg-white px-4 py-3.5 text-sm leading-7 text-slate-700 sm:text-[15px]">
-              <RichQuestionContent content={explanation.trim()} />
+              <RichQuestionContent content={explanation.trim()} autoBullets />
             </div>
           ) : (
             <div className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-center">

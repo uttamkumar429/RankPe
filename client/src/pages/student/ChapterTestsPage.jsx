@@ -1356,6 +1356,7 @@ function ChapterTestsPage() {
                         reviewExp ||
                         "Detailed solution not available for this question."
                       }
+                      autoBullets
                     />
                   </div>
                 </div>

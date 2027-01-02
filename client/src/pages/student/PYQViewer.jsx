@@ -1005,6 +1005,7 @@ function PYQViewer() {
                   <div className="mt-1.5 leading-relaxed text-slate-700">
                     <RichQuestionContent
                       content={expText || "Detailed solution not available."}
+                      autoBullets
                     />
                   </div>
                 </div>

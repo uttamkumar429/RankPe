@@ -873,8 +873,114 @@ const renderMathNodes = (expr, keyPrefix) => {
 const MATH_TOKEN_REGEX =
   /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)([^$\n]+?)(?<!\s)\$)/g;
 
-const renderMathText = (rawText, keyPrefix = "m") => {
+// RANKPE_V28_SMART_FRACTION_AND_BULLETS
+const PROTECTED_SLASH_UNITS = new Set([
+  "km/h", "km/hr", "m/s", "m/sec", "cm/s", "mm/s", "mi/h", "mph",
+  "kg/m", "g/cm", "l/min", "ml/s", "rs/kg", "rs/l", "rs/m", "rs/day",
+  "and/or", "true/false", "yes/no", "on/off", "in/out", "up/down",
+  "profit/loss", "day/night", "cgl/chsl", "a/b", "b/c", "c/d",
+]);
+
+const upgradePlainSlashSegment = (seg = "") => {
+  if (!seg || !seg.includes("/")) return seg;
+  if (/https?:\/\/|www\./i.test(seg)) return seg;
+
+  let out = seg;
+
+  // 1. Parenthesized math fractions: (a + b)/2, (100 + r)/100, (x - y)/(x + y)
+  out = out.replace(
+    /(\([^()\n]{1,45}\))\s*\/\s*(\([^()\n]{1,45}\)|[0-9]+(?:\.[0-9]+)?|[a-zA-Zπθ√][0-9²³°]?)/g,
+    (full, num, den) => {
+      const cleanNum = num.slice(1, -1).trim();
+      const cleanDen =
+        den.startsWith("(") && den.endsWith(")") ? den.slice(1, -1).trim() : den.trim();
+      if (!cleanNum || !cleanDen) return full;
+      if (/^[a-zA-Z]{4,}$/.test(cleanNum) && /^[a-zA-Z]{4,}$/.test(cleanDen)) return full;
+      return "$\\frac{" + cleanNum + "}{" + cleanDen + "}$";
+    }
+  );
+
+  // 2. Numeric or compact math-symbol fractions: 3/4, 22/7, 100/25, p/180, θ/360, π/4, √3/2
+  out = out.replace(
+    /(?<![A-Za-z0-9_/.\u0900-\u097F])((?:√?\d+(?:\.\d+)?[a-zA-ZπθR²³°]?)|(?:[0-9]*[πθ√][a-zA-Z0-9²³°]*)|(?:[a-zA-Z][0-9²³°]?))\s*\/\s*((?:√?\d+(?:\.\d+)?[a-zA-ZπθR²³°]?)|(?:[0-9]*[πθ√][a-zA-Z0-9²³°]*)|(?:[a-zA-Z][0-9²³°]?))(?![A-Za-z0-9_/.\u0900-\u097F])/g,
+    (full, num, den, offset, whole) => {
+      const low = (num + "/" + den).toLowerCase();
+      if (PROTECTED_SLASH_UNITS.has(low)) return full;
+
+      const prevChar = offset > 0 ? whole[offset - 1] : "";
+      const nextChar = whole[offset + full.length] || "";
+      if (prevChar === "/" || nextChar === "/") return full;
+
+      // Skip Month/Year or Notification codes like 01/2026, 05/2025
+      if (/^(?:0?[1-9]|1[0-2])$/.test(num) && /^(?:19|20)\d{2}$/.test(den)) return full;
+
+      // Skip CEN 01/2026, Part A/B, CBT 1/2, Tier 1/2, Grade 1/2, Section 14/15
+      const beforeCtx = whole.slice(Math.max(0, offset - 18), offset);
+      if (/\b(?:CEN|CBT|Tier|Part|Phase|Grade|Paper|Shift|Set|Art\.?|Article|Sec\.?|Section|Ch\.?|Chapter|Date|No\.?)\s*$/i.test(beforeCtx)) {
+        return full;
+      }
+
+      // Skip plain uppercase letter pairs like A/B, M/F unless math context
+      if (/^[A-Z]$/.test(num) && /^[A-Z]$/.test(den)) {
+        const around = whole.slice(Math.max(0, offset - 6), Math.min(whole.length, offset + full.length + 6));
+        if (!/[=+\-×÷*<>]/.test(around)) return full;
+      }
+
+      // Skip plain single-letter units after numbers like 20 m/s, 5 g/l
+      if (/^[a-zA-Z]$/.test(num) && /^[a-zA-Z]$/.test(den)) {
+        const around = whole.slice(Math.max(0, offset - 8), Math.min(whole.length, offset + full.length + 8));
+        if (/\d\s*$/.test(whole.slice(Math.max(0, offset - 8), offset)) && !/[=+\-×÷*]/.test(around)) {
+          return full;
+        }
+      }
+
+      return "$\\frac{" + num + "}{" + den + "}$";
+    }
+  );
+
+  return out;
+};
+
+const upgradePlainSlashFractions = (rawText = "") => {
   const str = String(rawText ?? "");
+  if (!str || !str.includes("/")) return str;
+
+  // Split around existing LaTeX tokens so we NEVER double-wrap inside $...$
+  const tokenRegex = /(\$$[\s\S]+?\$$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)[^$\n]+?(?<!\s)\$)/g;
+  const segments = str.split(tokenRegex);
+  return segments
+    .map((seg, i) => (i % 2 === 1 ? seg : upgradePlainSlashSegment(seg)))
+    .join("");
+};
+
+const formatExplanationBullets = (rawText = "") => {
+  const str = String(rawText ?? "").trim();
+  if (!str) return str;
+
+  // Leave already multi-line or already bulleted/numbered explanations 100% untouched!
+  if (/\r?\n/.test(str)) return str;
+  if (/^\s*(?:[•▪▸‣●○\-–—*]|\d+[.)])\s+/.test(str)) return str;
+  if (str.length < 85) return str;
+
+  // Protect common abbreviations & decimals before splitting sentences
+  const ABBR_PLACEHOLDER = "\uE001";
+  const safe = str
+    .replace(/\b(Rs|No|Eq|Dr|Mr|Mrs|Ms|St|Fig|Approx|approx|vs|etc|e\.g|i\.e|km|cm|mm|kg|gm|min|sec|hr|hrs|Art|Sec|Ch|Vol|Pt)\./g, "$1" + ABBR_PLACEHOLDER)
+    .replace(/(\d)\.(\d)/g, "$1" + ABBR_PLACEHOLDER + "$2");
+
+  // Split at Hindi purna viram (।) or English period (.) followed by space + new sentence
+  const rawParts = safe
+    .split(/(?<=[।])\s+|(?<=\.)\s+(?=[A-Z0-9\u0900-\u097F($\\•])/)
+    .map((p) => p.replaceAll(ABBR_PLACEHOLDER, ".").trim())
+    .filter((p) => p.length > 0);
+
+  if (rawParts.length < 2) return str;
+
+  return rawParts.map((p) => "• " + p).join("\n");
+};
+
+const renderMathText = (rawText, keyPrefix = "m") => {
+  const str = upgradePlainSlashFractions(String(rawText ?? ""));
   if (!str || !/[$\\]/.test(str)) return str;
 
   const parts = [];
@@ -915,7 +1021,7 @@ const renderMathText = (rawText, keyPrefix = "m") => {
   return parts;
 };
 
-const renderTextBlock = (text, keyPrefix, className = "") => {
+const renderTextBlock = (text, keyPrefix, className = "", autoBullets = false) => {
   const sections = parseExplanationSections(text);
   if (sections) {
     return (
@@ -924,7 +1030,7 @@ const renderTextBlock = (text, keyPrefix, className = "") => {
           <div key={`${keyPrefix}-sec-${i}`} className={sec.boxClass}>
             <div className={sec.badgeClass}>{sec.title}</div>
             <div className="mt-0.5 whitespace-pre-line leading-relaxed">
-              {renderMathText(sec.body, `${keyPrefix}-sec-${i}`)}
+              {renderMathText(formatExplanationBullets(sec.body), `${keyPrefix}-sec-${i}`)}
             </div>
           </div>
         ))}
@@ -939,7 +1045,7 @@ const renderTextBlock = (text, keyPrefix, className = "") => {
 
   return (
     <span key={keyPrefix} className={`whitespace-pre-line ${className}`}>
-      {renderMathText(text, keyPrefix)}
+      {renderMathText(autoBullets ? formatExplanationBullets(text) : text, keyPrefix)}
     </span>
   );
 };
@@ -992,7 +1098,7 @@ const healCharSplitBullets = (rawText = "") => {
   return out.join("\n");
 };
 
-function RichQuestionContent({ content = "", className = "", svgClassName = "" }) {
+function RichQuestionContent({ content = "", className = "", svgClassName = "", autoBullets = false }) {
   const rawText = typeof content === "string" ? content : String(content ?? "");
   const text = healCharSplitBullets(rawText);
   if (!text) return null;
@@ -1003,7 +1109,7 @@ function RichQuestionContent({ content = "", className = "", svgClassName = "" }
     /!\[[^\]]*\]\(https?:\/\//i.test(text);
 
   if (!hasRichBlock) {
-    return renderTextBlock(text, "plain", className);
+    return renderTextBlock(text, "plain", className, autoBullets);
   }
 
   const parts = text.split(RICH_BLOCK_REGEX).filter((part) => part !== "");
@@ -1035,7 +1141,7 @@ function RichQuestionContent({ content = "", className = "", svgClassName = "" }
           return <DIImageBlock key={`img-${idx}`} alt={imgMatch[1]} src={imgMatch[2]} />;
         }
 
-        return renderTextBlock(trimmed, `txt-${idx}`);
+        return renderTextBlock(trimmed, `txt-${idx}`, "", autoBullets);
       })}
     </div>
   );
@@ -1045,6 +1151,7 @@ RichQuestionContent.propTypes = {
   content: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   className: PropTypes.string,
   svgClassName: PropTypes.string,
+  autoBullets: PropTypes.bool,
 };
 
 export default RichQuestionContent;
