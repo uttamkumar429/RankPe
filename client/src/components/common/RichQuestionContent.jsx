@@ -953,22 +953,25 @@ const upgradePlainSlashFractions = (rawText = "") => {
     .join("");
 };
 
+// RANKPE_V29_DASH_TO_BULLET: Normalize leading - / * / – / — into crisp • bullets
+const normalizeDashBullets = (text = "") =>
+  String(text).replace(/(^|\n)([ \t]*)[-–—*][ \t]+(?=[^0-9\s=<>+\-×÷]|\d+[.)]?[ \t]+[A-Za-z\u0900-\u097F])/g, "$1$2• ");
+
 const formatExplanationBullets = (rawText = "") => {
-  const str = String(rawText ?? "").trim();
+  const str = normalizeDashBullets(String(rawText ?? "").trim());
   if (!str) return str;
 
-  // Leave already multi-line or already bulleted/numbered explanations 100% untouched!
+  // Already multi-line or already bulleted/numbered: keep structure, dashes already normalized to •
   if (/\r?\n/.test(str)) return str;
-  if (/^\s*(?:[•▪▸‣●○\-–—*]|\d+[.)])\s+/.test(str)) return str;
+  if (/^\s*(?:[•▪▸‣●○]|\d+[.)])\s+/.test(str)) return str;
   if (str.length < 85) return str;
 
-  // Protect common abbreviations & decimals before splitting sentences
+  // Protect common abbreviations & decimals before splitting flat single-line sentences
   const ABBR_PLACEHOLDER = "\uE001";
   const safe = str
     .replace(/\b(Rs|No|Eq|Dr|Mr|Mrs|Ms|St|Fig|Approx|approx|vs|etc|e\.g|i\.e|km|cm|mm|kg|gm|min|sec|hr|hrs|Art|Sec|Ch|Vol|Pt)\./g, "$1" + ABBR_PLACEHOLDER)
     .replace(/(\d)\.(\d)/g, "$1" + ABBR_PLACEHOLDER + "$2");
 
-  // Split at Hindi purna viram (।) or English period (.) followed by space + new sentence
   const rawParts = safe
     .split(/(?<=[।])\s+|(?<=\.)\s+(?=[A-Z0-9\u0900-\u097F($\\•])/)
     .map((p) => p.replaceAll(ABBR_PLACEHOLDER, ".").trim())
