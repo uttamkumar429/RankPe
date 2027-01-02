@@ -65,6 +65,22 @@ const testSnapshotSchema = new mongoose.Schema(
       },
     ],
     duration: Number,
+
+    sectionalTiming: {
+      type: Boolean,
+      default: false,
+    },
+
+    sections: [
+      {
+        name: { type: String, trim: true, default: "" },
+        subject: { type: String, trim: true, default: "" },
+        startIndex: { type: Number, min: 0, default: 0 },
+        endIndex: { type: Number, min: 0, default: 0 },
+        questionCount: { type: Number, min: 0, default: 0 },
+        durationMinutes: { type: Number, min: 1, default: 15 },
+      },
+    ],
     totalMarks: Number,
     totalQuestions: Number,
     startTime: Date,

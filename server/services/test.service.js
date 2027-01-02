@@ -744,6 +744,8 @@ const publishTest = async (id) => {
             materials: test.materials,
 
             duration: test.duration,
+            sectionalTiming: Boolean(test.sectionalTiming),
+            sections: Array.isArray(test.sections) ? test.sections : [],
 
             totalMarks: test.totalMarks,
 

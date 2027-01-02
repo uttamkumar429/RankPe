@@ -80,6 +80,8 @@ const publishTest = async (testId) => {
     })),
 
     duration: test.duration,
+    sectionalTiming: Boolean(test.sectionalTiming),
+    sections: Array.isArray(test.sections) ? test.sections : [],
 
     totalMarks: test.totalMarks,
 
