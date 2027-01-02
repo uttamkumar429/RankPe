@@ -68,6 +68,77 @@ const computeStudyStreak = (dates = []) => {
   return streak;
 };
 
+// RANKPE_PHASE2_3_HABIT_TRACKER: IST 7-day strip, best streak & weekly goal stats
+const computeHabitTracker = (dates = [], currentStreak = 0) => {
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+  const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  const countByDay = new Map();
+  for (const d of dates) {
+    if (!d) continue;
+    const istDate = new Date(new Date(d).getTime() + IST_OFFSET_MS);
+    if (Number.isNaN(istDate.getTime())) continue;
+    const key = istDate.toISOString().slice(0, 10);
+    countByDay.set(key, (countByDay.get(key) || 0) + 1);
+  }
+
+  const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+  const todayKey = nowIst.toISOString().slice(0, 10);
+  const practicedToday = countByDay.has(todayKey);
+
+  // Last 7 days (oldest -> today)
+  const last7Days = [];
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const dt = new Date(nowIst.getTime() - offset * 86400000);
+    const dateKey = dt.toISOString().slice(0, 10);
+    const testsCount = countByDay.get(dateKey) || 0;
+    last7Days.push({
+      dateKey,
+      label: DAY_NAMES[dt.getUTCDay()],
+      practiced: testsCount > 0,
+      testsCount,
+      isToday: offset === 0,
+    });
+  }
+
+  // Current Mon-Sun week tests count (IST)
+  const utcDay = nowIst.getUTCDay(); // 0=Sun, 1=Mon, ...
+  const daysSinceMonday = utcDay === 0 ? 6 : utcDay - 1;
+  let testsThisWeek = 0;
+  for (let i = 0; i <= daysSinceMonday; i += 1) {
+    const dt = new Date(nowIst.getTime() - i * 86400000);
+    const key = dt.toISOString().slice(0, 10);
+    testsThisWeek += countByDay.get(key) || 0;
+  }
+
+  // All-time longest consecutive day streak
+  const sortedDays = Array.from(countByDay.keys()).sort();
+  let bestStreak = currentStreak;
+  let run = 0;
+  let prevMs = null;
+  for (const key of sortedDays) {
+    const ms = Date.parse(`${key}T00:00:00Z`);
+    if (prevMs !== null && ms - prevMs === 86400000) {
+      run += 1;
+    } else {
+      run = 1;
+    }
+    if (run > bestStreak) bestStreak = run;
+    prevMs = ms;
+  }
+
+  const weeklyXp = testsThisWeek * 50 + Number(currentStreak || 0) * 10;
+
+  return {
+    currentStreak: Number(currentStreak || 0),
+    bestStreak,
+    practicedToday,
+    testsThisWeek,
+    weeklyXp,
+    last7Days,
+  };
+};
+
 const getDashboard = async (studentId) => {
   if (!mongoose.isValidObjectId(studentId)) {
     throw new ApiError(400, "Invalid student ID.");
@@ -239,9 +310,9 @@ const getDashboard = async (studentId) => {
     completedCount > 0 ? Number((scoreSum / completedCount).toFixed(2)) : 0;
   bestScore = Number(bestScore.toFixed(2));
 
-  const studyStreak = computeStudyStreak(
-    allSubmittedAttempts.map((a) => a.submittedAt)
-  );
+  const submittedDates = allSubmittedAttempts.map((a) => a.submittedAt);
+  const studyStreak = computeStudyStreak(submittedDates);
+  const habitTracker = computeHabitTracker(submittedDates, studyStreak);
 
   const subjectStrength = Array.from(subjectBuckets.entries())
     .map(([subject, b]) => ({
@@ -306,6 +377,7 @@ const getDashboard = async (studentId) => {
       studyStreak,
       pendingMistakes: Number(pendingMistakes || 0),
     },
+    habitTracker,
     nextRecommendedTest,
     subjectStrength,
     upcoming,

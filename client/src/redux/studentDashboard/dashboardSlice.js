@@ -14,6 +14,7 @@ const initialState = {
     pendingMistakes: 0,
   },
 
+  habitTracker: null, // RANKPE_PHASE2_3_SLICE_HABIT
   nextRecommendedTest: null,
   subjectStrength: [],
 
@@ -43,6 +44,7 @@ const dashboardSlice = createSlice({
       state.student = action.payload.student || null;
 
       state.stats = action.payload.stats || initialState.stats;
+      state.habitTracker = action.payload.habitTracker || null;
       state.nextRecommendedTest = action.payload.nextRecommendedTest || null;
       state.subjectStrength = action.payload.subjectStrength || [];
 

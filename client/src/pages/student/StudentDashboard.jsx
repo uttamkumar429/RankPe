@@ -25,6 +25,7 @@ import { selectAnnouncements } from "../../redux/studentAnnouncement/announcemen
 import UpcomingExams from "../../components/students/dashboard/UpcomingExams";
 import RecentResultTable from "../../components/students/dashboard/RecentResultTable";
 import PerformanceChart from "../../components/students/dashboard/PerformanceChart";
+import HabitStreakCard from "../../components/students/dashboard/HabitStreakCard"; // RANKPE_PHASE2_3_HABIT_CARD
 import TelegramJoinBanner from "../../components/common/TelegramJoinBanner";
 
 const getGreeting = () => {
@@ -96,6 +97,7 @@ function StudentDashboard() {
     error,
     student,
     stats,
+    habitTracker,
     nextRecommendedTest,
     subjectStrength = [],
     upcoming = [],
@@ -249,6 +251,12 @@ function StudentDashboard() {
           </div>
         </div>
       </div>
+
+      {/* 2.5 Daily Practice Streak & Weekly Goal Habit Loop */}
+      <HabitStreakCard
+        habitTracker={habitTracker}
+        onStartPractice={() => navigate("/student/chapter-tests")}
+      />
 
       {/* 3. Three Bold, High-Legibility KPI Cards */}
       <section className="grid gap-4 sm:grid-cols-3">
