@@ -1,5 +1,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
+import { getDefaultExamLanguage } from "../../utils/examLanguage";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -27,8 +29,19 @@ const ExamInstructions = () => {
   // EXAM LANGUAGE
   // ======================================
 
-  const [selectedLanguage, setSelectedLanguage] =
-    useState("english");
+  const preferredExam = useSelector((s) => s.studentProfile?.profile?.preferredExam || "");
+  const [selectedLanguage, setSelectedLanguage] = useState(() =>
+    getDefaultExamLanguage(exam?.targetExam, exam?.title, preferredExam)
+  );
+  const autoLangAppliedRef = useRef(false);
+  useEffect(() => {
+    if (autoLangAppliedRef.current) return;
+    const def = getDefaultExamLanguage(exam?.targetExam, exam?.title, preferredExam);
+    if (def === "hindi") {
+      setSelectedLanguage("hindi");
+      autoLangAppliedRef.current = true;
+    }
+  }, [exam?.targetExam, exam?.title, preferredExam]);
 
 const isHindi =
   selectedLanguage === "hindi";

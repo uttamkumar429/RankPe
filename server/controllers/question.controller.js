@@ -375,7 +375,12 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
     const overrideExam = String(req.body?.targetExam || "").trim();
     const rawTargetExam = overrideExam || getField(row, "targetExam");
     const targetExam = normalizeTargetExam(rawTargetExam);
-    const subject = getField(row, "subject");
+    // CLASS10_CIVICS_NORMALIZE_V35: Rename Political Science -> Civics ONLY for Class 10th (Class 12th untouched)
+    const rawSubject = getField(row, "subject");
+    const subject =
+      /\b(class\s*10|10th)\b/i.test(targetExam) && /^political\s*science$/i.test(rawSubject.trim())
+        ? "Civics"
+        : rawSubject;
     const chapter = getField(row, "chapter");
     const rawDifficulty = getField(row, "difficulty") || "Medium";
     const rawQuestionText = getField(row, "question");

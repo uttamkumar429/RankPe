@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { getDefaultExamLanguage } from "../../utils/examLanguage";
 import {
   ArrowLeft,
   ArrowRight,
@@ -81,7 +83,17 @@ function PYQViewer() {
   const [pyq, setPyq] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [mode, setMode] = useState("practice"); // practice | analysis | solution
-  const [language, setLanguage] = useState("english");
+  const preferredExam = useSelector((s) => s.studentProfile?.profile?.preferredExam || "");
+  const [language, setLanguage] = useState(() => getDefaultExamLanguage(preferredExam));
+  const pyqAutoLangAppliedRef = useRef(false);
+  useEffect(() => {
+    if (pyqAutoLangAppliedRef.current) return;
+    const def = getDefaultExamLanguage(preferredExam, pyq?.targetExam, pyq?.examName, pyq?.title);
+    if (def === "hindi") {
+      setLanguage("hindi");
+      pyqAutoLangAppliedRef.current = true;
+    }
+  }, [preferredExam, pyq?.targetExam, pyq?.examName, pyq?.title]);
 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState({});

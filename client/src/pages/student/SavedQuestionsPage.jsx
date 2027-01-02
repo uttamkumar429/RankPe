@@ -9,12 +9,15 @@ import {
   Trash2,
 } from "lucide-react";
 import studentHubService from "../../services/studentHubService";
+import { useSelector } from "react-redux";
+import { getDefaultExamLanguage } from "../../utils/examLanguage";
 
 function SavedQuestionsPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedSubject, setSelectedSubject] = useState("All");
-  const [language, setLanguage] = useState("english");
+  const preferredExam = useSelector((s) => s.studentProfile?.profile?.preferredExam || "");
+  const [language, setLanguage] = useState(() => getDefaultExamLanguage(preferredExam));
   const [revealedMap, setRevealedMap] = useState({});
 
   const loadBookmarks = async () => {

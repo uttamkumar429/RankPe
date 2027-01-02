@@ -21,6 +21,8 @@ import {
   AlertCircle,
 } from "lucide-react";
 import studentHubService from "../../services/studentHubService";
+import { useSelector } from "react-redux";
+import { getDefaultShortLanguage } from "../../utils/examLanguage";
 
 const OPTION_KEYS = ["A", "B", "C", "D"];
 
@@ -50,7 +52,8 @@ function MistakeNotebookPage() {
   const [selectedSubject, setSelectedSubject] = useState("All");
   const [selectedChapter, setSelectedChapter] = useState("All");
   const [search, setSearch] = useState("");
-  const [lang, setLang] = useState("en"); // en | hi
+  const preferredExam = useSelector((s) => s.studentProfile?.profile?.preferredExam || "");
+  const [lang, setLang] = useState(() => getDefaultShortLanguage(preferredExam));
   const [expandedIds, setExpandedIds] = useState(() => new Set());
 
   // Re-test / Practice Mode State

@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
+import { getDefaultShortLanguage } from "../../../utils/examLanguage";
 import {
   Zap,
   Clock,
@@ -68,7 +70,8 @@ function LossRadarSection({
   const [activeFilter, setActiveFilter] = useState(null);
   const [showLuckyGuesses, setShowLuckyGuesses] = useState(false);
   const [expandedExplanations, setExpandedExplanations] = useState({});
-  const [lang, setLang] = useState("en");
+  const preferredExam = useSelector((s) => s.studentProfile?.profile?.preferredExam || "");
+  const [lang, setLang] = useState(() => getDefaultShortLanguage(preferredExam));
 
   const summary = lossRadar?.summary || {};
   const flaggedQuestions = useMemo(

@@ -52,9 +52,11 @@ function ExamPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const profilePreferredExam = useSelector((state) => state.studentProfile?.profile?.preferredExam || "");
   const [selectedLanguage, setSelectedLanguage] = useState(
-    () => location.state?.language || "english"
+    () => location.state?.language || getDefaultExamLanguage(profilePreferredExam)
   );
+  const hasAutoLangAppliedRef = useRef(Boolean(location.state?.language));
   // const { attemptId } = useParams();
   const { attemptId: routeAttemptId } =
     useParams();
@@ -152,6 +154,15 @@ function ExamPage() {
   } = useSelector(
     (state) => state.studentExam
   );
+
+  useEffect(() => {
+    if (hasAutoLangAppliedRef.current) return;
+    const def = getDefaultExamLanguage(profilePreferredExam, title);
+    if (def === "hindi") {
+      setSelectedLanguage("hindi");
+      hasAutoLangAppliedRef.current = true;
+    }
+  }, [profilePreferredExam, title]);
 
   const isSectionalMode =
     Boolean(sectionalTiming) && Array.isArray(sections) && sections.length > 1;

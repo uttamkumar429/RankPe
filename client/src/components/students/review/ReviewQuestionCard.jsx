@@ -1,6 +1,7 @@
 import PropTypes from "prop-types";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
+import { getDefaultExamLanguage } from "../../../utils/examLanguage";
 
 import {
   CheckCircle2,
@@ -49,8 +50,8 @@ function ReviewQuestionCard() {
   const questions = useSelector(
     selectQuestions
   );
-  const [language, setLanguage] =
-  useState("english");
+  const preferredExam = useSelector((s) => s.studentProfile?.profile?.preferredExam || "");
+  const [language, setLanguage] = useState(() => getDefaultExamLanguage(preferredExam));
 
   // ======================================
   // SCROLL TO TOP ON QUESTION CHANGE

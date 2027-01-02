@@ -30,6 +30,7 @@ import {
   XCircle,
 } from "lucide-react";
 import studentHubService from "../../services/studentHubService";
+import { getDefaultExamLanguage } from "../../utils/examLanguage";
 import RichQuestionContent from "../../components/common/RichQuestionContent";
 import {
   BSEB_STREAM_OPTIONS,
@@ -124,6 +125,9 @@ function ChapterTestsPage() {
           setPreferredExam(res.preferredExam || "");
           setSubjects(res.subjects || []);
           setChapters(res.chapters || []);
+          if (!initialSession?.language) {
+            setLanguage(getDefaultExamLanguage(res.preferredExam || ""));
+          }
         }
       } catch {
         toast.error("Failed to load chapter tests.");
