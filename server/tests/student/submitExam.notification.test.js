@@ -26,6 +26,24 @@ const studentService =
 const notificationService =
   require("../../services/notification.service");
 
+
+// Wait for background setImmediate RESULT notification write in student.service.js
+async function waitForResultNotification(studentId, timeoutMs = 1500) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const count = await Notification.countDocuments({
+      student: studentId,
+      type: "RESULT",
+    });
+    if (count > 0) {
+      await new Promise((r) => setTimeout(r, 50));
+      return count;
+    }
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return 0;
+}
+
 describe(
   "Submit Exam → Result Notification",
   () => {
@@ -242,6 +260,8 @@ describe(
           result.percentage
         ).toBe(100);
 
+        await waitForResultNotification(student._id);
+
         const notification =
           await Notification.findOne({
             student:
@@ -343,6 +363,8 @@ describe(
         expect(
           result.status
         ).toBe("SUBMITTED");
+
+        await waitForResultNotification(student._id);
 
         const firstCount =
           await Notification.countDocuments({

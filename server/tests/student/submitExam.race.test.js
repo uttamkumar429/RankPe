@@ -21,6 +21,24 @@ const Notification =
 const studentService =
   require("../../services/student.service");
 
+
+// Wait for background setImmediate RESULT notification write in student.service.js
+async function waitForResultNotification(studentId, timeoutMs = 1500) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const count = await Notification.countDocuments({
+      student: studentId,
+      type: "RESULT",
+    });
+    if (count > 0) {
+      await new Promise((r) => setTimeout(r, 50));
+      return count;
+    }
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return 0;
+}
+
 describe(
   "Submit Exam Race Condition",
   () => {
@@ -335,6 +353,8 @@ describe(
             attempt._id
           ),
         ]);
+
+        await waitForResultNotification(student._id);
 
         const notifications =
           await Notification.find({

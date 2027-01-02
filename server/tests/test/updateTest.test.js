@@ -288,7 +288,7 @@ describe("Update Test API", () => {
         );
 
     });
-    test("Should reject different subject questions", async () => {
+    test("Should allow multi-subject questions for full-length mocks", async () => {
 
         const chemistryQuestions = await createQuestions(
             admin._id,
@@ -313,11 +313,9 @@ describe("Update Test API", () => {
                 endTime: new Date(Date.now() + 25 * 60 * 60 * 1000),
             });
 
-        expect(response.statusCode).toBe(400);
-        expect(response.body.success).toBe(false);
-        expect(response.body.message).toBe(
-            "All selected questions must belong to the same subject."
-        );
+        expect(response.statusCode).toBe(200);
+        expect(response.body.success).toBe(true);
+        expect(response.body.data).toBeDefined();
 
     });
     test("Should reject start time in the past", async () => {

@@ -232,7 +232,7 @@ describe("Create Test API", () => {
     );
 
   });
-  test("Should reject different subject questions", async () => {
+  test("Should allow multi-subject questions for full-length mocks", async () => {
 
     await cleanup();
 
@@ -257,13 +257,11 @@ describe("Create Test API", () => {
       .set("Authorization", `Bearer ${token}`)
       .send(payload);
 
-    expect(response.statusCode).toBe(400);
+    expect(response.statusCode).toBe(201);
 
-    expect(response.body.success).toBe(false);
+    expect(response.body.success).toBe(true);
 
-    expect(response.body.message).toBe(
-      "All selected questions must belong to the same subject."
-    );
+    expect(response.body.data).toBeDefined();
 
   });
   test("Should reject past start time", async () => {
