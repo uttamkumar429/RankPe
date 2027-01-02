@@ -248,6 +248,8 @@ function ChapterTestsPage() {
     ALP: "ALP",
     TECH_GR1: "Tech Grade 1",
     TECH_GR3: "Tech Grade 3",
+    RPF_CONSTABLE: "RPF Constable",
+    RPF_SI: "RPF SI",
     RPF: "RRB RPF",
     STATION_MASTER: "Station Master",
     RRB_JE: "RRB JE",

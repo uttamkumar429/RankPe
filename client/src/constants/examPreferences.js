@@ -173,7 +173,36 @@ export const SUB_EXAM_HUBS = {
           /tech(?:nician)?\b.*?gr(?:ade)?\.?\s*[-??]?\s*(?:3|iii)\b/i,
         ],
       },
-      { id: "RPF", label: "RPF", patterns: [/\brpf\b/i] },
+      {
+        id: "RPF_CONSTABLE",
+        label: "RPF Constable",
+        patterns: [/\brpf\b/i],
+        matchFn: (...fields) => {
+          const raw = fields.filter(Boolean).join(" ");
+          if (!/\brpf\b/i.test(raw)) return false;
+          const cleaned = raw.replace(/\(\s*constable\s*\/\s*si\s*\)/gi, "");
+          const isExplicitConstable = /\bconstable\b/i.test(cleaned);
+          const isExplicitSI = /\b(?:rpf\s*[-–—]?\s*)?(?:si|sub\s*[-–—]?\s*inspector)\b/i.test(cleaned);
+          if (isExplicitConstable) return true;
+          if (isExplicitSI) return false;
+          return true;
+        },
+      },
+      {
+        id: "RPF_SI",
+        label: "RPF SI",
+        patterns: [/\brpf\b/i],
+        matchFn: (...fields) => {
+          const raw = fields.filter(Boolean).join(" ");
+          if (!/\brpf\b/i.test(raw)) return false;
+          const cleaned = raw.replace(/\(\s*constable\s*\/\s*si\s*\)/gi, "");
+          const isExplicitSI = /\b(?:rpf\s*[-–—]?\s*)?(?:si|sub\s*[-–—]?\s*inspector)\b/i.test(cleaned);
+          const isExplicitConstable = /\bconstable\b/i.test(cleaned);
+          if (isExplicitSI) return true;
+          if (isExplicitConstable) return false;
+          return true;
+        },
+      },
       { id: "STATION_MASTER", label: "Station Master", patterns: [/station\s*master/i] },
       { id: "RRB_JE", label: "RRB JE", patterns: [/\b(rrb|railway)\s*[-–]?\s*je\b/i] },
     ],
@@ -226,7 +255,9 @@ export const getSubExamConfig = (preferredExam = "") => {
 };
 
 export const matchesSubExamPill = (pill, ...fields) => {
-  if (!pill || !Array.isArray(pill.patterns)) return true;
+  if (!pill) return true;
+  if (typeof pill.matchFn === "function") return pill.matchFn(...fields);
+  if (!Array.isArray(pill.patterns)) return true;
   const hay = fields.filter(Boolean).join(" ");
   return pill.patterns.some((re) => re.test(hay));
 };
