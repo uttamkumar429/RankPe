@@ -132,6 +132,8 @@ const detectMockStage = (exam = {}) => {
   if (/\bpart\s*[-–]?\s*b\b/i.test(hay) && detectAlpTrade(exam)) return "CBT_2_PART_B";
   if (/\btier\s*[-–]?\s*1\b/i.test(hay)) return "TIER_1";
   if (/\btier\s*[-–]?\s*2\b/i.test(hay)) return "TIER_2";
+  if (/\bpaper\s*[-–]?\s*(?:2|ii)\b/i.test(hay)) return "PAPER_2";
+  if (/\bpaper\s*[-–]?\s*(?:1|i)\b/i.test(hay)) return "PAPER_1";
   return "";
 };
 
@@ -271,7 +273,7 @@ function MockTestsPage() {
     const lowExam = preferredExam.toLowerCase();
     const isRailway = lowExam.includes("railway") || lowExam.includes("ntpc") || lowExam.includes("alp");
     const isSscTiered =
-      lowExam.includes("ssc") || lowExam.includes("cgl") || lowExam.includes("chsl") || lowExam.includes("cpo");
+      lowExam.includes("ssc") || lowExam.includes("cgl") || lowExam.includes("chsl") || lowExam.includes("cpo") || lowExam.includes("je");
 
     const stageCounts = {
       CBT_1: 0,
@@ -280,6 +282,8 @@ function MockTestsPage() {
       CBT_2_PART_B: 0,
       TIER_1: 0,
       TIER_2: 0,
+      PAPER_1: 0,
+      PAPER_2: 0,
     };
     subExamScopedMocks.forEach((e) => {
       const st = detectMockStage(e);
@@ -316,6 +320,17 @@ function MockTestsPage() {
           { id: "ALL", label: "All Tiers", count: subExamScopedMocks.length },
           { id: "TIER_1", label: "Tier 1", count: stageCounts.TIER_1 },
           { id: "TIER_2", label: "Tier 2", count: stageCounts.TIER_2 },
+        ],
+      };
+    }
+
+    if (isSscTiered && (stageCounts.PAPER_1 > 0 || stageCounts.PAPER_2 > 0)) {
+      return {
+        label: "Exam Paper:",
+        tabs: [
+          { id: "ALL", label: "All Papers", count: subExamScopedMocks.length },
+          { id: "PAPER_1", label: "Paper 1", count: stageCounts.PAPER_1 },
+          { id: "PAPER_2", label: "Paper 2", count: stageCounts.PAPER_2 },
         ],
       };
     }
