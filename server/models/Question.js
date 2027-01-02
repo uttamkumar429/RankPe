@@ -60,4 +60,9 @@ const questionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// v26_CHAPTER_INDEXES: Fast chapter test loading without full collection scans
+questionSchema.index({ chapter: 1, subject: 1, targetExam: 1 });
+questionSchema.index({ chapter: 1, visibleInExams: 1 });
+questionSchema.index({ targetExam: 1, subject: 1, chapter: 1 });
+
 module.exports = mongoose.model("Question", questionSchema);

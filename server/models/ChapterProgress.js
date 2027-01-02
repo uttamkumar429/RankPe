@@ -150,4 +150,7 @@ chapterProgressSchema.statics.ensureMultiTestIndex = async function () {
   }
 };
 
+// v26_ANALYTICS_INDEX: Instant rank, percentile & leaderboard calculation on Submit/Review
+chapterProgressSchema.index({ targetExam: 1, subject: 1, chapter: 1, testNumber: 1, netScore: -1 });
+
 module.exports = mongoose.model("ChapterProgress", chapterProgressSchema);

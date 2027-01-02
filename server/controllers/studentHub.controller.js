@@ -111,22 +111,47 @@ const buildSubjectMatchFilter = (subject = "") => {
 
 // Permanently exclude questions that belong to Full-Length Mock Tests / Test Series
 // so uploading a Mock Test Excel NEVER leaks random 15-25 Q fragments into Chapter Tests.
+// v26_MOCK_ID_CACHE: 5-minute RAM cache + in-flight dedup (eliminates 30,000-ID Atlas scan per click)
+const MOCK_QID_CACHE_TTL_MS = 5 * 60 * 1000;
+let mockQidCache = { ids: null, idSet: null, expiresAt: 0, inflight: null };
+
 const getMockTestQuestionIds = async () => {
-  const [testQIds, snapQIds] = await Promise.all([
-    Test.distinct("questions"),
-    TestSnapshot.distinct("questions.questionId"),
-  ]);
-  const seen = new Set();
-  const merged = [];
-  for (const id of [...(testQIds || []), ...(snapQIds || [])]) {
-    if (!id) continue;
-    const key = String(id);
-    if (!seen.has(key) && mongoose.Types.ObjectId.isValid(key)) {
-      seen.add(key);
-      merged.push(new mongoose.Types.ObjectId(key));
-    }
+  const now = Date.now();
+  if (mockQidCache.ids && now < mockQidCache.expiresAt) {
+    return mockQidCache.ids;
   }
-  return merged;
+  if (mockQidCache.inflight) {
+    return mockQidCache.inflight;
+  }
+  mockQidCache.inflight = (async () => {
+    try {
+      const [testQIds, snapQIds] = await Promise.all([
+        Test.distinct("questions"),
+        TestSnapshot.distinct("questions.questionId"),
+      ]);
+      const seen = new Set();
+      const merged = [];
+      for (const id of [...(testQIds || []), ...(snapQIds || [])]) {
+        if (!id) continue;
+        const key = String(id);
+        if (!seen.has(key) && mongoose.Types.ObjectId.isValid(key)) {
+          seen.add(key);
+          merged.push(new mongoose.Types.ObjectId(key));
+        }
+      }
+      mockQidCache = {
+        ids: merged,
+        idSet: seen,
+        expiresAt: Date.now() + MOCK_QID_CACHE_TTL_MS,
+        inflight: null,
+      };
+      return merged;
+    } catch (err) {
+      mockQidCache.inflight = null;
+      throw err;
+    }
+  })();
+  return mockQidCache.inflight;
 };
 
 // Deterministic partitioning of a chapter's questions into Test 1, Test 2, Test 3...
@@ -476,45 +501,53 @@ const findChapterQuestionsResilient = async ({
 }) => {
   const cleanChapter = String(chapter || "").trim();
   const chapterRegex = new RegExp("^\\s*" + escapeRegexLiteral(cleanChapter) + "\\s*$", "i");
-  const notMockClause =
-    excludedMockQuestionIds.length > 0 ? { _id: { $nin: excludedMockQuestionIds } } : {};
+  const excludedSet = mockQidCache.idSet || new Set(excludedMockQuestionIds.map((id) => String(id)));
 
   const exactExamFilter = buildExactChapterExamFilter(requestedTargetExam, preferredExam);
   const hubExamFilter = preferredExam ? buildTargetExamFilter(preferredExam) : exactExamFilter;
   const subjectFilter = buildSubjectMatchFilter(subject);
 
+  // Fetch only lightweight _id list via index, exclude mock IDs in RAM (<1ms), return primary-key $in
+  const resolveCleanIds = async (baseQuery) => {
+    const docs = await Question.find(baseQuery).select("_id").sort({ createdAt: 1, _id: 1 }).lean();
+    if (!docs || docs.length === 0) return [];
+    return docs
+      .filter((d) => !excludedSet.has(String(d._id)))
+      .map((d) => d._id);
+  };
+
   // Tier 1: Exact/variant targetExam OR visibleInExams + normalized subject + chapter
-  let query = {
+  let cleanIds = await resolveCleanIds({
     $or: [{ targetExam: exactExamFilter }, { visibleInExams: exactExamFilter }],
     subject: subjectFilter,
     chapter: chapterRegex,
-    ...notMockClause,
-  };
-  let totalCount = await Question.countDocuments(query);
-  if (totalCount > 0) return { matchQuery: query, totalCount };
+  });
+  if (cleanIds.length > 0) {
+    return { matchQuery: { _id: { $in: cleanIds } }, totalCount: cleanIds.length };
+  }
 
-  // Tier 2: Exact same hub/exam filter used by getChapters() + normalized subject + chapter
+  // Tier 2: Hub exam filter + normalized subject + chapter
   if (hubExamFilter) {
-    query = {
+    cleanIds = await resolveCleanIds({
       $or: [{ targetExam: hubExamFilter }, { visibleInExams: hubExamFilter }],
       subject: subjectFilter,
       chapter: chapterRegex,
-      ...notMockClause,
-    };
-    totalCount = await Question.countDocuments(query);
-    if (totalCount > 0) return { matchQuery: query, totalCount };
+    });
+    if (cleanIds.length > 0) {
+      return { matchQuery: { _id: { $in: cleanIds } }, totalCount: cleanIds.length };
+    }
 
-    // Tier 3: Same hub/exam filter + chapter only (guards against custom Excel subject aliases)
-    query = {
+    // Tier 3: Hub exam filter + chapter only
+    cleanIds = await resolveCleanIds({
       $or: [{ targetExam: hubExamFilter }, { visibleInExams: hubExamFilter }],
       chapter: chapterRegex,
-      ...notMockClause,
-    };
-    totalCount = await Question.countDocuments(query);
-    if (totalCount > 0) return { matchQuery: query, totalCount };
+    });
+    if (cleanIds.length > 0) {
+      return { matchQuery: { _id: { $in: cleanIds } }, totalCount: cleanIds.length };
+    }
   }
 
-  return { matchQuery: query, totalCount: 0 };
+  return { matchQuery: { _id: { $in: [] } }, totalCount: 0 };
 };
 
 exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {

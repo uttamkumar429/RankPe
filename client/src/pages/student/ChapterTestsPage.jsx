@@ -61,36 +61,55 @@ const formatScore = (val = 0) => {
   return Number.isInteger(num) ? String(num) : num.toFixed(2);
 };
 
+// v26 Preserve-on-Refresh: keeps student on exact screen, question, answers & timer after F5
+const CHAPTER_SESSION_STORAGE_KEY = "rankpe_chapter_state_v1";
+const readSavedChapterSession = () => {
+  try {
+    const raw = sessionStorage.getItem(CHAPTER_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+};
 function ChapterTestsPage() {
   const [subjects, setSubjects] = useState([]);
   const [chapters, setChapters] = useState([]);
   const [preferredExam, setPreferredExam] = useState("");
   const [loading, setLoading] = useState(true);
-  const [selectedSubject, setSelectedSubject] = useState("All");
-  const [subExamFilter, setSubExamFilter] = useState("ALL");
+  const [initialSession] = useState(() => readSavedChapterSession());
+  const [selectedSubject, setSelectedSubject] = useState(() => initialSession?.selectedSubject || "All");
+  const [subExamFilter, setSubExamFilter] = useState(() => initialSession?.subExamFilter || "ALL");
   const [selectedStream, setSelectedStream] = useState(() => getSavedBsebStream());
   const [search, setSearch] = useState("");
-  const [language, setLanguage] = useState("english");
+  const [language, setLanguage] = useState(() => initialSession?.language || "english");
 
   // View modes: browse | chapter-tests | practice | solution | analysis
-  const [mode, setMode] = useState("browse");
-  const [activeChapter, setActiveChapter] = useState(null);
-  const [activeTestNumber, setActiveTestNumber] = useState(1);
-  const [questions, setQuestions] = useState([]);
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState({});
-  const [reviewMarked, setReviewMarked] = useState(new Set());
-  const [bookmarkedSet, setBookmarkedSet] = useState(new Set());
-  const [elapsedSec, setElapsedSec] = useState(0);
+  const [mode, setMode] = useState(() => {
+    const m = initialSession?.mode || "browse";
+    if (m === "browse") return "browse";
+    if (m === "chapter-tests") return initialSession?.activeChapter ? "chapter-tests" : "browse";
+    return initialSession?.activeChapter && Array.isArray(initialSession?.questions) && initialSession.questions.length > 0 ? m : "browse";
+  });
+  const [activeChapter, setActiveChapter] = useState(() => initialSession?.activeChapter || null);
+  const [activeTestNumber, setActiveTestNumber] = useState(() => initialSession?.activeTestNumber || 1);
+  const [questions, setQuestions] = useState(() => Array.isArray(initialSession?.questions) ? initialSession.questions : []);
+  const [currentIdx, setCurrentIdx] = useState(() => Number(initialSession?.currentIdx) || 0);
+  const [answers, setAnswers] = useState(() => (initialSession?.answers && typeof initialSession.answers === "object" ? initialSession.answers : {}));
+  const [reviewMarked, setReviewMarked] = useState(() => new Set(Array.isArray(initialSession?.reviewMarked) ? initialSession.reviewMarked : []));
+  const [bookmarkedSet, setBookmarkedSet] = useState(() => new Set(Array.isArray(initialSession?.bookmarkedSet) ? initialSession.bookmarkedSet : []));
+  const [elapsedSec, setElapsedSec] = useState(() => Number(initialSession?.elapsedSec) || 0);
   const [starting, setStarting] = useState(false);
   const [loadingReview, setLoadingReview] = useState(false);
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
 
   // Solution & Analysis state
-  const [analytics, setAnalytics] = useState(null);
-  const [savedProgress, setSavedProgress] = useState(null);
-  const [reviewFilter, setReviewFilter] = useState("all"); // all | wrong | skipped | correct
-  const [reviewIdx, setReviewIdx] = useState(0);
+  const [analytics, setAnalytics] = useState(() => initialSession?.analytics || null);
+  const [savedProgress, setSavedProgress] = useState(() => initialSession?.savedProgress || null);
+  const [reviewFilter, setReviewFilter] = useState(() => initialSession?.reviewFilter || "all"); // all | wrong | skipped | correct
+  const [reviewIdx, setReviewIdx] = useState(() => Number(initialSession?.reviewIdx) || 0);
   const [mobileReviewPaletteOpen, setMobileReviewPaletteOpen] = useState(false);
 
   useEffect(() => {
@@ -112,6 +131,7 @@ function ChapterTestsPage() {
     };
     load();
     const onGoalChanged = () => {
+      try { sessionStorage.removeItem(CHAPTER_SESSION_STORAGE_KEY); } catch {}
       setSelectedSubject("All");
       setSubExamFilter("ALL");
       setSearch("");
@@ -140,7 +160,51 @@ function ChapterTestsPage() {
     };
   }, [mode]);
 
-  // Stopwatch while practicing
+  // Persist current view, active test, answers & timer so F5 refresh stays at exact same spot
+  useEffect(() => {
+    try {
+      const payload = {
+        mode,
+        selectedSubject,
+        subExamFilter,
+        language,
+        activeChapter,
+        activeTestNumber,
+        currentIdx,
+        answers,
+        reviewMarked: [...reviewMarked],
+        bookmarkedSet: [...bookmarkedSet],
+        elapsedSec,
+        analytics,
+        savedProgress,
+        reviewFilter,
+        reviewIdx,
+        questions: mode === "browse" || mode === "chapter-tests" ? [] : questions,
+      };
+      sessionStorage.setItem(CHAPTER_SESSION_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  }, [
+    mode,
+    selectedSubject,
+    subExamFilter,
+    language,
+    activeChapter,
+    activeTestNumber,
+    questions,
+    currentIdx,
+    answers,
+    reviewMarked,
+    bookmarkedSet,
+    elapsedSec,
+    analytics,
+    savedProgress,
+    reviewFilter,
+    reviewIdx,
+  ]);
+
+    // Stopwatch while practicing
   useEffect(() => {
     if (mode !== "practice") return undefined;
     const id = setInterval(() => setElapsedSec((prev) => prev + 1), 1000);
