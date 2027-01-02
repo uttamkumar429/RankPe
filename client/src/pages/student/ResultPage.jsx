@@ -11,6 +11,7 @@ import LossRadarSection from "../../components/students/result/LossRadarSection"
 import RankBenchmarkStrip from "../../components/students/result/RankBenchmarkStrip"; // RANKPE_PHASE2_2_RESULT_PAGE_UI
 import CutoffDivisionCard from "../../components/students/result/CutoffDivisionCard";
 import TopicBreakdownCard from "../../components/students/result/TopicBreakdownCard";
+import ShareScorecardBar from "../../components/students/result/ShareScorecardBar"; // RANKPE_VIRAL_SCORECARD_V1
 
 function ResultPage() {
   const dispatch = useDispatch();
@@ -153,6 +154,19 @@ function ResultPage() {
           weakChapters={weakChapters}
           onPracticeWeakChapters={() => navigate("/student/chapter-tests")}
           onOpenMistakeNotebook={() => navigate("/student/mistake-notebook")}
+        />
+
+        <ShareScorecardBar
+          examTitle={examTitle}
+          obtainedMarks={obtainedMarks}
+          totalMarks={totalMarks}
+          percentage={percentage}
+          rank={rank}
+          totalParticipants={totalParticipants}
+          percentile={percentile}
+          correctAnswers={correctAnswers}
+          wrongAnswers={wrongAnswers}
+          skippedAnswers={skippedAnswers}
         />
 
         <ResultActions
