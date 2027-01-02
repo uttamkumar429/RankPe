@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { normalizeTargetExam, buildTargetExamFilter } = require("../utils/examAlias");
+const { resolveMarkingWithFallback } = require("../utils/examMarkingScheme");
 const ExcelJS = require("exceljs");
 const { loadWorkbookSafely, prependRowImages } = require("../utils/safeExcelLoader");
 const Question = require("../models/Question");
@@ -433,8 +434,13 @@ exports.bulkImportQuestions = asyncHandler(async (req, res) => {
       continue;
     }
 
-    const marks = rawMarks === "" ? 1 : Number(rawMarks);
-    const negativeMarks = rawNegative === "" ? 0 : Number(rawNegative);
+    const { marks, negativeMarks } = resolveMarkingWithFallback({
+      rawMarks,
+      rawNegative,
+      targetExam,
+      subject,
+      title: chapter,
+    });
 
     if (!Number.isFinite(marks) || marks < 1 || marks > 100) {
       errors.push({

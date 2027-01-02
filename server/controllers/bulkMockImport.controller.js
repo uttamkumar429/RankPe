@@ -4,6 +4,7 @@ const multer = require("multer");
 const asyncHandler = require("../middleware/asyncHandler");
 const ApiError = require("../utils/ApiError");
 const { normalizeTargetExam: canonicalNormalizeTargetExam } = require("../utils/examAlias");
+const { resolveMarkingWithFallback } = require("../utils/examMarkingScheme");
 const { successResponse } = require("../utils/response");
 const Question = require("../models/Question");
 const Test = require("../models/Test");
@@ -230,13 +231,23 @@ exports.bulkAutoSplitMocks = asyncHandler(async (req, res) => {
     const rowTargetExam =
       targetExamOverride ||
       normalizeTargetExam(getVal(row, ["targetexam", "exam"]));
-    const rowMarks = Number(getVal(row, ["marks", "mark"]));
-    const marks = Number.isFinite(rowMarks) && rowMarks >= 1 ? rowMarks : 1;
-    const rowNeg = Number(
-      getVal(row, ["negativemarks", "negative", "negmark"])
-    );
+    const rawMarksVal = getVal(row, ["marks", "mark"]);
+    const rawNegVal = getVal(row, ["negativemarks", "negative", "negmark"]);
+    const resolvedMarking = resolveMarkingWithFallback({
+      rawMarks: rawMarksVal,
+      rawNegative: rawNegVal,
+      targetExam: rowTargetExam,
+      subject: rowSubject,
+      title: baseTitle,
+    });
+    const marks =
+      Number.isFinite(resolvedMarking.marks) && resolvedMarking.marks >= 1
+        ? resolvedMarking.marks
+        : 1;
     const negativeMarks =
-      Number.isFinite(rowNeg) && rowNeg >= 0 ? rowNeg : 0;
+      Number.isFinite(resolvedMarking.negativeMarks) && resolvedMarking.negativeMarks >= 0
+        ? resolvedMarking.negativeMarks
+        : 0;
 
     const doc = {
       subject: rowSubject,

@@ -17,6 +17,7 @@ const StudentAnswer = require("../models/StudentAnswer");
 const MistakeRecord = require("../models/MistakeRecord");
 const ChapterProgress = require("../models/ChapterProgress");
 const { buildTargetExamFilter, normalizeTargetExam, getExamCategoryGroup } = require("../utils/examAlias");
+const { resolveExamMarkingScheme } = require("../utils/examMarkingScheme");
 
 // =====================================
 // 1. CHAPTER TESTS (TOPIC-WISE PRACTICE)
@@ -213,42 +214,49 @@ const isRailwayCore4Chapter = (targetExam = "") => {
 const isCommonSSCChapter = (targetExam = "") =>
   /^ssc\s*(exams?|common|all)$/i.test(String(targetExam || "").trim());
 
-// Dynamic exam-wise official marking scheme for shared/common SSC Chapter Tests
-const resolveDynamicMarkingScheme = (activeExam = "") => {
+// [v31] Dynamic 2026 official exam-wise marking scheme for ALL shared Chapter Tests & Review
+const resolveDynamicMarkingScheme = (activeExam = "", subject = "") => {
   const raw = String(activeExam || "").trim();
   if (!raw) return null;
-  const low = raw.toLowerCase();
-
-  if (/\bmts\b/.test(low)) {
-    return { exam: "SSC - MTS", marks: 3, negativeMarks: 1 };
-  }
-  if (/\b(cgl|chsl)\b/.test(low) || /selection[\s_\-]*post/.test(low)) {
-    return { exam: normalizeTargetExam(raw) || raw, marks: 2, negativeMarks: 0.5 };
-  }
-  if (/\b(cpo|steno|stenographer|je)\b/.test(low) || /ssc[\s_\-]*je/.test(low)) {
-    return { exam: normalizeTargetExam(raw) || raw, marks: 1, negativeMarks: 0.25 };
-  }
-  return null;
+  const scheme = resolveExamMarkingScheme({ targetExam: raw, subject });
+  if (!scheme || scheme.isDefault) return null;
+  return {
+    exam: normalizeTargetExam(raw) || raw,
+    marks: scheme.marks,
+    negativeMarks: scheme.negativeMarks,
+    label: scheme.label,
+  };
 };
 
-const applyDynamicMarkingToQuestions = (questions = [], chapterTargetExam = "", activeExam = "", preferredExam = "") => {
+const applyDynamicMarkingToQuestions = (
+  questions = [],
+  chapterTargetExam = "",
+  activeExam = "",
+  preferredExam = "",
+  subject = ""
+) => {
   if (!Array.isArray(questions) || questions.length === 0) {
     return { questions, markingScheme: null };
   }
-  if (!isCommonSSCChapter(chapterTargetExam)) {
+  const examContext =
+    String(activeExam || "").trim() ||
+    String(chapterTargetExam || "").trim() ||
+    String(preferredExam || "").trim();
+  if (!examContext) {
     return { questions, markingScheme: null };
   }
-  const examContext = String(activeExam || "").trim() || String(preferredExam || "").trim();
-  const scheme = resolveDynamicMarkingScheme(examContext);
-  if (!scheme) {
-    return { questions, markingScheme: null };
-  }
-  const updated = questions.map((q) => ({
-    ...q,
-    marks: scheme.marks,
-    negativeMarks: scheme.negativeMarks,
-  }));
-  return { questions: updated, markingScheme: scheme };
+  let primaryScheme = null;
+  const updated = questions.map((q) => {
+    const scheme = resolveDynamicMarkingScheme(examContext, q?.subject || subject || "");
+    if (!scheme) return q;
+    if (!primaryScheme) primaryScheme = scheme;
+    return {
+      ...q,
+      marks: scheme.marks,
+      negativeMarks: scheme.negativeMarks,
+    };
+  });
+  return { questions: updated, markingScheme: primaryScheme };
 };
 
 const buildExactChapterExamFilter = (requestedTargetExam, preferredExam) => {
@@ -599,7 +607,8 @@ exports.getChapterPracticeQuestions = asyncHandler(async (req, res) => {
     questions,
     requestedTargetExam,
     activeExam,
-    preferredExam
+    preferredExam,
+    subject
   );
 
   return successResponse(res, 200, "Chapter practice questions loaded.", {
@@ -999,11 +1008,21 @@ exports.getChapterTestReview = asyncHandler(async (req, res) => {
         : progressDoc.answers
       : {};
 
+  // [v31] Apply dynamic 2026 marking to review questions
+  const { questions: markedReviewQuestions, markingScheme: reviewMarkingScheme } = applyDynamicMarkingToQuestions(
+    questions,
+    requestedTargetExam,
+    activeExam,
+    preferredExam,
+    cleanSubject
+  );
+
   return successResponse(res, 200, "Chapter test review loaded.", {
     subject: cleanSubject,
     chapter: cleanChapter,
     testNumber: cleanTestNumber,
-    questions,
+    questions: markedReviewQuestions,
+    markingScheme: reviewMarkingScheme,
     answers: savedAnswers,
     bookmarkedIds,
     progress: progressDoc
