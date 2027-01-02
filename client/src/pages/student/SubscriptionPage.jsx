@@ -10,9 +10,13 @@ import {
   Award,
   GraduationCap,
   Landmark,
+  Tag,
+  X,
 } from "lucide-react";
 
 import paymentService from "../../services/paymentService";
+import promoService from "../../services/promoService"; // RANKPE_PHASE2_1_COUPON_UI
+import ReferralShareCard from "../../components/students/ReferralShareCard";
 
 const RAZORPAY_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
 
@@ -154,6 +158,10 @@ function SubscriptionPage() {
   const [loading, setLoading] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState("");
   const [paymentLoading, setPaymentLoading] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState("");
 
   useEffect(() => {
     if (targetExam) {
@@ -200,6 +208,76 @@ function SubscriptionPage() {
   const currentMeta = CATEGORY_META[activeTab];
   const activeCategoryPass = status?.activePasses?.[activeTab] || null;
 
+  useEffect(() => {
+    setAppliedCoupon(null);
+    setCouponError("");
+  }, [activeTab]);
+
+  const handleApplyCoupon = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    const trimmed = String(couponInput || "").trim().toUpperCase();
+    if (!trimmed) {
+      setCouponError("Please enter a coupon code.");
+      return;
+    }
+
+    setCouponLoading(true);
+    setCouponError("");
+
+    try {
+      const checks = await Promise.allSettled(
+        currentPlans.map((plan) =>
+          promoService.validateCoupon({ code: trimmed, plan: plan.code })
+        )
+      );
+
+      const discountByPlan = {};
+      let firstMeta = null;
+      let firstErr = "";
+
+      checks.forEach((res, idx) => {
+        const plan = currentPlans[idx];
+        if (res.status === "fulfilled" && res.value?.data) {
+          const d = res.value.data;
+          discountByPlan[plan.code] = {
+            originalAmount: d.originalAmount,
+            discountAmount: d.discountAmount,
+            finalAmount: d.finalAmount,
+          };
+          if (!firstMeta) firstMeta = d;
+        } else if (!firstErr && res.status === "rejected") {
+          firstErr =
+            res.reason?.response?.data?.message ||
+            res.reason?.message ||
+            "Invalid coupon code.";
+        }
+      });
+
+      if (!firstMeta || Object.keys(discountByPlan).length === 0) {
+        setAppliedCoupon(null);
+        const msg = firstErr || "Invalid or inapplicable coupon code.";
+        setCouponError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setAppliedCoupon({
+        code: firstMeta.code,
+        description: firstMeta.description || "",
+        discountByPlan,
+      });
+      setCouponInput(firstMeta.code);
+      toast.success(`Coupon ${firstMeta.code} applied!`);
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponError("");
+  };
+
   const handleBuyPass = async (planCode) => {
     if (paymentLoading) return;
 
@@ -207,7 +285,10 @@ function SubscriptionPage() {
       setPaymentLoading(true);
       setSelectedPlan(planCode);
 
-      const response = await paymentService.createPassOrder(planCode);
+      const eligibleCouponCode = appliedCoupon?.discountByPlan?.[planCode]
+        ? appliedCoupon.code
+        : null;
+      const response = await paymentService.createPassOrder(planCode, eligibleCouponCode);
       const data = response?.data;
 
       if (!data?.orderId) {
@@ -288,6 +369,8 @@ function SubscriptionPage() {
       });
 
       toast.success("RankPe Pass activated successfully!");
+      setAppliedCoupon(null);
+      setCouponInput("");
       await fetchStatus();
     } catch (error) {
       toast.error(
@@ -388,10 +471,71 @@ function SubscriptionPage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="space-y-5">
+          {/* Coupon Code Box */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+            <form
+              onSubmit={handleApplyCoupon}
+              className="flex flex-col sm:flex-row sm:items-center gap-2.5"
+            >
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 shrink-0">
+                <Tag className="w-4 h-4 text-[#0891B2]" />
+                Have a Coupon Code?
+              </div>
+              <div className="flex flex-1 items-center gap-2">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => {
+                    setCouponInput(e.target.value.toUpperCase());
+                    if (couponError) setCouponError("");
+                  }}
+                  placeholder="Enter code (e.g. RANKPE20)"
+                  maxLength={24}
+                  disabled={couponLoading || paymentLoading}
+                  className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold uppercase tracking-wider text-slate-900 placeholder:font-normal placeholder:normal-case placeholder:tracking-normal focus:border-[#0891B2] focus:outline-none focus:ring-2 focus:ring-[#0891B2]/20"
+                />
+                <button
+                  type="submit"
+                  disabled={couponLoading || paymentLoading || !couponInput.trim()}
+                  className="px-4 py-2 rounded-xl bg-[#0E4B68] text-white text-sm font-semibold hover:bg-[#0B162C] disabled:opacity-50 transition shrink-0"
+                >
+                  {couponLoading ? "Checking..." : "Apply"}
+                </button>
+              </div>
+            </form>
+
+            {appliedCoupon && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs sm:text-sm text-emerald-900">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    Coupon <strong>{appliedCoupon.code}</strong> applied
+                    {appliedCoupon.description ? ` — ${appliedCoupon.description}` : ""}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRemoveCoupon}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-red-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Remove
+                </button>
+              </div>
+            )}
+
+            {couponError && (
+              <p className="mt-2 text-xs font-medium text-red-600">{couponError}</p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {currentPlans.map((plan) => {
             const isBestValue = plan.code.endsWith("_1Y");
             const isSelected = selectedPlan === plan.code;
+            const discountInfo = appliedCoupon?.discountByPlan?.[plan.code] || null;
+            const displayPrice = discountInfo ? discountInfo.finalAmount : plan.price;
 
             return (
               <div
@@ -419,10 +563,20 @@ function SubscriptionPage() {
                     {currentMeta.subtitle}
                   </p>
 
-                  <div className="flex items-baseline gap-1 my-3">
+                  <div className="flex flex-wrap items-baseline gap-2 my-3">
                     <span className="text-3xl font-extrabold text-slate-900">
-                      ₹{plan.price}
+                      ₹{displayPrice}
                     </span>
+                    {discountInfo && discountInfo.discountAmount > 0 && (
+                      <>
+                        <span className="text-base font-semibold text-slate-400 line-through">
+                          ₹{plan.price}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                          Save ₹{discountInfo.discountAmount}
+                        </span>
+                      </>
+                    )}
                     <span className="text-sm text-slate-500">
                       / {plan.days} days (One-Time)
                     </span>
@@ -454,13 +608,17 @@ function SubscriptionPage() {
                 >
                   {paymentLoading && isSelected
                     ? "Opening Checkout..."
-                    : `Unlock for ₹${plan.price} (One-Time)`}
+                    : `Unlock for ₹${displayPrice} (One-Time)`}
                 </button>
               </div>
             );
           })}
+          </div>
         </div>
       )}
+
+      {/* Student Refer & Earn (+15 Free Pass Days) */}
+      <ReferralShareCard />
     </div>
   );
 }

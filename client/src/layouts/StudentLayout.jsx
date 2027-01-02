@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
+import { toast } from "sonner";
+import promoService from "../services/promoService"; // RANKPE_PHASE2_1_REF_SYNC
 import StudentSidebar from "../components/students/StudentSidebar";
 import StudentTopbar from "../components/students/StudentTopbar";
 
@@ -13,6 +15,19 @@ function StudentLayout() {
   const isActiveExamRoute =
     /^\/student\/exam\/[^/]+$/.test(location.pathname) &&
     location.pathname !== "/student/exam/instructions";
+
+  // Auto-link any ?ref= code captured before signup/login (runs silently once)
+  useEffect(() => {
+    let active = true;
+    promoService.syncPendingReferralIfLoggedIn().then((result) => {
+      if (active && result?.applied && result?.message) {
+        toast.success(result.message);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Listen for focus-mode toggle from Chapter Tests / interactive quizzes so sidebar auto-hides during active test solving
   useEffect(() => {

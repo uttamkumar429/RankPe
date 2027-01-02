@@ -30,9 +30,10 @@ const paymentService = {
     return data;
   },
 
-  // 3. RankPe Pass (One-Time 6M / 1Y — No Monthly Auto-Debit)
-  async createPassOrder(plan = "PASS_6M") {
-    const { data } = await api.post("/student/payments/pass/order", { plan });
+  // 3. RankPe Pass (One-Time 6M / 1Y — No Monthly Auto-Debit) [RANKPE_PHASE2_1_COUPON_ORDER]
+  async createPassOrder(plan = "PASS_6M", couponCode = null) {
+    const payload = couponCode ? { plan, couponCode } : { plan };
+    const { data } = await api.post("/student/payments/pass/order", payload);
     return data;
   },
 
@@ -47,8 +48,8 @@ const paymentService = {
   },
 
   // Backward-compatible aliases
-  async createSubscriptionOrder(plan = "PASS_6M") {
-    return this.createPassOrder(plan);
+  async createSubscriptionOrder(plan = "PASS_6M", couponCode = null) {
+    return this.createPassOrder(plan, couponCode);
   },
 
   async verifySubscriptionPayment(payload) {
